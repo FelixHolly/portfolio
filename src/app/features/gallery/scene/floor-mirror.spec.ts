@@ -226,6 +226,61 @@ describe("FloorMirror", () => {
       expect(renderer.getRenderTarget()).toBeNull();
     });
 
+    it("takes its picture through the camera's own lens: as long, and moved off its middle the other way, the eye being turned left to right", async () => {
+      await settle();
+      camera.zoom = 1.4;
+      camera.setViewOffset(camera.aspect, 1, 0.22 * camera.aspect, 0.1, camera.aspect, 1);
+      draws.calls.reset();
+
+      mirror.render(renderer, scene, camera, 1 / 60);
+
+      const eye = draws.calls.mostRecent().args[1] as PerspectiveCamera;
+      expect(eye.zoom).toBe(1.4);
+      expect(eye.view?.enabled).toBeTrue();
+      expect(eye.view!.offsetX / eye.view!.fullWidth).toBeCloseTo(-0.22, 6);
+      expect(eye.view!.offsetY / eye.view!.fullHeight).toBeCloseTo(0.1, 6);
+      expect(eye.aspect).toBeCloseTo(camera.aspect, 6);
+    });
+
+    for (const [name, lens] of [
+      ["the screen's own lens", undefined],
+      ["a longer lens moved left and up", [0.22, 0.1]],
+      ["a lens moved right and down", [-0.15, -0.2]],
+    ] as const) {
+      it(`shows a thing where its image in the floor is seen from the room, turned left to right, through ${name}`, async () => {
+        await settle();
+        if (lens) {
+          camera.zoom = 1.3;
+          camera.setViewOffset(camera.aspect, 1, lens[0] * camera.aspect, lens[1], camera.aspect, 1);
+        }
+        camera.updateMatrixWorld();
+        draws.calls.reset();
+
+        mirror.render(renderer, scene, camera, 1 / 60);
+
+        const eye = draws.calls.mostRecent().args[1] as PerspectiveCamera;
+        for (const thing of [new Vector3(0.8, 1.2, -1), new Vector3(-1.5, 0.4, 1), new Vector3(0, 2.5, -3)]) {
+          const inTheFloor = new Vector3(thing.x, -thing.y, thing.z).project(camera);
+          const taken = thing.clone().applyMatrix4(eye.matrixWorldInverse).applyMatrix4(eye.projectionMatrix);
+          expect(taken.x).withContext(`across, for ${thing.toArray()}`).toBeCloseTo(-inTheFloor.x, 5);
+          expect(taken.y).withContext(`up, for ${thing.toArray()}`).toBeCloseTo(inTheFloor.y, 5);
+        }
+      });
+    }
+
+    it("goes back to the screen's own lens with the camera", async () => {
+      await settle();
+      camera.setViewOffset(camera.aspect, 1, 0.22 * camera.aspect, 0, camera.aspect, 1);
+      mirror.render(renderer, scene, camera, 1 / 60);
+      camera.clearViewOffset();
+      draws.calls.reset();
+
+      mirror.render(renderer, scene, camera, 1 / 60);
+
+      const eye = draws.calls.mostRecent().args[1] as PerspectiveCamera;
+      expect(eye.view?.enabled ?? false).toBeFalse();
+    });
+
     it("keeps the floor out of its own mirror image and shows it again afterwards", async () => {
       const shown: boolean[] = [];
       draws.and.callFake(() => shown.push(floor.visible));

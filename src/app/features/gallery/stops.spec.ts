@@ -2,7 +2,7 @@ import { WORKS } from "../../core/content/works.content";
 import { buildStops } from "./stops";
 
 describe("buildStops", () => {
-  it("walks entrance, the portrait, the skills, works, each work, visitors' book, correspondence", () => {
+  it("walks entrance, the portrait, the skills, works, each work, visitors' book, correspondence, and out", () => {
     expect(buildStops(WORKS).map((stop) => stop.place)).toEqual([
       "entrance",
       "developer",
@@ -14,6 +14,7 @@ describe("buildStops", () => {
       "works/this-gallery",
       "visitors-book",
       "correspondence",
+      "correspondence/exit",
     ]);
   });
 
@@ -30,7 +31,18 @@ describe("buildStops", () => {
     expect(stops.slice(1, 3).map((stop) => stop.room.numeral)).toEqual(["I", "I"]);
     expect(stops[1].room).toBe(stops[2].room);
     expect(stops[1].place).toBe(stops[1].room.id);
-    expect(stops.map((stop) => stop.title)).toEqual([undefined, undefined, "Skills", ...stops.slice(3).map(() => undefined)]);
+    expect(stops.slice(0, -1).map((stop) => stop.title)).toEqual([undefined, undefined, "Skills", ...stops.slice(3, -1).map(() => undefined)]);
+  });
+
+  it("ends in Room IV with a stop of its own after the letter, named as the exit", () => {
+    const stops = buildStops(WORKS);
+    const [letter, exit] = stops.slice(-2);
+
+    expect(exit.kind).toBe("exit");
+    expect(exit.title).toBe("The Exit");
+    expect(exit.room).toBe(letter.room);
+    expect(exit.room.numeral).toBe("IV");
+    expect(letter.place).toBe(letter.room.id);
   });
 
   it("gives every stop a place of its own", () => {
@@ -39,10 +51,10 @@ describe("buildStops", () => {
     expect(new Set(places).size).toBe(places.length);
   });
 
-  it("still has its six stops when nothing hangs", () => {
+  it("still has its seven stops when nothing hangs", () => {
     const stops = buildStops([]);
 
-    expect(stops.map((stop) => stop.kind)).toEqual(["entrance", "developer", "skills", "works", "visitors-book", "correspondence"]);
+    expect(stops.map((stop) => stop.kind)).toEqual(["entrance", "developer", "skills", "works", "visitors-book", "correspondence", "exit"]);
     expect(stops.every((stop) => stop.work === undefined)).toBeTrue();
   });
 });

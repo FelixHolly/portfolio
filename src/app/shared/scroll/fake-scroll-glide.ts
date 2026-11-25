@@ -1,8 +1,9 @@
-import { GlideOutcome, ScrollGlide } from "./scroll-glide";
+import { GlideOutcome, GlideSpare, ScrollGlide } from "./scroll-glide";
 
 interface Run {
   target: () => number;
   onStep?: (top: number) => void;
+  spared?: GlideSpare;
   end: (outcome: GlideOutcome) => void;
 }
 
@@ -19,9 +20,9 @@ export class FakeScrollGlide implements Pick<ScrollGlide, "active" | "to" | "can
     return this.run?.target();
   }
 
-  to(target: () => number, onStep?: (top: number) => void): Promise<GlideOutcome> {
+  to(target: () => number, onStep?: (top: number) => void, spared?: GlideSpare): Promise<GlideOutcome> {
     this.cancel();
-    return new Promise((end) => (this.run = { target, onStep, end }));
+    return new Promise((end) => (this.run = { target, onStep, spared, end }));
   }
 
   cancel(): void {
@@ -45,6 +46,11 @@ export class FakeScrollGlide implements Pick<ScrollGlide, "active" | "to" | "can
     this.underWay();
     this.finish("interrupted");
     await Promise.resolve();
+  }
+
+  /** Whether the glide under way would let `event` pass, as the real one asks before it gives way. */
+  spares(event: Event): boolean {
+    return this.underWay().spared?.(event) ?? false;
   }
 
   /** A spec that moves a glide the page never began has lost its footing, and fails where it stands. */

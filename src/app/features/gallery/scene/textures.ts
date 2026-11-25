@@ -154,6 +154,45 @@ export function paintLeadedGlass(texture: CanvasTexture, tints: readonly (readon
   texture.needsUpdate = true;
 }
 
+/** Where a catalogue cover's parts sit, as shares of its height, on a canvas 512 pixels wide. */
+const COVER = { head: 0.13, rule: 0.2, title: 0.53, foot: 0.88, inset: 44 } as const;
+
+/**
+ * The lettering of a catalogue's cover alone, in ink on nothing, to lie on a cover the room lights.
+ * `aspect` is the cover's width over its height.
+ */
+export function catalogueCoverTexture(owner: string, aspect: number): CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 512;
+  canvas.height = Math.round(canvas.width / aspect);
+
+  const context = canvas.getContext("2d");
+  if (context) {
+    const { width, height } = canvas;
+    const fit = width - COVER.inset * 2;
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+
+    context.font = '400 27px "JetBrains Mono", monospace';
+    context.fillStyle = "#2a2114";
+    spaced(context, "0.14em");
+    context.fillText("EXHIBITION CATALOGUE", width / 2, height * COVER.head, fit);
+    context.fillText(owner.toUpperCase(), width / 2, height * COVER.foot, fit);
+    context.fillStyle = "#8a6a1c";
+    context.fillRect(width / 2 - 36, height * COVER.rule, 72, 3);
+
+    context.font = '500 250px "Boska", Georgia, serif';
+    context.fillStyle = "#1c1a19";
+    spaced(context, "0.02em");
+    context.fillText("CV", width / 2, height * COVER.title, fit);
+  }
+
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  texture.anisotropy = 8;
+  return texture;
+}
+
 /** Crops a texture to a plane's proportions like CSS `object-fit: cover`, keeping the top of the image. */
 export function coverFit(texture: Texture, planeAspect: number, imageAspect = aspectOf(texture)): void {
   if (imageAspect > planeAspect) {

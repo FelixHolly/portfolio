@@ -1,7 +1,8 @@
 import { Box3, Group, Mesh, MeshBasicMaterial, Object3D, ShaderMaterial, Vector3 } from "three";
 import { createPalette, Palette } from "./building";
-import { DESK_TOP, lectern, letterbox, writingDesk } from "./furniture";
-import { DESK, DOOR_XS, END_WALL_X, HANG_Z, LECTERN, LETTERBOX, WALL_THICKNESS } from "./layout";
+import { CATALOGUE, catalogueStand, DESK_TOP, lectern, letterbox, writingDesk } from "./furniture";
+import { DESK, DOOR, DOOR_XS, END_WALL_X, HALF_DEPTH, HANG_Z, LECTERN, LETTERBOX, STAND, WALL_THICKNESS } from "./layout";
+import { pieceTargets } from "./picking";
 import { Post } from "./post";
 
 /** Half the envelope's width, thickness (seal included) and depth, as `exhibits.ts` builds it. */
@@ -305,5 +306,124 @@ describe("the gallery's furniture", () => {
     for (const piece of Object.values(pieces)) {
       piece.traverse((child) => expect((child as Mesh).isMesh || child instanceof Group).toBeTrue());
     }
+  });
+});
+
+describe("the stand with the catalogues", () => {
+  let palette: Palette;
+  let stand: Group;
+  const wallFace = DOOR_XS[3] + WALL_THICKNESS / 2;
+  const cover = () => stand.getObjectByName("cover") as Mesh;
+  const lying = () => meshes(stand).filter((mesh) => mesh.material === palette.paper && mesh.name !== "cover");
+
+  beforeEach(() => {
+    palette = createPalette();
+    stand = catalogueStand(palette);
+    stand.updateMatrixWorld(true);
+  });
+
+  it("stands on the floor against the wall beside the door into Room IV, inside the room", () => {
+    const { min, max } = solidBounds(stand);
+
+    expect(min.y).toBeCloseTo(0, 6);
+    expect(min.x).toBeGreaterThan(wallFace + 0.05);
+    expect(min.x).toBeLessThan(wallFace + 0.3);
+    expect(max.x).toBeLessThan(wallFace + 0.75);
+    expect(max.z).toBeLessThan(HALF_DEPTH - 1);
+  });
+
+  it("keeps clear of the doorway and of its stone surround: the view through the rooms is not its to block", () => {
+    expect(solidBounds(stand).min.z).toBeGreaterThan(DOOR.width / 2 + 0.24);
+  });
+
+  it("is as wide along the wall as the plan gives it, about its own middle", () => {
+    const { min, max } = solidBounds(stand);
+
+    expect(min.z).toBeCloseTo(STAND.z - STAND.half, 2);
+    expect(max.z).toBeCloseTo(STAND.z + STAND.half, 2);
+  });
+
+  it("stays inside the shape a visitor points at", () => {
+    const pointed = pieceTargets([], undefined, true).find((target) => target.endOn)!.box.clone().expandByScalar(0.005);
+    const { min, max } = solidBounds(stand);
+
+    expect(pointed.containsPoint(min)).withContext(`from ${min.toArray()}`).toBeTrue();
+    expect(pointed.containsPoint(max)).withContext(`to ${max.toArray()}`).toBeTrue();
+  });
+
+  it("is a table of walnut at a height to take a catalogue from, on four legs shod in gilt", () => {
+    const top = meshes(stand).filter((mesh) => mesh.material === palette.walnut).reduce((highest, mesh) => Math.max(highest, box(mesh).max.y), 0);
+    const shoes = meshes(stand).filter((mesh) => mesh.material === palette.gold && box(mesh).min.y < 0.001);
+
+    expect(top).toBeGreaterThan(0.75);
+    expect(top).toBeLessThan(0.95);
+    expect(shoes.length).toBe(4);
+    expect(new Set(shoes.map((shoe) => box(shoe).getCenter(new Vector3()).toArray().map((v) => v.toFixed(2)).join())).size).toBe(4);
+  });
+
+  it("shows one copy upright on a brass rest, its cover turned to the visitor who looks back from the end of the room", () => {
+    const facing = new Vector3(0, 0, 1).transformDirection(cover().matrixWorld);
+
+    expect(cover().material).toBe(palette.paper);
+    expect(facing.x).toBeGreaterThan(0.95);
+    expect(Math.abs(facing.z)).toBeLessThan(1e-6);
+    expect(meshes(stand).some((mesh) => mesh.material === palette.brass)).toBeTrue();
+  });
+
+  it("leans that copy back a little, as a book on a rest leans, and stands it on the table and not in it", () => {
+    const facing = new Vector3(0, 0, 1).transformDirection(cover().matrixWorld);
+    const tableTop = meshes(stand).filter((mesh) => mesh.material === palette.walnut).reduce((highest, mesh) => Math.max(highest, box(mesh).max.y), 0);
+
+    expect(Math.asin(facing.y)).toBeCloseTo(CATALOGUE.lean, 6);
+    expect(box(cover()).min.y).toBeGreaterThanOrEqual(tableTop);
+    expect(box(cover()).min.y).toBeLessThan(tableTop + 0.03);
+  });
+
+  it("makes every catalogue a sheet of writing paper's size: the propped copy as tall as the others are long", () => {
+    const size = new Box3().setFromBufferAttribute(cover().geometry.getAttribute("position") as never).getSize(new Vector3());
+
+    expect(size.x).toBeCloseTo(CATALOGUE.width, 3);
+    expect(size.y).toBeCloseTo(CATALOGUE.height, 3);
+    expect(size.z).toBeCloseTo(CATALOGUE.thick, 3);
+    for (const copy of lying()) {
+      const flat = new Box3().setFromBufferAttribute(copy.geometry.getAttribute("position") as never).getSize(new Vector3());
+      expect([flat.x, flat.y, flat.z].map((side) => +side.toFixed(3))).toEqual([CATALOGUE.width, CATALOGUE.thick, CATALOGUE.height]);
+    }
+  });
+
+  it("stacks more copies beside it, one lying on the other from the table top up, none quite square on the one below", () => {
+    const stack = lying().sort((a, b) => box(a).min.y - box(b).min.y);
+    const tableTop = box(stack[0]).min.y;
+
+    expect(stack.length).toBeGreaterThanOrEqual(5);
+    stack.forEach((copy, level) => {
+      expect(copy.position.y - CATALOGUE.thick / 2).withContext(`copy ${level}`).toBeCloseTo(tableTop + level * CATALOGUE.thick, 6);
+    });
+    expect(new Set(stack.map((copy) => copy.rotation.y)).size).toBe(stack.length);
+    expect(stack.every((copy) => Math.abs(copy.rotation.y) < 0.2)).toBeTrue();
+  });
+
+  it("keeps stack and propped copy apart, side by side along the wall, the propped one nearer the doorway", () => {
+    const stack = new Box3();
+    for (const copy of lying()) stack.union(box(copy));
+
+    expect(box(cover()).max.z).toBeLessThan(stack.min.z);
+    expect(box(cover()).getCenter(new Vector3()).z).toBeLessThan(STAND.z);
+  });
+
+  it("has one painted shadow under it and nothing that glows", () => {
+    const paintedParts = meshes(stand).filter(painted);
+
+    expect(paintedParts.length).toBe(1);
+    expect(box(paintedParts[0]).max.y).toBeLessThan(0.01);
+    expect(meshes(stand).some((mesh) => mesh.material instanceof MeshBasicMaterial)).toBeFalse();
+  });
+
+  it("carries no lamp of its own for a room's lamps to take over: its light comes from the ceiling", () => {
+    expect(stand.getObjectByName("lamp")).toBeUndefined();
+  });
+
+  it("is a small piece: built from a few hundred triangles, not thousands", () => {
+    expect(triangles(stand)).toBeLessThan(2500);
   });
 });

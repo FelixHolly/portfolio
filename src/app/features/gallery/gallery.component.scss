@@ -1,4 +1,5 @@
 :host {
+  position: relative;
   display: block;
 }
 
@@ -88,6 +89,15 @@ main {
 
 .stop--entrance {
   padding-top: 0;
+}
+
+/* The last stop ends the page: its label rests in the middle of the last screenful, clear of the header and of the foot line under it */
+.stop--exit {
+  display: grid;
+  align-content: center;
+  min-height: 210vh;
+  min-height: calc(110vh + 100svh);
+  padding: calc(110vh + 5rem) 0 5rem;
 }
 
 .label {
@@ -186,13 +196,16 @@ main {
   width: min(56rem, 100%);
 }
 
-/* The second plaque and the hint cross the lit plinth, so each carries its own dark backing */
+/* The outlined plaques and the hint cross the lit plinth, and the way on under the letter lies on the scene: each carries its own dark backing */
 .plaques app-view-switch,
-.hint {
+.tour-start,
+.hint,
+.label--letter .label-foot {
   background: rgba(20, 20, 23, 0.95);
 }
 
-.hint {
+.hint,
+.label--letter .label-foot {
   padding: 0.35rem 0.75rem;
   border-radius: 0.125rem;
 }
@@ -221,16 +234,18 @@ main {
   .plaques {
     display: grid;
     grid-template-columns: 1fr min(54vh, 100vw - 32rem) 1fr;
-    gap: 0;
+    gap: 0.75rem 0;
     width: 100%;
 
-    > :first-child {
+    /* The tour is another way of walking in, so it stands under the first plaque, on its side of the statue */
+    > :not(:last-child) {
       grid-column: 1;
       justify-self: end;
     }
 
     > :last-child {
       grid-column: 3;
+      grid-row: 1;
       justify-self: start;
     }
   }
@@ -271,19 +286,6 @@ main {
   margin-top: 1.25rem;
   padding-top: 1.25rem;
   border-top: 1px solid #26262c;
-}
-
-.exit {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1.1rem;
-  margin-top: 4rem;
-  padding: 2.5rem 1.25rem 2rem;
-  background: linear-gradient(to bottom, rgba(20, 20, 23, 0), rgba(20, 20, 23, 0.94) 30%);
-  text-align: center;
 }
 
 .notice {

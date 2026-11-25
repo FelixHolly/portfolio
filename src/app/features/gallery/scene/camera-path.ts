@@ -1,10 +1,45 @@
-import { CatmullRomCurve3, MathUtils, Vector3 } from "three";
+import { CatmullRomCurve3, MathUtils, PerspectiveCamera, Vector3 } from "three";
 import { PageFraming } from "./gallery-view";
-import { DESK, DOOR_XS, EYE, fieldOfView, HANG_Z, LECTERN, PieceSlot, PORTRAIT, ROTUNDA, SKILL_PLAQUES, SKILL_WALL } from "./layout";
+import {
+  DESK,
+  DOOR,
+  DOOR_XS,
+  EYE,
+  fieldOfView,
+  HANG_Z,
+  EXIT_X,
+  LECTERN,
+  PieceSlot,
+  PORTRAIT,
+  ROTUNDA,
+  SKILL_PLAQUES,
+  SKILL_WALL,
+  STAND,
+  WALL_THICKNESS,
+} from "./layout";
+
+/** A lens other than the screen's own: `zoom` times as long, its middle moved off the screen's by half-screens `across` and `up`. */
+export interface Lens {
+  zoom: number;
+  across: number;
+  up: number;
+}
 
 export interface Pose {
   position: Vector3;
   target: Vector3;
+  /** Only the closing view has one; `sample` fills it in where it is given one to fill. */
+  lens?: Lens;
+}
+
+const PLAIN_LENS: Lens = { zoom: 1, across: 0, up: 0 };
+
+/** Moved across the picture like a window of the screen's own size, the lens takes the far end out of the middle and leaves every doorway square. */
+export function fitLens(camera: PerspectiveCamera, { zoom, across, up }: Lens): void {
+  camera.zoom = zoom;
+  const { aspect } = camera;
+  if (across !== 0 || up !== 0) camera.setViewOffset(aspect, 1, (-across / 2) * aspect, up / 2, aspect, 1);
+  else camera.clearViewOffset();
 }
 
 /** How the page frames the scene: its proportions and where its text lies. */
@@ -29,6 +64,12 @@ const SKILL_VIEW = { rise: 0.1, margin: 0.06, aside: 0.2 } as const;
 const PORTRAIT_VIEW = { surround: 0.15, rise: 0.17, aside: 0.2, nearest: 2.8 } as const;
 /** A hanging as tall as Room I's fills at most this much of the screen's height. */
 const TALL_FILL = 0.72;
+
+/**
+ * The closing view: how much of the screen's height the door back into Room III may fill, the air kept beside the
+ * stand, and the lenses it may take. A shifted lens keeps the doorways square where a turned head would slant them.
+ */
+const VISTA = { doorFill: 0.7, aside: 0.2, shortest: 0.85, longest: 1.5, ahead: 6 } as const;
 
 /** Half the height of what the camera sees one metre away. */
 function lens(aspect: number): number {
@@ -102,7 +143,25 @@ function overviewPose(slots: readonly PieceSlot[], framing: Framing): Pose {
   };
 }
 
-/** One camera pose per stop: entrance, portrait, skills, works overview, each work, visitors' book, correspondence. */
+/** From the far end of Room IV back along the axis: every doorway nested in the next, the statue in the last, set where the page leaves room. */
+function vistaPose(framing: Framing): Pose {
+  const tan = lens(framing.aspect);
+  const toDoor = EXIT_X - (DOOR_XS[3] + WALL_THICKNESS / 2);
+  const tall = (VISTA.doorFill * 2 * tan * toDoor) / DOOR.height;
+  // No longer than still shows the stand beside the door, in what the label leaves of the width
+  const wide = ((1 - framing.labelShare) * tan * framing.aspect * (EXIT_X - STAND.x)) / (STAND.z + STAND.half + VISTA.aside);
+  return {
+    position: new Vector3(EXIT_X, EYE, 0),
+    target: new Vector3(EXIT_X - VISTA.ahead, EYE, 0),
+    lens: {
+      zoom: MathUtils.clamp(Math.min(tall, wide), VISTA.shortest, VISTA.longest),
+      across: 0 - framing.labelShare,
+      up: 1 - 2 * framing.vistaLine,
+    },
+  };
+}
+
+/** One camera pose per stop: entrance, portrait, skills, works overview, each work, visitors' book, correspondence, exit. */
 export function buildPoses(slots: readonly PieceSlot[], framing: Framing): Pose[] {
   return [
     statuePose(framing),
@@ -126,13 +185,14 @@ export function buildPoses(slots: readonly PieceSlot[], framing: Framing): Pose[
     ...slots.map((slot) => wallPose(slot.centre.x, slot.centre.y, slot.span, slot.distance, framing)),
     wallPose(LECTERN.x, 1.3, 3, 4.2, framing),
     wallPose(DESK.x, 1.25, 3.4, 4.4, framing),
+    vistaPose(framing),
   ];
 }
 
 /** Points the route passes between stops, so the camera rounds the lion and walks through each door. */
 export function buildWaypoints(workCount: number): Vector3[][] {
   const door = (index: number) => new Vector3(DOOR_XS[index], EYE, 0);
-  const waypoints: Vector3[][] = Array.from({ length: workCount + 6 }, () => []);
+  const waypoints: Vector3[][] = Array.from({ length: workCount + 7 }, () => []);
 
   // Round the statue on the side it faces, then squared up to the doorway before stepping through
   waypoints[0] = [
@@ -184,7 +244,14 @@ export class CameraPath {
 
     const walked = MathUtils.lerp(this.stopLengths[from], this.stopLengths[to], fraction);
     this.curve.getPointAt(this.length > 0 ? walked / this.length : 0, out.position);
-    out.target.lerpVectors(this.poses[from].target, this.poses[to].target, MathUtils.smoothstep(fraction, 0, 1));
+    const turned = MathUtils.smoothstep(fraction, 0, 1);
+    out.target.lerpVectors(this.poses[from].target, this.poses[to].target, turned);
+    if (out.lens) {
+      const [left, bound] = [this.poses[from].lens ?? PLAIN_LENS, this.poses[to].lens ?? PLAIN_LENS];
+      out.lens.zoom = MathUtils.lerp(left.zoom, bound.zoom, turned);
+      out.lens.across = MathUtils.lerp(left.across, bound.across, turned);
+      out.lens.up = MathUtils.lerp(left.up, bound.up, turned);
+    }
 
     // Mid-stride the visitor looks where they are going; short hops along one wall keep facing it.
     const stride = this.poses[from].position.distanceTo(this.poses[to].position);

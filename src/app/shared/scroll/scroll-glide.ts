@@ -1,6 +1,8 @@
 import { DestroyRef, DOCUMENT, inject, Injectable } from "@angular/core";
 
 export type GlideOutcome = "arrived" | "interrupted";
+/** Says of an input that it is no takeover: it works a control that steers the glide itself. */
+export type GlideSpare = (event: Event) => boolean;
 
 /** Desktop Chrome times its own smooth scroll by the square root of the distance; the glide keeps that pace in every browser. */
 const MS_PER_ROOT_PIXEL = 16.7;
@@ -53,7 +55,7 @@ export class ScrollGlide {
    * Glides to wherever `target` points, asked again every frame; replaces a glide under way. `onStep` is told each position as it
    * is set. A key handler below the window that begins a glide must prevent the key's default, or that key ends it as a takeover.
    */
-  to(target: () => number, onStep?: (top: number) => void): Promise<GlideOutcome> {
+  to(target: () => number, onStep?: (top: number) => void, spared?: GlideSpare): Promise<GlideOutcome> {
     const window = this.window;
     const from = window?.scrollY ?? 0;
     this.cancel();
@@ -85,12 +87,13 @@ export class ScrollGlide {
       };
       // A mouse pressed on a link or a button is working that control; any other press, and every touch, may begin a scroll
       const interrupt = (event: Event) => {
+        if (spared?.(event)) return;
         const pressed = event instanceof PointerEvent && event.pointerType === "mouse" ? event.target : null;
         if (!(pressed instanceof Element && pressed.closest("a, button"))) end("interrupted");
       };
       // A key the page handled itself is no takeover: one held down, or pressed again, would halt the very walk it asks for
       const onKey = (event: Event) => {
-        if (!event.defaultPrevented) end("interrupted");
+        if (!event.defaultPrevented && !spared?.(event)) end("interrupted");
       };
       const step = (now: number) => {
         let share = 1;

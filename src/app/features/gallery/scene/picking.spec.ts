@@ -1,8 +1,8 @@
 import { Box3, Ray, Vector3 } from "three";
 import { buildPoses } from "./camera-path";
 import { FIRST_WORK_STOP } from "./film";
-import { OPEN_BAND, SceneWork } from "./gallery-view";
-import { DESK, DOOR_XS, EYE, HANG_Z, LECTERN, LETTERBOX, pieceSlots, PORTRAIT, ROTUNDA, skillPlaqueSlots } from "./layout";
+import { MID_LINE, OPEN_BAND, SceneWork } from "./gallery-view";
+import { DESK, DOOR, DOOR_XS, EYE, HANG_Z, LECTERN, LETTERBOX, pieceSlots, PORTRAIT, ROTUNDA, skillPlaqueSlots, STAND, WALL_THICKNESS } from "./layout";
 import { partitionWalls, pieceTargets, PieceTarget, PointedLevels, stopHit } from "./picking";
 
 const WORKS: SceneWork[] = [
@@ -21,7 +21,7 @@ describe("picking a piece", () => {
   const slots = pieceSlots(WORKS);
   const targets = pieceTargets(slots, BOARD);
   const walls = partitionWalls();
-  const poses = buildPoses(slots, { aspect: 1.97, labelShare: 0.38, statueBand: OPEN_BAND });
+  const poses = buildPoses(slots, { aspect: 1.97, labelShare: 0.38, statueBand: OPEN_BAND, vistaLine: MID_LINE });
   const visitorsBook = FIRST_WORK_STOP + WORKS.length;
   const eye = (stop: number) => poses[stop].position.toArray();
   const hit = (from: [number, number, number], to: [number, number, number]) => stopHit(ray(from, to), targets, walls);
@@ -194,5 +194,81 @@ describe("PointedLevels", () => {
     step(0.03);
 
     expect(seen[4]).toBeCloseTo(0.7, 5);
+  });
+});
+
+describe("picking the stand with the catalogues", () => {
+  const slots = pieceSlots(WORKS);
+  const exit = FIRST_WORK_STOP + WORKS.length + 2;
+  const targets = pieceTargets(slots, BOARD, true);
+  const walls = partitionWalls();
+  const poses = buildPoses(slots, { aspect: 1.97, labelShare: 0.44, statueBand: OPEN_BAND, vistaLine: MID_LINE });
+  const eye = poses[exit].position.toArray();
+  const hit = (from: [number, number, number], to: [number, number, number]) => stopHit(ray(from, to), targets, walls);
+  const stand = targets.filter((target) => target.stop === exit);
+
+  it("belongs to the last stop of the route, where the visitor has turned round", () => {
+    expect(exit).toBe(poses.length - 1);
+  });
+
+  it("is something to point at only where there are catalogues to hand out", () => {
+    expect(stand.length).toBe(1);
+    expect(pieceTargets(slots, BOARD).some((target) => target.stop === exit)).toBeFalse();
+    expect(pieceTargets(slots, BOARD, false).length).toBe(targets.length - 1);
+  });
+
+  it("leaves every other piece exactly where it was to point at", () => {
+    const others = pieceTargets(slots, BOARD);
+
+    expect(targets.slice(0, others.length).map(({ stop, box }) => [stop, ...box.min.toArray(), ...box.max.toArray()])).toEqual(
+      others.map(({ stop, box }) => [stop, ...box.min.toArray(), ...box.max.toArray()]),
+    );
+  });
+
+  it("is looked at along the building, unlike everything on the hanging wall, and has corners, unlike the statue", () => {
+    expect(stand[0].endOn).toBeTrue();
+    expect(stand[0].round).toBeFalsy();
+    expect(targets.filter((target) => target.endOn).length).toBe(1);
+  });
+
+  it("is as large as the stand and no larger: against the wall, beside the doorway and clear of it", () => {
+    const { min, max } = stand[0].box;
+
+    expect(min.x).toBeGreaterThanOrEqual(DOOR_XS[3] + WALL_THICKNESS / 2);
+    expect(max.x).toBeLessThan(DOOR_XS[3] + 1);
+    expect(min.z).toBeCloseTo(STAND.z - STAND.half, 6);
+    expect(max.z).toBeCloseTo(STAND.z + STAND.half, 6);
+    expect(min.z).toBeGreaterThan(DOOR.width / 2);
+    expect(min.y).toBe(0);
+    expect(max.y).toBeGreaterThan(1.1);
+    expect(max.y).toBeLessThan(1.4);
+  });
+
+  it("is found from the exit by its table, by the stack on it and by the copy propped up beside the stack", () => {
+    expect(hit(eye, [STAND.x, 0.4, STAND.z])).toBe(exit);
+    expect(hit(eye, [STAND.x, 0.87, STAND.z + 0.15])).toBe(exit);
+    expect(hit(eye, [STAND.x, 1.1, STAND.z - 0.15])).toBe(exit);
+  });
+
+  it("is not found on the wall above it, on the floor before it, or in the doorway beside it", () => {
+    expect(hit(eye, [STAND.x, 1.9, STAND.z])).toBeNull();
+    expect(hit(eye, [STAND.x + 2, 0, STAND.z])).toBeNull();
+    expect(hit(eye, [DOOR_XS[3], 1.2, 0.9])).toBeNull();
+    expect(hit(eye, [STAND.x, 0.6, STAND.z + 1.2])).toBeNull();
+  });
+
+  it("cannot be pointed at through the wall from Room III, nor along the axis from the hall", () => {
+    expect(hit([52, EYE, STAND.z], [STAND.x, 0.8, STAND.z])).toBeNull();
+    expect(hit([DOOR_XS[0] - 2, EYE, 0], [STAND.x, 0.8, STAND.z])).toBeNull();
+  });
+
+  it("leaves the statue to be pointed at from the exit, through every doorway of the building", () => {
+    expect(hit(eye, [ROTUNDA.x, ROTUNDA.plinthHeight + 1.3, 0])).toBe(0);
+    expect(hit(eye, [ROTUNDA.x, ROTUNDA.plinthHeight + 2.2, 0.3])).toBe(0);
+  });
+
+  it("still finds the desk and the letterbox from the exit, as pieces of the stop before", () => {
+    expect(hit(eye, [DESK.x, 0.7, DESK.z])).toBe(exit - 1);
+    expect(hit(eye, [LETTERBOX.x, LETTERBOX.y, HANG_Z + 0.05])).toBe(exit - 1);
   });
 });
