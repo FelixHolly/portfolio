@@ -4,7 +4,6 @@ import { GlideOutcome } from "../../../shared/scroll/scroll-glide";
 /** How long the tour rests at a stop once its label is up: time to take the piece in, not to read the label through. */
 export const TOUR_REST_MS = 3700;
 
-/** Why a tour is over: it reached the exit, its own stop button was pressed, or the visitor took the walk back. */
 export type TourEnding = "finished" | "stopped" | "handed-back";
 
 /** What keeps a resting tour from walking on though nobody paused it. */
@@ -12,7 +11,6 @@ export type TourHold = "hidden" | "lightbox";
 
 /** What the tour asks of the page: the walking, and what the walk has put in the label's way. */
 export interface TourWalker {
-  /** Sets off for a stop, and tells `done` how the walk ended. */
   walkTo(stop: number, done: (outcome: GlideOutcome) => void): void;
   /** How long a room's title still keeps the label back at the stop just reached, in milliseconds. */
   labelWait(): number;
@@ -24,7 +22,6 @@ export interface TourWalker {
  */
 export class GalleryTour {
   private readonly state = signal<"off" | "running" | "paused">("off");
-  /** True from the start until the tour has ended, paused or not. */
   readonly running = computed(() => this.state() !== "off");
   readonly paused = computed(() => this.state() === "paused");
 
@@ -36,14 +33,12 @@ export class GalleryTour {
   /** Counts the tours begun, so a walk that outlives its tour is not taken for the next one's. */
   private run = 0;
 
-  /** `last` is the stop the tour ends at; `ended` hears why every tour is over. */
   constructor(
     private readonly last: number,
     private readonly walker: TourWalker,
     private readonly ended: (ending: TourEnding) => void,
   ) {}
 
-  /** Sets off from the stop the visitor stands at. */
   start(from: number): void {
     if (this.running() || from >= this.last) return;
     this.run++;

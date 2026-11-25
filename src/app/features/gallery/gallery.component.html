@@ -182,7 +182,7 @@
 </footer>
 
 @if (tour.running()) {
-  <app-tour-control [paused]="tour.paused()" [at]="activeIndex()" [total]="last" (toggled)="toggleTour()" (stopped)="tour.stop()" />
+  <app-tour-control [raised]="slow()" [paused]="tour.paused()" [at]="activeIndex()" [total]="last" (toggled)="toggleTour()" (stopped)="tour.stop()" />
 }
 
 <p class="sr-only" aria-live="polite">{{ announcement() }}</p>

@@ -10,7 +10,6 @@ a {
     border-color 0.2s ease;
 }
 
-/* The trailing space of the last letter is taken back, so the two letters sit in the middle of their target */
 .cv-short {
   min-width: 1.5rem;
   /* A header with room to spare sets a taller target */
@@ -18,6 +17,7 @@ a {
   padding-inline: 0.5rem;
   font-size: 0.75rem;
   letter-spacing: 0.15em;
+  /* Makes up for the space after the last letter, so the two sit in the middle of their target */
   text-indent: 0.15em;
   color: #c7a44a;
 

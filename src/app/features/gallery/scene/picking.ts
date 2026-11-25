@@ -59,10 +59,7 @@ function standing(x: number, z: number, halfWidth: number, halfDepth: number, he
   return new Box3(new Vector3(x - halfWidth, 0, z - halfDepth), new Vector3(x + halfWidth, height, z + halfDepth));
 }
 
-/**
- * Every piece a visitor can point at, by the stop where they stand in front of it. `nameBoard` is Room III's, when it hangs;
- * `stand` is true when the catalogues stand by the exit.
- */
+/** Every piece a visitor can point at, by the stop where they stand in front of it. `nameBoard` is Room III's, when it hangs. */
 export function pieceTargets(slots: readonly PieceSlot[], nameBoard?: WallRect, stand = false): PieceTarget[] {
   const visitorsBook = FIRST_WORK_STOP + slots.length;
   const statue = new Box3().setFromCenterAndSize(

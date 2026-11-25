@@ -1,11 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, ElementRef, input, output, viewChild } from "@angular/core";
+import { booleanAttribute, ChangeDetectionStrategy, Component, computed, ElementRef, input, output, viewChild } from "@angular/core";
 
-/** The small fixed bar that shows a guided tour is under way: pause or resume, how far it has come, and stop. */
 @Component({
   selector: "app-tour-control",
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: "./tour-control.component.html",
   styleUrl: "./tour-control.component.scss",
+  host: { "[class.raised]": "raised()" },
 })
 export class TourControlComponent {
   private readonly toggle = viewChild.required<ElementRef<HTMLButtonElement>>("toggle");
@@ -14,6 +14,8 @@ export class TourControlComponent {
   /** The stop the visitor stands at, counted from the entrance as none. */
   readonly at = input.required<number>();
   readonly total = input.required<number>();
+  /** Stands clear of a notice the page shows along its foot, which would otherwise lie over the bar. */
+  readonly raised = input(false, { transform: booleanAttribute });
   readonly toggled = output<void>();
   readonly stopped = output<void>();
 

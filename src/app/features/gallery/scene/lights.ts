@@ -40,7 +40,6 @@ export class GalleryLights {
   private readonly lionRim = spot([ROTUNDA.x + 1.6, 4.6, 4.8], [ROTUNDA.x, 2.6, 0], 0.46, COOL);
   private readonly exit: number;
 
-  /** `stand` is true when the catalogues stand by the exit, and are lit as a piece is. */
   constructor(slots: readonly PieceSlot[], stand = false) {
     this.exit = exitStop(slots.length);
     const firstPiece = FIRST_WORK_STOP;

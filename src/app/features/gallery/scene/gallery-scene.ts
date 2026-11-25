@@ -23,7 +23,7 @@ import {
 } from "three";
 import { PointedLight, RotundaAtmosphere } from "./atmosphere";
 import { buildArchitecture, createPalette, Palette } from "./building";
-import { buildPoses, buildWaypoints, CameraPath, Lens, Pose } from "./camera-path";
+import { buildPoses, buildWaypoints, CameraPath, fitLens, Lens, Pose } from "./camera-path";
 import { Daylight } from "./daylight";
 import { Dust } from "./dust";
 import { FramedPicture, framedPicture, hang, letteredBoard, pictureLight } from "./exhibits";
@@ -101,7 +101,6 @@ export class GalleryScene implements GalleryView {
   private readonly mirror = new FloorMirror(this.palette.floor);
   private readonly fog = new Fog(BACKGROUND, FOG.walk[0], FOG.walk[1]);
   private readonly pose: Pose & { lens: Lens } = { position: new Vector3(), target: new Vector3(), lens: { zoom: 1, across: 0, up: 0 } };
-  /** The lens the camera was last given. */
   private readonly fitted: Lens = { zoom: 1, across: 0, up: 0 };
   private readonly exit: number;
   private readonly pointer = new Vector2();
@@ -392,15 +391,12 @@ export class GalleryScene implements GalleryView {
     return this.pointedLight.update(seconds);
   }
 
-  private fit({ zoom, across, up }: Lens): void {
+  /** The camera's lens is set anew only where the route changes it: on the last stride. */
+  private fit(lens: Lens): void {
     const fitted = this.fitted;
-    if (zoom === fitted.zoom && across === fitted.across && up === fitted.up) return;
-    Object.assign(fitted, { zoom, across, up });
-    this.camera.zoom = zoom;
-    const { aspect } = this.camera;
-    // A window of the screen's own size moved across the picture: the far end leaves the middle and every doorway stays square
-    if (across !== 0 || up !== 0) this.camera.setViewOffset(aspect, 1, (-across / 2) * aspect, up / 2, aspect, 1);
-    else this.camera.clearViewOffset();
+    if (lens.zoom === fitted.zoom && lens.across === fitted.across && lens.up === fitted.up) return;
+    Object.assign(fitted, lens);
+    fitLens(this.camera, lens);
   }
 
   private canvasSize(): [width: number, height: number] {

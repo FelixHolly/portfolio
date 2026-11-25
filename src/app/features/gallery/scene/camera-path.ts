@@ -1,4 +1,4 @@
-import { CatmullRomCurve3, MathUtils, Vector3 } from "three";
+import { CatmullRomCurve3, MathUtils, PerspectiveCamera, Vector3 } from "three";
 import { PageFraming } from "./gallery-view";
 import {
   DESK,
@@ -33,6 +33,14 @@ export interface Pose {
 }
 
 const PLAIN_LENS: Lens = { zoom: 1, across: 0, up: 0 };
+
+/** Moved across the picture like a window of the screen's own size, the lens takes the far end out of the middle and leaves every doorway square. */
+export function fitLens(camera: PerspectiveCamera, { zoom, across, up }: Lens): void {
+  camera.zoom = zoom;
+  const { aspect } = camera;
+  if (across !== 0 || up !== 0) camera.setViewOffset(aspect, 1, (-across / 2) * aspect, up / 2, aspect, 1);
+  else camera.clearViewOffset();
+}
 
 /** How the page frames the scene: its proportions and where its text lies. */
 export interface Framing extends PageFraming {
@@ -147,7 +155,7 @@ function vistaPose(framing: Framing): Pose {
     target: new Vector3(EXIT_X - VISTA.ahead, EYE, 0),
     lens: {
       zoom: MathUtils.clamp(Math.min(tall, wide), VISTA.shortest, VISTA.longest),
-      across: -framing.labelShare,
+      across: 0 - framing.labelShare,
       up: 1 - 2 * framing.vistaLine,
     },
   };

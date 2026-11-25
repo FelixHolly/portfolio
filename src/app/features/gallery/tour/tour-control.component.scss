@@ -6,6 +6,10 @@
   transform: translateX(-50%);
 }
 
+:host(.raised) {
+  bottom: 7.5rem;
+}
+
 /* Beside a label the bar keeps to the wordmark's edge, clear of the piece and of the text */
 @media (min-width: 900px) {
   :host {
@@ -66,7 +70,6 @@
   color: #a9a69e;
 }
 
-/* How far the tour has come, drawn along the bar's foot */
 .tour-line {
   position: absolute;
   inset: auto 0 0;
