@@ -47,6 +47,7 @@ import {
   skillPlaqueSlots,
 } from "./layout";
 import { LAMP_STEP, lampPlan, Lamps } from "./lamps";
+import { LeadedWindow, windowPlaque } from "./leaded-window";
 import { GalleryLights } from "./lights";
 import { loadLion } from "../../../shared/scene/lion";
 import { partitionWalls, pieceTargets, PieceTarget, stopHit } from "./picking";
@@ -94,6 +95,7 @@ export class GalleryScene implements GalleryView {
   private readonly lights: GalleryLights;
   private readonly atmosphere = new RotundaAtmosphere();
   private readonly daylight = new Daylight();
+  private readonly endWindow = new LeadedWindow();
   private readonly mirror = new FloorMirror(this.palette.floor);
   private readonly pose: Pose = { position: new Vector3(), target: new Vector3() };
   private readonly pointer = new Vector2();
@@ -162,9 +164,15 @@ export class GalleryScene implements GalleryView {
     this.lionLevel = EMPTY_PLINTH_LEVEL;
     this.portrait = framedPicture(portraitSlot(options.portrait), this.palette, this.plainFrame, portraitMaterial());
 
-    this.scene.add(buildArchitecture(this.palette), ...this.lights.objects, ...this.atmosphere.objects, ...this.daylight.objects);
+    this.scene.add(
+      buildArchitecture(this.palette),
+      ...this.lights.objects,
+      ...this.atmosphere.objects,
+      ...this.daylight.objects,
+      ...this.endWindow.objects,
+    );
     this.furnish();
-    void this.inscribe();
+    void this.glaze(this.inscribe());
 
     this.cancelLion = loadLion(
       options.assets,
@@ -328,6 +336,7 @@ export class GalleryScene implements GalleryView {
     const lighting = this.lamps.update(Math.min(seconds, LAMP_STEP), { progress: this.progress, x: this.pose.position.x }, this.heading);
     this.atmosphere.update(this.progress, this.lionLevel);
     this.daylight.update(this.progress, this.lionLevel, this.quality.allowsCostlyEffects);
+    this.endWindow.update(this.quality.allowsCostlyEffects);
     const mirroring = this.mirror.render(this.renderer, this.scene, this.camera, seconds);
     this.renderer.render(this.scene, this.camera);
 
@@ -579,6 +588,23 @@ export class GalleryScene implements GalleryView {
       this.scene.add(letteredBoard(LECTERN.x, NAME_BOARD.bottom + height / 2, NAME_BOARD.width, height, lettered, this.palette));
     }
 
+    this.invalidate();
+  }
+
+  /** The last room's window takes its glass once the year is known, and its plaque once the page's fonts are there to letter it. */
+  private async glaze(lettered: Promise<void>): Promise<void> {
+    const year = await this.options.contributions;
+    if (this.disposed || !year) return;
+    this.endWindow.glaze(year);
+    this.invalidate();
+
+    // Lettering that failed has said so where it is made, and leaves the window without its plaque
+    const written = await lettered.then(
+      () => true,
+      () => false,
+    );
+    if (!written || this.disposed) return;
+    this.scene.add(windowPlaque(year.total, this.palette));
     this.invalidate();
   }
 }

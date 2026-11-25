@@ -43,8 +43,8 @@ export const DADO = { height: 0.56, tall: 1.16, skirting: 0.14 } as const;
 export const CORNICE = { drop: 0.46, reach: 0.32 } as const;
 /** The glazed opening in a room's ceiling: half its width, how far short of the room's ends it stops, how deep its well is. */
 export const LAYLIGHT = { halfWidth: 1.25, inset: 1.5, well: 0.42 } as const;
-/** The tall window that ends the enfilade, on its axis in the last wall. */
-export const END_WINDOW = { width: 1.7, sill: 1 } as const;
+/** The tall window that ends the enfilade, on its axis in the last wall: how far its glass is set into the wall, and the dark frame round the glass. */
+export const END_WINDOW = { width: 1.7, sill: 1, recess: 0.24, bar: 0.05 } as const;
 
 export type RoomFeature = "plain" | "beams" | "panelled" | "window";
 

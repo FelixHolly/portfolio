@@ -12,6 +12,7 @@ import {
   DOCUMENT
 } from "@angular/core";
 
+import { DecimalPipe } from "@angular/common";
 import { Title } from "@angular/platform-browser";
 import { RouterLink } from "@angular/router";
 import { environment } from "../../../environments/environment";
@@ -29,12 +30,14 @@ import { RoomLabelComponent } from "../../shared/room-label/room-label.component
 import { ScrollGlide } from "../../shared/scroll/scroll-glide";
 import { ViewSwitchComponent } from "../../shared/view-switch/view-switch.component";
 import { WallLabelComponent } from "../../shared/wall-label/wall-label.component";
+import { ContributionsService } from "./contributions/contributions.service";
 import { FloorPlanComponent } from "./floor-plan/floor-plan.component";
 import { GALLERY_SCENE_FACTORY } from "./gallery-scene.factory";
 import { LightboxComponent } from "./lightbox/lightbox.component";
 import { RoomTitleCue } from "./room-title/room-title-cue";
 import { RoomTitleComponent } from "./room-title/room-title.component";
 import { GalleryView, OPEN_BAND, PageFraming } from "./scene/gallery-view";
+import { GLASS } from "./scene/glazing";
 import { labelShareOf, LabelSpan, neighbourStop, progressFromScroll, scrollTargetFor } from "./scroll-progress";
 import { buildStops, GalleryStop } from "./stops";
 
@@ -78,6 +81,7 @@ function sameFraming(a: PageFraming, b: PageFraming): boolean {
   selector: "app-gallery",
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    DecimalPipe,
     RouterLink,
     ArrowDownIconComponent,
     FloorPlanComponent,
@@ -114,6 +118,9 @@ export class GalleryComponent {
   readonly year = new Date().getFullYear();
   readonly worksSummary = this.summarise();
   readonly kindLabel = KIND_LABEL;
+  /** The year in the window of Room IV, for the sentence that says in words what the glass shows. */
+  readonly contributions = inject(ContributionsService);
+  readonly glass = GLASS;
   /** Nothing plays by itself for a visitor who asked for less motion or is saving data. */
   private readonly filmsAllowed = !this.reducedMotion && !this.environment.savesData();
   /** The scene plays one film, the first work's that has one; only that work's label carries the control. */
@@ -347,6 +354,7 @@ export class GalleryComponent {
       // A company with several entries in the book is lettered on the board once, as in the catalogue
       visitors: [...new Set(this.entries.map((entry) => entry.company))],
       skills: this.developer.skills,
+      contributions: this.contributions.settled,
       reducedMotion: this.reducedMotion,
       films: this.filmsAllowed,
       onFilmLost: () => this.filmLost.set(true),

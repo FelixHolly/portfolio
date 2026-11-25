@@ -1,6 +1,7 @@
 import {
   BackSide,
   CatmullRomCurve3,
+  Color,
   CylinderGeometry,
   Group,
   Material,
@@ -138,13 +139,16 @@ export function pictureLight(slot: FrameSlot, palette: Palette): Group {
   return light;
 }
 
-/** A lettered board in a thin gold frame. Unlit, so it reads the same in a pool of light as beside one. */
-export function letteredBoard(x: number, y: number, width: number, height: number, lettering: Texture, palette: Palette): Group {
+/**
+ * A lettered board in a thin gold frame. Unlit, so it reads the same in a pool of light as beside one;
+ * `shade` is the share of its brightness a board keeps where no lamp reaches it at all.
+ */
+export function letteredBoard(x: number, y: number, width: number, height: number, lettering: Texture, palette: Palette, shade = 1): Group {
   const bar = 0.028;
   const group = new Group();
   group.position.set(x, y, HANG_Z + 0.02);
 
-  const face = new Mesh(new PlaneGeometry(width, height), new MeshBasicMaterial({ map: lettering, toneMapped: false }));
+  const face = new Mesh(new PlaneGeometry(width, height), new MeshBasicMaterial({ map: lettering, color: new Color().setScalar(shade), toneMapped: false }));
   face.position.z = 0.012;
   group.add(
     face,
