@@ -473,6 +473,80 @@ describe("ScrollGlide", () => {
       });
     });
 
+    describe("with input its caller spared, as what works a control that steers the glide itself", () => {
+      let bar: HTMLElement;
+      const onBar = (event: Event) => event.target instanceof Node && bar.contains(event.target);
+
+      beforeEach(() => {
+        bar = document.createElement("div");
+        bar.append(document.createElement("span"));
+        document.body.append(bar);
+      });
+
+      afterEach(() => bar.remove());
+
+      it("carries on through a wheel, a touch, a press and a key on that control", () => {
+        void glide.to(() => 2000, undefined, onBar);
+        frame(0);
+
+        for (const type of ["wheel", "touchstart", "touchmove"]) act(type, {}, bar);
+        bar.firstElementChild!.dispatchEvent(new PointerEvent("pointerdown", { pointerType: "touch", bubbles: true }));
+        bar.dispatchEvent(new PointerEvent("pointerdown", { pointerType: "mouse", bubbles: true }));
+        bar.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+
+        expect(glide.active).toBeTrue();
+        frame(200);
+        expect(position).toBeGreaterThan(0);
+      });
+
+      for (const type of INTENT) {
+        it(`still gives way at once to a ${type} anywhere else`, async () => {
+          const outcome = glide.to(() => 2000, undefined, onBar);
+          frame(0);
+
+          act(type);
+
+          expect(glide.active).toBeFalse();
+          expect(await outcome).toBe("interrupted");
+          expect(listening()).toEqual([]);
+        });
+      }
+
+      it("asks about every input afresh, so its caller can spare one key on the control and not another", async () => {
+        const outcome = glide.to(() => 2000, undefined, (event) => onBar(event) && (event as KeyboardEvent).key === "Tab");
+        frame(0);
+
+        bar.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true }));
+        expect(glide.active).toBeTrue();
+
+        bar.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }));
+        expect(glide.active).toBeFalse();
+        expect(await outcome).toBe("interrupted");
+      });
+
+      it("arrives as any glide does when nothing but spared input comes", async () => {
+        const outcome = glide.to(() => 500, undefined, onBar);
+        frame(0);
+        act("touchstart", {}, bar);
+
+        frame(5000);
+
+        expect(await outcome).toBe("arrived");
+        expect(position).toBe(500);
+        expect(listening()).toEqual([]);
+      });
+
+      it("spares nothing for the glide that follows unless that one is told to", async () => {
+        void glide.to(() => 2000, undefined, onBar);
+        const next = glide.to(() => 1000);
+        frame(0);
+
+        act("wheel", {}, bar);
+
+        expect(await next).toBe("interrupted");
+      });
+    });
+
     it("carries on under a mouse pressed on a button or a link, which works the control and does not reach for the page", () => {
       const button = document.createElement("button");
       const link = document.createElement("a");

@@ -632,3 +632,45 @@ describe("Lamps", () => {
     expect(lamps.lit).toBe(4);
   });
 });
+
+describe("Room IV's lamps and the exit", () => {
+  const plan = lampPlan(SLOTS, BOARD);
+  const rooms = plan.map(({ door, first, last, sites }) => ({ door, first, last, lamps: sites.length }));
+  const exit = VISITORS_BOOK + 2;
+  const inRoomFour = (progress: number) => ({ progress, x: DOOR_XS[3] + 4 });
+
+  it("counts the exit as a stop of Room IV, the last on the route", () => {
+    expect(rooms[3].last).toBe(exit);
+    expect(rooms.every((room, index) => index === 3 || room.last < exit)).toBeTrue();
+  });
+
+  it("lights every room a walk straight to the exit passes at once, and keeps the show for the room it ends in", () => {
+    const cascade = new LampCascade(rooms);
+
+    cascade.update(0.016, { progress: 0.4, x: 0 }, exit);
+
+    expect([0, 1, 2].map((room) => cascade.level(room, 0))).toEqual([1, 1, 1]);
+    expect(cascade.level(3, 0)).toBe(0);
+    expect(cascade.lit).toBe(3);
+  });
+
+  it("stages Room IV for a visitor set down at the exit by an address, without a show", () => {
+    const cascade = new LampCascade(rooms);
+
+    cascade.arrive(inRoomFour(exit));
+
+    expect(rooms.map((_, room) => cascade.level(room, 0))).toEqual([1, 1, 1, 1]);
+    expect(cascade.update(0.016, inRoomFour(exit), exit)).toBeFalse();
+  });
+
+  it("leaves the lit room alone on the stride from the letter to the exit: nothing comes on again, and no frame is asked for", () => {
+    const cascade = new LampCascade(rooms);
+    cascade.arrive(inRoomFour(exit - 1));
+
+    for (let progress = exit - 1; progress <= exit; progress += 0.1) {
+      expect(cascade.update(0.016, inRoomFour(progress), exit)).withContext(progress.toFixed(1)).toBeFalse();
+      expect(rooms[3].lamps).toBeGreaterThan(0);
+      expect(cascade.level(3, rooms[3].lamps - 1)).toBe(1);
+    }
+  });
+});

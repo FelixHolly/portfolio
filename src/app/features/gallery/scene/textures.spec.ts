@@ -1,6 +1,7 @@
-import { CanvasTexture, RepeatWrapping, Texture } from "three";
+import { CanvasTexture, RepeatWrapping, SRGBColorSpace, Texture } from "three";
 import {
   brushedTexture,
+  catalogueCoverTexture,
   coverFit,
   lampshadeTexture,
   nameBoardTexture,
@@ -264,5 +265,89 @@ describe("the furniture's drawn surfaces", () => {
     expect(ink(canvas.width - 20, 0, 20, canvas.height)).toBe(0);
     expect(ink(0, 0, canvas.width, 50)).toBe(0);
     expect(ink(0, canvas.height - 50, canvas.width, 50)).toBe(0);
+  });
+});
+
+describe("catalogueCoverTexture", () => {
+  const ASPECT = 0.21 / 0.297;
+  const cover = (owner = "Felix Hollndonner") => catalogueCoverTexture(owner, ASPECT).image as HTMLCanvasElement;
+  /** The share of a region of the canvas that carries ink. */
+  function lettered(canvas: HTMLCanvasElement, fromX: number, fromY: number, toX: number, toY: number): number {
+    const [x, y] = [Math.round(fromX * canvas.width), Math.round(fromY * canvas.height)];
+    const [width, height] = [Math.round(toX * canvas.width) - x, Math.round(toY * canvas.height) - y];
+    const { data } = canvas.getContext("2d")!.getImageData(x, y, width, height);
+    let inked = 0;
+    for (let index = 3; index < data.length; index += 4) if (data[index] > 128) inked += 1;
+    return inked / (width * height);
+  }
+
+  it("is drawn at the cover's own proportions, so the lettering is never stretched", () => {
+    const canvas = cover();
+
+    expect(canvas.width / canvas.height).toBeCloseTo(ASPECT, 2);
+  });
+
+  it("is lettering alone: where no letter falls nothing is painted, and the lit cover shows through", () => {
+    const canvas = cover();
+
+    expect(lettered(canvas, 0, 0, 1, 0.06)).toBe(0);
+    expect(lettered(canvas, 0, 0.94, 1, 1)).toBe(0);
+    expect(lettered(canvas, 0, 0, 1, 1)).toBeLessThan(0.2);
+  });
+
+  it("sets a large title in the middle, a line of small capitals at the head and the owner's name at the foot", () => {
+    const canvas = cover();
+
+    expect(lettered(canvas, 0.2, 0.38, 0.8, 0.68)).toBeGreaterThan(0.08);
+    expect(lettered(canvas, 0.15, 0.1, 0.85, 0.16)).toBeGreaterThan(0.03);
+    expect(lettered(canvas, 0.15, 0.85, 0.85, 0.91)).toBeGreaterThan(0.03);
+    expect(lettered(canvas, 0.2, 0.24, 0.8, 0.3)).withContext("air between the head and the title").toBe(0);
+    expect(lettered(canvas, 0.2, 0.74, 0.8, 0.8)).withContext("air between the title and the foot").toBe(0);
+  });
+
+  it("rules a short line under the head, in the middle of the cover's width", () => {
+    const canvas = cover();
+
+    expect(lettered(canvas, 0.44, 0.198, 0.56, 0.206)).toBeGreaterThan(0.3);
+    expect(lettered(canvas, 0, 0.19, 0.4, 0.21)).toBe(0);
+    expect(lettered(canvas, 0.6, 0.19, 1, 0.21)).toBe(0);
+  });
+
+  it("is in dark ink, for a pale cover to carry", () => {
+    const canvas = cover();
+    const { data } = canvas.getContext("2d")!.getImageData(0, Math.round(canvas.height * 0.38), canvas.width, Math.round(canvas.height * 0.3));
+    let darkest = 255;
+    let lightest = 0;
+    for (let index = 0; index < data.length; index += 4) {
+      if (data[index + 3] < 250) continue;
+      const brightness = Math.max(data[index], data[index + 1], data[index + 2]);
+      darkest = Math.min(darkest, brightness);
+      lightest = Math.max(lightest, brightness);
+    }
+
+    expect(lightest).toBeLessThan(60);
+    expect(darkest).toBeLessThan(40);
+  });
+
+  it("keeps even a very long name inside the cover's margins", () => {
+    const canvas = cover("A very long name that would never fit across the cover of a slim catalogue");
+
+    expect(lettered(canvas, 0, 0, 0.06, 1)).toBe(0);
+    expect(lettered(canvas, 0.94, 0, 1, 1)).toBe(0);
+    expect(lettered(canvas, 0.15, 0.85, 0.85, 0.91)).toBeGreaterThan(0.03);
+  });
+
+  it("letters a different name differently, and the same name the same on every visit", () => {
+    const foot = (canvas: HTMLCanvasElement) => lettered(canvas, 0.08, 0.85, 0.92, 0.91);
+
+    expect(foot(cover("Felix Hollndonner"))).toBe(foot(cover("Felix Hollndonner")));
+    expect(foot(cover("F H"))).toBeLessThan(foot(cover("Felix Hollndonner")));
+  });
+
+  it("is a colour texture kept sharp where the cover is seen at a slant", () => {
+    const texture = catalogueCoverTexture("Felix Hollndonner", ASPECT);
+
+    expect(texture.colorSpace).toBe(SRGBColorSpace);
+    expect(texture.anisotropy).toBe(8);
   });
 });

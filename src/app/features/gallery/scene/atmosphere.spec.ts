@@ -179,3 +179,58 @@ describe("PointedLight", () => {
     expect(light.objects.every((object) => !object.visible)).toBeTrue();
   });
 });
+
+describe("PointedLight on a piece looked at along the building", () => {
+  type Glow = Mesh<PlaneGeometry, ShaderMaterial>;
+  const stand: PieceTarget = { stop: 9, endOn: true, box: new Box3(new Vector3(56.3, 0, 1.6), new Vector3(56.8, 1.2, 2.2)) };
+  const desk: PieceTarget = { stop: 8, box: new Box3(new Vector3(59.4, 0, -3.65), new Vector3(61, 1.25, -2.75)) };
+  let light: PointedLight;
+  const pool = (index: number) => light.objects[index] as Glow;
+  const facing = (index: number) => new Vector3(0, 0, 1).applyEuler(pool(index).rotation);
+
+  beforeEach(() => {
+    light = new PointedLight([desk, stand]);
+  });
+
+  it("hangs its pool on the side the visitor at the exit looks at, just in front of the piece", () => {
+    expect(pool(1).position.x).toBeGreaterThan(56.8);
+    expect(pool(1).position.x).toBeLessThan(56.9);
+    expect(pool(1).position.y).toBeCloseTo(0.6, 6);
+    expect(pool(1).position.z).toBeCloseTo(1.9, 6);
+  });
+
+  it("turns that pool to face down the building, where a pool on the hanging wall faces across the room", () => {
+    expect(Math.abs(facing(1).x)).toBeCloseTo(1, 6);
+    expect(Math.abs(facing(1).z)).toBeCloseTo(0, 6);
+    expect(Math.abs(facing(0).z)).toBeCloseTo(1, 6);
+  });
+
+  it("spreads it a little past the piece's width across the room and its height, not its depth against the wall", () => {
+    const { width, height } = pool(1).geometry.parameters;
+
+    expect(width).toBeCloseTo(0.6 * 1.5, 6);
+    expect(height).toBeCloseTo(1.2 * 1.5, 6);
+  });
+
+  it("leaves the pool of a piece seen across the room as it was", () => {
+    expect(pool(0).position.x).toBeCloseTo(60.2, 6);
+    expect(pool(0).position.z).toBeGreaterThan(-2.75);
+    expect(pool(0).geometry.parameters.width).toBeCloseTo(1.6 * 1.5, 6);
+  });
+
+  it("brightens under the pointer and dims again like any other pool, drawing nothing while dark", () => {
+    expect(pool(1).visible).toBeFalse();
+
+    light.point(9);
+    expect(light.update(0.05)).toBeTrue();
+    expect(pool(1).visible).toBeTrue();
+    expect(light.update(1)).toBeFalse();
+    const full = pool(1).material.uniforms["strength"].value as number;
+    expect(full).toBeGreaterThan(0);
+
+    light.point(null);
+    light.update(1);
+    expect(pool(1).visible).toBeFalse();
+    expect(pool(0).visible).toBeFalse();
+  });
+});
