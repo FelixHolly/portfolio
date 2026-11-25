@@ -69,6 +69,26 @@ describe("LampCascade", () => {
     expect(levels(cascade, 1)).toEqual([0, 0, 0, 0, 0]);
   });
 
+  it("says once that a room's show begins, with its lamps counted, and nothing for a room lit unseen", () => {
+    const onShow = jasmine.createSpy("onShow");
+    cascade = new LampCascade(ROOMS, 0, onShow);
+
+    stand(1, ENTRANCE);
+    expect(onShow).not.toHaveBeenCalled();
+
+    stand(FRAME, INTO[0]);
+    for (let frame = 0; frame < 120; frame++) stand(FRAME, INSIDE[0]);
+    expect(onShow.calls.allArgs()).toEqual([[2]]);
+
+    // Bound for the last room: the two on the way are lit before they are seen
+    stand(FRAME, INSIDE[0], ROOMS[3].first);
+    cascade.arrive(INSIDE[2]);
+    expect(onShow).toHaveBeenCalledTimes(1);
+
+    stand(FRAME, INTO[3], ROOMS[3].first);
+    expect(onShow.calls.allArgs()).toEqual([[2], [2]]);
+  });
+
   it("waits for the walk into the room: standing at the last stop before a doorway, however near it, lights nothing", () => {
     const beside = { progress: ROOMS[2].first - 1, x: ROOMS[2].door - 0.5 };
     cascade.arrive(beside);

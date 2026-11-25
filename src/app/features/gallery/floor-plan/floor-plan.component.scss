@@ -65,6 +65,17 @@ li + li {
   }
 }
 
+/* The narrowest phones: the plan gives up width so the header's controls fit beside it */
+@media (max-width: 359.98px) {
+  .room--long {
+    width: 1.75rem;
+  }
+
+  li + li::before {
+    width: 0.125rem;
+  }
+}
+
 .room--current {
   border-color: #c7a44a;
   background: rgba(199, 164, 74, 0.22);

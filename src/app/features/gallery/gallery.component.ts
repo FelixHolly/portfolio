@@ -44,6 +44,8 @@ import { RoomTitleComponent } from "./room-title/room-title.component";
 import { GalleryView, MID_LINE, OPEN_BAND, PageFraming } from "./scene/gallery-view";
 import { GLASS } from "./scene/glazing";
 import { labelShareOf, LabelSpan, neighbourStop, progressFromScroll, scrollTargetFor } from "./scroll-progress";
+import { GallerySound } from "./sound/gallery-sound";
+import { SoundSwitchComponent } from "./sound/sound-switch.component";
 import { buildStops, GalleryStop } from "./stops";
 import { GalleryTour, TourEnding } from "./tour/gallery-tour";
 import { TourControlComponent } from "./tour/tour-control.component";
@@ -81,6 +83,8 @@ const FIELDS = "input, textarea, select, [contenteditable]";
 const TOUR_TAKEOVER = ["wheel", "touchmove", "pointerdown"] as const;
 /** Further than this from where its walk ended, in pixels, a resting tour's page was moved by the visitor. */
 const TOUR_SLACK = 8;
+/** Seconds into its flight at which the posted envelope reaches the slot of the letterbox. */
+const AT_THE_SLOT = 1.2;
 
 /** Empty at the entrance, which has its own plaque for this, and at the last stop, which leads nowhere. */
 function onwardText(stops: readonly GalleryStop[], index: number): string {
@@ -117,10 +121,12 @@ function sameFraming(a: PageFraming, b: PageFraming): boolean {
     LightboxComponent,
     RoomLabelComponent,
     RoomTitleComponent,
+    SoundSwitchComponent,
     TourControlComponent,
     ViewSwitchComponent,
     WallLabelComponent,
   ],
+  providers: [GallerySound],
   templateUrl: "./gallery.component.html",
   styleUrl: "./gallery.component.scss",
   host: { "[class.cursor-pointer]": "pointed() !== null" },
@@ -133,6 +139,7 @@ export class GalleryComponent {
   private readonly environment = inject(ViewEnvironment);
   private readonly glide = inject(ScrollGlide);
   private readonly injector = inject(Injector);
+  private readonly sound = inject(GallerySound);
   private readonly reducedMotion = this.environment.prefersReducedMotion();
   private readonly works = inject(WorksService).works();
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>("canvas");
@@ -212,6 +219,7 @@ export class GalleryComponent {
     const title = inject(Title);
     const workTitles = Object.fromEntries(this.works.map((work) => [work.slug, work.title]));
     effect(() => title.setTitle(titleFor(this.place.current(), workTitles)));
+    effect(() => this.sound.enter(this.currentRoom().id));
     // The privacy page sets no title of its own
     destroyRef.onDestroy(() => title.setTitle(BASE_TITLE));
     afterNextRender(() => this.start(destroyRef));
@@ -238,17 +246,20 @@ export class GalleryComponent {
 
   letterPosted(): void {
     this.scene?.post();
+    this.sound.posted(this.reducedMotion ? 0 : AT_THE_SLOT);
   }
 
   closerLook(work: Work): void {
     this.lightbox().open(work);
     this.scene?.pointAway();
     this.holdFilm();
+    this.sound.hush(true);
     this.tour.hold("lightbox", true);
   }
 
   lookedCloser(): void {
     this.holdFilm();
+    this.sound.hush(false);
     this.tour.hold("lightbox", false);
   }
 
@@ -456,6 +467,7 @@ export class GalleryComponent {
       mouseOnScene: () => this.mouseOnScene(),
       onPointed: (stop) => this.pointed.set(stop),
       onChosen: (stop) => this.choose(stop),
+      onLampsLit: (lamps, stagger) => this.sound.lampsLit(lamps, stagger),
     });
   }
 
@@ -580,6 +592,7 @@ export class GalleryComponent {
     } else {
       this.title.follow(this.progress);
       this.scene?.setProgress(this.progress, this.title.bound);
+      this.sound.walked(this.progress);
     }
     if (index !== this.activeIndex()) this.arrive(index);
   }
