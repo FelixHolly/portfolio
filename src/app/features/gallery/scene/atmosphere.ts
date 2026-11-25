@@ -94,21 +94,24 @@ export class PointedLight {
   private readonly levels = new PointedLevels();
 
   constructor(targets: readonly PieceTarget[]) {
-    const bounds = new Map<number, { box: Box3; round: boolean }>();
+    const bounds = new Map<number, { box: Box3; round: boolean; endOn: boolean }>();
     for (const target of targets) {
       const known = bounds.get(target.stop);
       if (known) known.box.union(target.box);
-      else bounds.set(target.stop, { box: target.box.clone(), round: !!target.round });
+      else bounds.set(target.stop, { box: target.box.clone(), round: !!target.round, endOn: !!target.endOn });
     }
 
-    for (const [stop, { box, round }] of bounds) {
+    for (const [stop, { box, round, endOn }] of bounds) {
       const size = box.getSize(new Vector3());
       const centre = box.getCenter(new Vector3());
-      const pool = new Mesh(new PlaneGeometry((round ? size.z : size.x) * POINTED.spread, size.y * POINTED.spread), glow("pool"));
-      // What hangs on the wall is lit from the room; the statue from where the arriving visitor stands
+      const pool = new Mesh(new PlaneGeometry((round || endOn ? size.z : size.x) * POINTED.spread, size.y * POINTED.spread), glow("pool"));
+      // What hangs on the wall is lit from the room; the statue from where the arriving visitor stands, the stand from where the leaving one does
       if (round) {
         pool.rotation.y = -Math.PI / 2;
         pool.position.set(box.min.x - POINTED.clear, centre.y, centre.z);
+      } else if (endOn) {
+        pool.rotation.y = Math.PI / 2;
+        pool.position.set(box.max.x + POINTED.clear, centre.y, centre.z);
       } else {
         pool.position.set(centre.x, centre.y, box.max.z + POINTED.clear);
       }

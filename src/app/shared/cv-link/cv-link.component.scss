@@ -1,0 +1,48 @@
+a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition:
+    color 0.2s ease,
+    border-color 0.2s ease;
+}
+
+/* The trailing space of the last letter is taken back, so the two letters sit in the middle of their target */
+.cv-short {
+  min-width: 1.5rem;
+  /* A header with room to spare sets a taller target */
+  min-height: var(--cv-target, 2rem);
+  padding-inline: 0.5rem;
+  font-size: 0.75rem;
+  letter-spacing: 0.15em;
+  text-indent: 0.15em;
+  color: #c7a44a;
+
+  &:hover {
+    color: #e8e5de;
+  }
+
+  @media (max-width: 479.98px) {
+    padding-inline: 0.25rem;
+  }
+}
+
+.cv-row {
+  gap: 0.625rem;
+  width: 100%;
+  min-height: 3rem;
+  padding-inline: 1rem;
+  border: 1px solid rgba(199, 164, 74, 0.5);
+  border-radius: 0.125rem;
+  font-size: 0.75rem;
+  letter-spacing: 0.15em;
+  color: #c7a44a;
+
+  &:hover {
+    border-color: #c7a44a;
+    color: #e8e5de;
+  }
+}

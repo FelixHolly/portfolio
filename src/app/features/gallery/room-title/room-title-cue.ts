@@ -43,6 +43,11 @@ export class RoomTitleCue {
     return this.target;
   }
 
+  /** How long the title that is up still keeps the labels back, in milliseconds; none is up at 0. */
+  get holdsFor(): number {
+    return this.showing() ? Math.max(TITLE_HOLD_MS - (Date.now() - this.shownAt), 0) : 0;
+  }
+
   /** The page set off for a stop by itself: only that stop's room is titled, however many the walk passes. */
   walkTo(stop: number): void {
     if (this.progress === undefined || !this.rooms[stop]) return;

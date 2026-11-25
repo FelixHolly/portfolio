@@ -4,7 +4,7 @@ import { buildPoses, buildWaypoints, CameraPath, Pose } from "./camera-path";
 import { framedPicture, letteredBoard, pictureLight } from "./exhibits";
 import { FIRST_WORK_STOP } from "./film";
 import { writingDesk } from "./furniture";
-import { OPEN_BAND, SceneWork } from "./gallery-view";
+import { MID_LINE, OPEN_BAND, SceneWork } from "./gallery-view";
 import { LAMP_OFF_LEVEL, LAMP_REACH, LAMP_SET_OFF, LAMP_TIMING, LampCascade, lampPlan, LampRoom, LampRoomPlan, Lamps } from "./lamps";
 import { DESK, DOOR_XS, END_WALL_X, HANG_Z, LECTERN, pieceSlots, PORTRAIT, portraitSlot, ROTUNDA, SKILL_PLAQUES } from "./layout";
 import { GalleryLights } from "./lights";
@@ -269,7 +269,7 @@ describe("lampPlan", () => {
       [1, 2],
       [3, VISITORS_BOOK - 1],
       [VISITORS_BOOK, VISITORS_BOOK],
-      [VISITORS_BOOK + 1, VISITORS_BOOK + 1],
+      [VISITORS_BOOK + 1, VISITORS_BOOK + 2],
     ]);
   });
 
@@ -324,9 +324,9 @@ describe("the lamps on the real route", () => {
   const plan = lampPlan(SLOTS, BOARD);
   const rooms = plan.map(({ door, first, last, sites }) => ({ door, first, last, lamps: sites.length }));
   const framings = [
-    { aspect: 1288 / 654, labelShare: 0.38, statueBand: OPEN_BAND },
-    { aspect: 1920 / 969, labelShare: 0.3, statueBand: OPEN_BAND },
-    { aspect: 390 / 844, labelShare: 0, statueBand: OPEN_BAND },
+    { aspect: 1288 / 654, labelShare: 0.38, statueBand: OPEN_BAND, vistaLine: MID_LINE },
+    { aspect: 1920 / 969, labelShare: 0.3, statueBand: OPEN_BAND, vistaLine: MID_LINE },
+    { aspect: 390 / 844, labelShare: 0, statueBand: OPEN_BAND, vistaLine: MID_LINE },
   ];
 
   function route(framing: (typeof framings)[number]): (progress: number) => { progress: number; x: number } {

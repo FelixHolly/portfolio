@@ -166,6 +166,7 @@ describe("GalleryComponent", () => {
         "This Gallery",
         "Visitors' Book",
         "Write to me",
+        "The Exit",
       ]);
     });
 
@@ -257,7 +258,7 @@ describe("GalleryComponent", () => {
       ]);
     });
 
-    it("offers the way on at the foot of every label but the entrance and the letter, naming where it leads", () => {
+    it("offers the way on at the foot of every label but the entrance and the exit, naming where it leads", () => {
       const waysOn = Array.from(element.querySelectorAll("main [data-stop]")).map(
         (section) => section.querySelector(".onward")?.textContent?.trim() ?? null,
       );
@@ -272,6 +273,7 @@ describe("GalleryComponent", () => {
         "Next: This Gallery",
         "Continue to Room III, Visitors' Book",
         "Continue to Room IV, Correspondence",
+        "Continue to The Exit",
         null,
       ]);
     });
@@ -485,30 +487,30 @@ describe("GalleryComponent", () => {
 
     it("is told which stop a walk the page began is bound for, at every stop passed on the way, until the walk gets there", async () => {
       await open();
-      const last = fixture.componentInstance.last;
+      const letterStop = fixture.componentInstance.letter;
 
       element.querySelector<HTMLButtonElement>(".to-letter")!.click();
       arriveAt(3);
-      expect(scene.setProgress.calls.mostRecent().args).toEqual([3, last]);
+      expect(scene.setProgress.calls.mostRecent().args).toEqual([3, letterStop]);
 
       await glide.arrive();
-      expect(scene.setProgress.calls.mostRecent().args).toEqual([last, undefined]);
+      expect(scene.setProgress.calls.mostRecent().args).toEqual([letterStop, undefined]);
     });
 
     it("is moved by every step of a walk, from the position the step set and not from what the window reports", async () => {
       await open();
-      const last = fixture.componentInstance.last;
+      const letterStop = fixture.componentInstance.letter;
       scrollY = spyOnProperty(window, "scrollY").and.returnValue(0);
       element.querySelector<HTMLButtonElement>(".to-letter")!.click();
       scene.setProgress.calls.reset();
 
       glide.step(centreOf(2));
-      expect(scene.setProgress.calls.allArgs()).toEqual([[2, last]]);
+      expect(scene.setProgress.calls.allArgs()).toEqual([[2, letterStop]]);
 
       glide.step(centreOf(5));
       expect(scene.setProgress.calls.allArgs()).toEqual([
-        [2, last],
-        [5, last],
+        [2, letterStop],
+        [5, letterStop],
       ]);
       expect(fixture.componentInstance.activeIndex()).toBe(5);
       expect(location.hash).toBe("#works/wheelwallet");
@@ -528,7 +530,7 @@ describe("GalleryComponent", () => {
 
     it("is not moved by the browser's own reports while a walk is under way: they can name a step already left behind", async () => {
       await open();
-      const last = fixture.componentInstance.last;
+      const letterStop = fixture.componentInstance.letter;
       element.querySelector<HTMLButtonElement>(".to-letter")!.click();
       glide.step(centreOf(5));
       scene.setProgress.calls.reset();
@@ -543,7 +545,7 @@ describe("GalleryComponent", () => {
       scrollY.and.returnValue(centreOf(6));
       window.dispatchEvent(new Event("scroll"));
 
-      expect(scene.setProgress.calls.allArgs()).withContext("once the visitor has taken over").toEqual([[6, last]]);
+      expect(scene.setProgress.calls.allArgs()).withContext("once the visitor has taken over").toEqual([[6, letterStop]]);
       expect(fixture.componentInstance.activeIndex()).toBe(6);
     });
   });
@@ -649,7 +651,7 @@ describe("GalleryComponent", () => {
 
     it("jumps to the last and first stop on End and Home", () => {
       press("End");
-      expect(document.activeElement?.textContent?.trim()).toBe("Write to me");
+      expect(document.activeElement?.textContent?.trim()).toBe("The Exit");
 
       press("Home");
       expect(glide.target).toBe(0);
@@ -762,7 +764,7 @@ describe("GalleryComponent", () => {
       expect(location.hash).toBe("#correspondence");
     });
 
-    it("offers the letter from the header everywhere but in Room IV itself", () => {
+    it("offers the letter from the header everywhere but at the letter itself", () => {
       expect(element.querySelector(".hud .to-letter")?.textContent?.trim()).toBe("Write to me");
 
       arriveAt(8);
@@ -771,13 +773,17 @@ describe("GalleryComponent", () => {
       arriveAt(9);
       expect(element.querySelector(".hud .to-letter")).toBeNull();
       expect(element.querySelector(".hud app-view-switch")).not.toBeNull();
+
+      arriveAt(10);
+      expect(element.querySelector(".hud .to-letter")).not.toBeNull();
     });
 
     it("enters from the plaque and returns from the exit and the wordmark", () => {
       element.querySelector<HTMLButtonElement>(".plaque")!.click();
       expect(document.activeElement?.textContent?.trim()).toBe("The Developer");
 
-      element.querySelector<HTMLButtonElement>(".exit .plaque")!.click();
+      const back = Array.from(element.querySelectorAll<HTMLButtonElement>('[data-stop="10"] button')).find((button) => button.textContent?.trim() === "Back to the entrance")!;
+      back.click();
       expect(glide.target).toBe(0);
 
       element.querySelector<HTMLButtonElement>(".wordmark")!.click();
@@ -1751,10 +1757,10 @@ describe("GalleryComponent", () => {
       });
 
       it("on a jump across the rooms holds every label from the start, and titles only the room the jump ends in", async () => {
-        const last = fixture.componentInstance.last;
+        const letterStop = fixture.componentInstance.letter;
         element.querySelector<HTMLButtonElement>(".to-letter")!.click();
         fixture.detectChanges();
-        const letter = element.querySelector<HTMLElement>(`[data-stop="${last}"] [data-label]`)!;
+        const letter = element.querySelector<HTMLElement>(`[data-stop="${letterStop}"] [data-label]`)!;
 
         expect(labelsShowing()).toBe(0);
         // The letter's heading took the focus as the walk set off, which alone would show its label
@@ -1762,11 +1768,11 @@ describe("GalleryComponent", () => {
         expect(getComputedStyle(letter).opacity).toBe("0");
         expect(getComputedStyle(letter).pointerEvents).toBe("none");
 
-        for (let from = 0; from < last - 1; from++) {
+        for (let from = 0; from < letterStop - 1; from++) {
           stride(from, 0.5);
           expect(shown()).withContext(`stride ${from}`).toBeFalse();
         }
-        stride(last - 1, 0.5);
+        stride(letterStop - 1, 0.5);
         expect(lettering()).toEqual(["IV", "Correspondence"]);
         expect(shown()).toBeTrue();
 
@@ -1803,7 +1809,7 @@ describe("GalleryComponent", () => {
       });
 
       it("does not take the end of one step for the end of the walk: Chrome reports every step of a glide as a scroll that ended", () => {
-        const last = fixture.componentInstance.last;
+        const letterStop = fixture.componentInstance.letter;
         element.querySelector<HTMLButtonElement>(".to-letter")!.click();
         arriveAt(4);
 
@@ -1812,23 +1818,23 @@ describe("GalleryComponent", () => {
 
         expect(labelsShowing()).toBe(0);
         stride(4, 0.5);
-        expect(scene.setProgress.calls.mostRecent().args[1]).withContext("still bound for the letter").toBe(last);
+        expect(scene.setProgress.calls.mostRecent().args[1]).withContext("still bound for the letter").toBe(letterStop);
         expect(shown()).withContext("and no room passed on the way is titled").toBeFalse();
       });
 
       it("ends the walk when its glide arrives, without the browser saying so and even short of the stop on a page too short for it", async () => {
-        const last = fixture.componentInstance.last;
+        const letterStop = fixture.componentInstance.letter;
         element.querySelector<HTMLButtonElement>(".to-letter")!.click();
-        stride(last - 1, 0.3);
+        stride(letterStop - 1, 0.3);
         expect(labelsShowing()).toBe(0);
-        expect(scene.setProgress.calls.mostRecent().args[1]).toBe(last);
+        expect(scene.setProgress.calls.mostRecent().args[1]).toBe(letterStop);
 
-        await glide.arrive(strideAt(last - 1, 0.3));
+        await glide.arrive(strideAt(letterStop - 1, 0.3));
         fixture.detectChanges();
 
         expect(labelsShowing()).toBe(1);
-        expect(element.querySelector(".stop--active")?.getAttribute("data-stop")).toBe(String(last - 1));
-        stride(last - 1, 0.31);
+        expect(element.querySelector(".stop--active")?.getAttribute("data-stop")).toBe(String(letterStop - 1));
+        stride(letterStop - 1, 0.31);
         expect(scene.setProgress.calls.mostRecent().args[1]).withContext("bound nowhere further").toBeUndefined();
       });
     });
@@ -1839,7 +1845,7 @@ describe("GalleryComponent", () => {
 
       await open();
 
-      expect(fixture.componentInstance.activeIndex()).toBe(fixture.componentInstance.last - 1);
+      expect(fixture.componentInstance.activeIndex()).toBe(fixture.componentInstance.letter - 1);
       expect(shown()).toBeFalse();
       expect(card().textContent?.trim()).toBe("");
       expect(labelsShowing()).toBe(1);
@@ -1865,7 +1871,7 @@ describe("GalleryComponent", () => {
         element.querySelector<HTMLButtonElement>(".to-letter")!.click();
         fixture.detectChanges();
         expect(labelsShowing()).toBe(1);
-        arriveAt(fixture.componentInstance.last);
+        arriveAt(fixture.componentInstance.letter);
         wait(2000);
 
         expect(shown()).toBeFalse();

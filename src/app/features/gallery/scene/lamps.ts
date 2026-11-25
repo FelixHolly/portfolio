@@ -130,7 +130,7 @@ export function lampPlan(slots: readonly PieceSlot[], nameBoard?: WallRect, plaq
     { door: DOOR_XS[0], first: 1, last: 2, sites: [site(PORTRAIT.x, [PORTRAIT]), site(SKILL_PLAQUES.x, plaques, FACE.board)] },
     { door: DOOR_XS[1], first: FIRST_WORK_STOP - 1, last: visitorsBook - 1, sites: works },
     { door: DOOR_XS[2], first: visitorsBook, last: visitorsBook, sites: [site(LECTERN.x, nameBoard ? [nameBoard] : [], FACE.board)] },
-    { door: DOOR_XS[3], first: visitorsBook + 1, last: visitorsBook + 1, sites: [site(DESK.x - READING_LAMP), site(DESK.x)] },
+    { door: DOOR_XS[3], first: visitorsBook + 1, last: visitorsBook + 2, sites: [site(DESK.x - READING_LAMP), site(DESK.x)] },
   ];
 }
 

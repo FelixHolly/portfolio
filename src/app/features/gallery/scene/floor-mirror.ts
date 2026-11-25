@@ -144,6 +144,11 @@ export class FloorMirror {
     this.eye.updateMatrixWorld();
 
     this.eye.fov = camera.fov;
+    this.eye.zoom = camera.zoom;
+    // The eye looks at the room turned left to right, so a lens moved off its middle is moved the other way for it
+    const view = camera.view;
+    if (view?.enabled) this.eye.setViewOffset(view.fullWidth, view.fullHeight, -view.offsetX, view.offsetY, view.width, view.height);
+    else if (this.eye.view?.enabled) this.eye.clearViewOffset();
     this.eye.aspect = camera.aspect;
     this.eye.near = camera.near;
     this.eye.far = FAR;

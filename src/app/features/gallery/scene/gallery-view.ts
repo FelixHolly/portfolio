@@ -13,6 +13,8 @@ export interface GalleryViewOptions {
   portrait: string;
   /** One plaque on Room I's wall per area, lettered with its tools. */
   skills: readonly { area: string; tools: readonly string[] }[];
+  /** The name lettered on the catalogues by the exit; with none to hand out, the stand is not built. */
+  catalogue?: string;
   reducedMotion: boolean;
   /** False when nothing may play by itself: reduced motion, or a visitor saving data. */
   films: boolean;
@@ -35,10 +37,14 @@ export interface PageFraming {
   labelShare: number;
   /** Top and bottom of the band the entrance text leaves free for the statue, as shares of the height. */
   statueBand: readonly [top: number, bottom: number];
+  /** How far down the screen the far end of the closing view sits, as a share of the height: in the middle of what the page leaves free. */
+  vistaLine: number;
 }
 
 /** The statue's band until the page has measured its entrance text. */
 export const OPEN_BAND: PageFraming["statueBand"] = [0.33, 0.82];
+/** The closing view's far end until the page has measured its header and last label. */
+export const MID_LINE = 0.5;
 
 /** What the page needs from the 3D scene; keeps three.js out of the page's own chunk. */
 export interface GalleryView {

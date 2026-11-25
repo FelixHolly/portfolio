@@ -1,6 +1,7 @@
 import { HemisphereLight, MathUtils, Object3D, SpotLight } from "three";
 import { FIRST_WORK_STOP } from "./film";
-import { DESK, HANG_Z, LECTERN, PieceSlot, PORTRAIT, ROTUNDA, SKILL_PLAQUES } from "./layout";
+import { DESK, HANG_Z, LECTERN, PieceSlot, PORTRAIT, ROTUNDA, SKILL_PLAQUES, STAND } from "./layout";
+import { exitStop, hallProgress } from "./vista";
 
 interface PieceLight {
   light: SpotLight;
@@ -37,8 +38,11 @@ export class GalleryLights {
   // From over the arriving visitor's left shoulder, and a cool edge from behind on the other side
   private readonly lionKey = spot([ROTUNDA.x - 4.4, 6.6, -3.6], [ROTUNDA.x, 2.5, 0], 0.44, AMBER);
   private readonly lionRim = spot([ROTUNDA.x + 1.6, 4.6, 4.8], [ROTUNDA.x, 2.6, 0], 0.46, COOL);
+  private readonly exit: number;
 
-  constructor(slots: readonly PieceSlot[]) {
+  /** `stand` is true when the catalogues stand by the exit, and are lit as a piece is. */
+  constructor(slots: readonly PieceSlot[], stand = false) {
+    this.exit = exitStop(slots.length);
     const firstPiece = FIRST_WORK_STOP;
     const overview = firstPiece - 1;
     const visitorsBook = firstPiece + slots.length;
@@ -82,11 +86,14 @@ export class GalleryLights {
       0.64,
       0.52,
     );
+    if (stand) {
+      this.addPiece(spot([STAND.x + 1.6, 4.7, STAND.z + 0.3], [STAND.x, 0.95, STAND.z], 0.3), [this.exit], this.exit, 60, 0.34, 0.27);
+    }
   }
 
   /** `lionLevel` runs 0..1 as the lights come up on the statue. */
   update(progress: number, lionLevel: number): void {
-    const atEntrance = 0.35 + 0.65 * nearness(progress, 0, 1.6);
+    const atEntrance = 0.35 + 0.65 * nearness(hallProgress(progress, this.exit), 0, 1.6);
     this.lionKey.intensity = 560 * lionLevel * atEntrance;
     this.lionRim.intensity = 330 * lionLevel * atEntrance;
 

@@ -1,7 +1,7 @@
 import { Box3, Ray, Vector3 } from "three";
 import { buildPoses } from "./camera-path";
 import { FIRST_WORK_STOP } from "./film";
-import { OPEN_BAND, SceneWork } from "./gallery-view";
+import { MID_LINE, OPEN_BAND, SceneWork } from "./gallery-view";
 import { DESK, DOOR_XS, EYE, HANG_Z, LECTERN, LETTERBOX, pieceSlots, PORTRAIT, ROTUNDA, skillPlaqueSlots } from "./layout";
 import { partitionWalls, pieceTargets, PieceTarget, PointedLevels, stopHit } from "./picking";
 
@@ -21,7 +21,7 @@ describe("picking a piece", () => {
   const slots = pieceSlots(WORKS);
   const targets = pieceTargets(slots, BOARD);
   const walls = partitionWalls();
-  const poses = buildPoses(slots, { aspect: 1.97, labelShare: 0.38, statueBand: OPEN_BAND });
+  const poses = buildPoses(slots, { aspect: 1.97, labelShare: 0.38, statueBand: OPEN_BAND, vistaLine: MID_LINE });
   const visitorsBook = FIRST_WORK_STOP + WORKS.length;
   const eye = (stop: number) => poses[stop].position.toArray();
   const hit = (from: [number, number, number], to: [number, number, number]) => stopHit(ray(from, to), targets, walls);

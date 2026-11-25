@@ -94,6 +94,10 @@ export const DESK = { x: 60.2, z: -3.2 } as const;
 /** The brass letterbox on the wall above the writing desk; `slotRise` is the slot's height above its middle. */
 export const LETTERBOX = { x: DESK.x, y: 1.98, width: 0.62, height: 0.78, depth: 0.2, slotRise: 0.2 } as const;
 export const BENCH = { x: 31.8, z: 3.45 } as const;
+/** The stand with the exhibition catalogues: against the wall beside the door into Room IV, across the room from the desk. `half` is half its width along that wall. */
+export const STAND = { x: DOOR_XS[3] + WALL_THICKNESS / 2 + 0.34, z: 1.9, half: 0.31 } as const;
+/** Where the visit ends: on the building's axis, this far before the last wall, looking back the way the visitor came. */
+export const EXIT_X = END_WALL_X - WALL_THICKNESS / 2 - 1;
 
 export interface FrameSlot {
   x: number;

@@ -18,7 +18,7 @@ import {
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { glow } from "./atmosphere";
 import { Palette, slab } from "./building";
-import { DESK, HANG_Z, LECTERN, LETTERBOX } from "./layout";
+import { DESK, HANG_Z, LECTERN, LETTERBOX, STAND } from "./layout";
 import { lampshadeTexture } from "./textures";
 
 /** The height of the writing desk's top surface; the envelope in `post.ts` rests on it. */
@@ -354,6 +354,75 @@ export function writingDesk(palette: Palette, towards: { x: number; z: number })
   const lamp = deskLamp(palette);
   lamp.position.set(-0.54, DESK_TOP, -0.2);
   group.add(inkwell, pen, lamp);
+  return group;
+}
+
+/** A printed catalogue, the size of a sheet of writing paper; `lean` is how far the copy shown upright tips back. */
+export const CATALOGUE = { width: 0.21, height: 0.297, thick: 0.011, lean: 0.2 } as const;
+const STAND_TABLE = { depth: 0.44, height: 0.84, top: 0.03, leg: 0.044, foot: 0.026, inset: 0.05, apron: 0.07, sabot: 0.06 } as const;
+/** How each copy in the stack lies: off the stack's middle across and back, and turned, so its edges show. */
+const STACK: readonly (readonly [x: number, z: number, turn: number])[] = [
+  [0.004, 0, 0.02],
+  [-0.006, 0.004, -0.05],
+  [0.002, -0.003, 0.03],
+  [0.008, 0.002, -0.02],
+  [-0.004, -0.002, 0.07],
+  [0.003, 0.005, -0.11],
+];
+
+/**
+ * The stand by the exit: a small table with a stack of catalogues, and one copy propped up on a brass rest to show
+ * its cover to the room. That copy is named "cover"; its lettering is laid on it once the fonts are ready.
+ */
+export function catalogueStand(palette: Palette): Group {
+  const { depth, height, top, leg, foot, inset, apron, sabot } = STAND_TABLE;
+  const width = STAND.half * 2;
+  const group = new Group();
+  group.position.set(STAND.x, 0, STAND.z);
+  // Its front faces down the room, to the visitor who has turned round at the far end
+  group.rotation.y = Math.PI / 2;
+
+  const under = height - top;
+  const [legX, legZ] = [width / 2 - inset, depth / 2 - inset];
+  group.add(contactShadow(1.3, 1.1, 0.5), plank(width, top, depth, 0, height - top / 2, 0, palette, "x", 0.01, 2));
+  for (const side of [-1, 1]) {
+    group.add(
+      plank(legX * 2 - leg, apron, 0.018, 0, under - apron / 2, side * legZ, palette, "x", 0),
+      plank(0.018, apron, legZ * 2 - leg, side * legX, under - apron / 2, 0, palette, "z", 0),
+    );
+  }
+  for (const x of [-legX, legX]) {
+    for (const z of [-legZ, legZ]) {
+      const post = taperedLeg(leg, foot + 0.004, under - sabot, palette.walnut);
+      grained(post.geometry, "y");
+      post.position.set(x, sabot, z);
+      const shoe = taperedLeg(foot + 0.012, foot, sabot, palette.gold);
+      shoe.position.set(x, 0, z);
+      group.add(post, shoe);
+    }
+  }
+
+  const { width: wide, height: tall, thick } = CATALOGUE;
+  STACK.forEach(([x, z, turn], copy) => {
+    const lying = board(wide, thick, tall, -0.15 + x, height + thick * (copy + 0.5), 0.02 + z, palette.paper, 0.002);
+    lying.rotation.y = turn;
+    group.add(lying);
+  });
+
+  const rest = new Group();
+  rest.position.set(0.15, height, -0.07);
+  const propped = new Group();
+  propped.position.set(0, 0.012, 0.03);
+  propped.rotation.x = -CATALOGUE.lean;
+  const cover = board(wide, tall, thick, 0, tall / 2, 0, palette.paper, 0.002);
+  cover.name = "cover";
+  propped.add(cover, slab(0.13, tall * 0.8, 0.005, 0, tall * 0.42, -thick / 2 - 0.0025, palette.brass));
+  rest.add(
+    slab(wide + 0.03, 0.008, 0.13, 0, 0.004, -0.01, palette.brass),
+    slab(wide + 0.03, 0.022, 0.008, 0, 0.015, 0.045, palette.gold),
+    propped,
+  );
+  group.add(rest);
   return group;
 }
 

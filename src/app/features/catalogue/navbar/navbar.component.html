@@ -11,6 +11,7 @@
       <nav class="max-lg:hidden lg:mr-3" aria-label="Main">
         <app-nav-items />
       </nav>
+      <app-cv-link />
       <a routerLink="/" fragment="contact" queryParamsHandling="preserve" appSectionLink class="bar-write" [class.bar-write--away]="atLetter()">
         <span class="plaque bar-plaque">Write to me</span>
       </a>
@@ -51,6 +52,7 @@
         Write to me
       </a>
     }
+    <app-cv-link spelledOut class="w-full" (click)="closeMenu()" />
     <app-gallery-door (click)="closeMenu()" />
   </div>
 </dialog>

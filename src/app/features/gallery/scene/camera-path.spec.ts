@@ -1,6 +1,6 @@
 import { MathUtils, PerspectiveCamera, Vector3 } from "three";
 import { buildPoses, buildWaypoints, CameraPath, Framing, Pose } from "./camera-path";
-import { PageFraming, SceneWork } from "./gallery-view";
+import { MID_LINE, PageFraming, SceneWork } from "./gallery-view";
 import {
   DOOR,
   DOOR_XS,
@@ -25,7 +25,7 @@ const WORKS: SceneWork[] = [
 ];
 
 const BAND: PageFraming["statueBand"] = [0.4, 0.88];
-const frame = (aspect: number, labelShare: number, statueBand = BAND): Framing => ({ aspect, labelShare, statueBand });
+const frame = (aspect: number, labelShare: number, statueBand = BAND, vistaLine = MID_LINE): Framing => ({ aspect, labelShare, statueBand, vistaLine });
 
 const FRAMINGS: [string, Framing][] = [
   ["1440x900 beside a label", frame(1.6, 0.377)],
@@ -56,10 +56,10 @@ function throughADoor(point: Vector3): boolean {
 }
 
 describe("buildPoses", () => {
-  it("gives one pose per stop: the entrance, two in Room I, one for each later room, plus one per work", () => {
-    expect(pathFor(WORKS, FRAMINGS[0][1]).poses.length).toBe(10);
-    expect(pathFor([], FRAMINGS[0][1]).poses.length).toBe(6);
-    expect(pathFor([WORKS[0]], FRAMINGS[0][1]).poses.length).toBe(7);
+  it("gives one pose per stop: the entrance, two in Room I, one for each later room, the exit, plus one per work", () => {
+    expect(pathFor(WORKS, FRAMINGS[0][1]).poses.length).toBe(11);
+    expect(pathFor([], FRAMINGS[0][1]).poses.length).toBe(7);
+    expect(pathFor([WORKS[0]], FRAMINGS[0][1]).poses.length).toBe(8);
   });
 
   for (const [name, framing] of FRAMINGS) {
@@ -83,6 +83,7 @@ describe("buildPoses", () => {
         [DOOR_XS[1], DOOR_XS[2]],
         ...WORKS.map(() => [DOOR_XS[1], DOOR_XS[2]]),
         [DOOR_XS[2], DOOR_XS[3]],
+        [DOOR_XS[3], END_WALL_X],
         [DOOR_XS[3], END_WALL_X],
       ];
 

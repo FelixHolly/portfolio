@@ -7,6 +7,7 @@ import {
   effect,
   ElementRef,
   inject,
+  Injector,
   signal,
   viewChild,
   DOCUMENT
@@ -15,6 +16,7 @@ import {
 import { Title } from "@angular/platform-browser";
 import { RouterLink } from "@angular/router";
 import { environment } from "../../../environments/environment";
+import { CORRESPONDENCE } from "../../core/content/correspondence.content";
 import { DEVELOPER } from "../../core/content/developer.content";
 import { VISITOR_ENTRIES } from "../../core/content/visitors-book.content";
 import { KIND_LABEL, Work } from "../../core/content/work.model";
@@ -23,10 +25,13 @@ import { BASE_TITLE, placeFromHash, titleFor } from "../../core/place/places";
 import { PlaceService } from "../../core/place/place.service";
 import { ViewEnvironment } from "../../core/view-mode/view-environment";
 import { ViewModeService } from "../../core/view-mode/view-mode.service";
+import { CvLinkComponent } from "../../shared/cv-link/cv-link.component";
 import { ArrowDownIconComponent } from "../../shared/icons/arrow-down.icon";
+import { ArrowOutIconComponent } from "../../shared/icons/arrow-out.icon";
+import { DownloadIconComponent } from "../../shared/icons/download.icon";
 import { LetterComponent } from "../../shared/letter/letter.component";
 import { RoomLabelComponent } from "../../shared/room-label/room-label.component";
-import { ScrollGlide } from "../../shared/scroll/scroll-glide";
+import { GlideOutcome, GlideSpare, ScrollGlide } from "../../shared/scroll/scroll-glide";
 import { ViewSwitchComponent } from "../../shared/view-switch/view-switch.component";
 import { WallLabelComponent } from "../../shared/wall-label/wall-label.component";
 import { FloorPlanComponent } from "./floor-plan/floor-plan.component";
@@ -34,9 +39,11 @@ import { GALLERY_SCENE_FACTORY } from "./gallery-scene.factory";
 import { LightboxComponent } from "./lightbox/lightbox.component";
 import { RoomTitleCue } from "./room-title/room-title-cue";
 import { RoomTitleComponent } from "./room-title/room-title.component";
-import { GalleryView, OPEN_BAND, PageFraming } from "./scene/gallery-view";
+import { GalleryView, MID_LINE, OPEN_BAND, PageFraming } from "./scene/gallery-view";
 import { labelShareOf, LabelSpan, neighbourStop, progressFromScroll, scrollTargetFor } from "./scroll-progress";
 import { buildStops, GalleryStop } from "./stops";
+import { GalleryTour, TourEnding } from "./tour/gallery-tour";
+import { TourControlComponent } from "./tour/tour-control.component";
 
 /** Room the fixed header needs above a label that is taller than the screen. */
 const HEADER_CLEARANCE = 84;
@@ -58,6 +65,15 @@ const CLICK_SLOP = 4;
 /** What only a visitor does; the page scrolling says nothing about who moved it. */
 const INTENT = ["wheel", "touchmove", "keydown", "pointerdown"] as const;
 const COUNT_WORDS = ["no", "one", "two", "three", "four", "five", "six"];
+/** The closing view's far end never sits lower than this share of the screen's height, nor right under its top. */
+const VISTA_LINE = { highest: 0.06, lowest: 0.6 } as const;
+const TOUR_BAR = "app-tour-control";
+/** The keys that work the tour's own bar; any other pressed on it is the visitor's step. */
+const TOUR_KEYS = ["Enter", " ", "Tab", "Shift"];
+/** How a visitor moves the page while a tour rests: each takes the walk back from it. */
+const TOUR_TAKEOVER = ["wheel", "touchmove", "pointerdown"] as const;
+/** Further than this from where its walk ended, in pixels, a resting tour's page was moved by the visitor. */
+const TOUR_SLACK = 8;
 
 /** Empty at the entrance, which has its own plaque for this, and at the last stop, which leads nowhere. */
 function onwardText(stops: readonly GalleryStop[], index: number): string {
@@ -71,7 +87,12 @@ function onwardText(stops: readonly GalleryStop[], index: number): string {
 }
 
 function sameFraming(a: PageFraming, b: PageFraming): boolean {
-  return a.labelShare === b.labelShare && a.statueBand[0] === b.statueBand[0] && a.statueBand[1] === b.statueBand[1];
+  return (
+    a.labelShare === b.labelShare &&
+    a.statueBand[0] === b.statueBand[0] &&
+    a.statueBand[1] === b.statueBand[1] &&
+    a.vistaLine === b.vistaLine
+  );
 }
 
 @Component({
@@ -80,11 +101,15 @@ function sameFraming(a: PageFraming, b: PageFraming): boolean {
   imports: [
     RouterLink,
     ArrowDownIconComponent,
+    ArrowOutIconComponent,
+    CvLinkComponent,
+    DownloadIconComponent,
     FloorPlanComponent,
     LetterComponent,
     LightboxComponent,
     RoomLabelComponent,
     RoomTitleComponent,
+    TourControlComponent,
     ViewSwitchComponent,
     WallLabelComponent,
   ],
@@ -99,17 +124,27 @@ export class GalleryComponent {
   private readonly createScene = inject(GALLERY_SCENE_FACTORY);
   private readonly environment = inject(ViewEnvironment);
   private readonly glide = inject(ScrollGlide);
+  private readonly injector = inject(Injector);
   private readonly reducedMotion = this.environment.prefersReducedMotion();
   private readonly works = inject(WorksService).works();
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>("canvas");
   private readonly main = viewChild.required<ElementRef<HTMLElement>>("main");
+  private readonly hud = viewChild.required<ElementRef<HTMLElement>>("hud");
   private readonly lightbox = viewChild.required(LightboxComponent);
+  private readonly cvLink = viewChild<ElementRef<HTMLAnchorElement>>("cvLink");
+  private readonly tourBar = viewChild(TourControlComponent);
 
   readonly stops = buildStops(this.works);
   readonly last = this.stops.length - 1;
+  readonly letter = this.stops.findIndex((stop) => stop.kind === "correspondence");
   readonly onward = this.stops.map((_, index) => onwardText(this.stops, index));
   readonly title = new RoomTitleCue(this.stops.map((stop) => stop.room));
   readonly developer = DEVELOPER;
+  readonly cvHref = CORRESPONDENCE.cvHref;
+  readonly links = CORRESPONDENCE.links;
+  readonly farewell = this.cvHref
+    ? "You have reached the end of the collection, and the catalogue on the stand by the door is my CV, yours to take."
+    : "You have reached the end of the collection.";
   readonly entries = VISITOR_ENTRIES;
   readonly year = new Date().getFullYear();
   readonly worksSummary = this.summarise();
@@ -118,6 +153,13 @@ export class GalleryComponent {
   private readonly filmsAllowed = !this.reducedMotion && !this.environment.savesData();
   /** The scene plays one film, the first work's that has one; only that work's label carries the control. */
   private readonly filmSlug = this.filmsAllowed ? this.works.find((work) => work.film)?.slug : undefined;
+  /** Nothing walks by itself for a visitor who asked for less motion. */
+  readonly tourOffered = !this.reducedMotion;
+  readonly tour = new GalleryTour(
+    this.last,
+    { walkTo: (stop, done) => this.tourWalk(stop, done), labelWait: () => this.title.holdsFor },
+    (ending) => this.tourEnded(ending),
+  );
 
   readonly activeIndex = signal(0);
   /** True while the scene cuts between stops for visitors who asked for reduced motion. */
@@ -142,7 +184,7 @@ export class GalleryComponent {
   private scene?: GalleryView;
   private fadeTarget = 0;
   private fadeTimer = 0;
-  private framing: PageFraming = { labelShare: 0, statueBand: OPEN_BAND };
+  private framing: PageFraming = { labelShare: 0, statueBand: OPEN_BAND, vistaLine: MID_LINE };
   private pressedAt?: readonly [x: number, y: number];
   /** Where the mouse last was in the window; the scene cannot see what the page has since put under it. */
   private mouseAt?: readonly [x: number, y: number];
@@ -150,6 +192,8 @@ export class GalleryComponent {
   private opened?: { stop: number; top?: number; reach?: number };
   /** The stop the last walk set off for; it says where the page is going only while the glide is under way. */
   private walkingTo?: number;
+  /** Where the tour's last walk left the page, in pixels from its top. */
+  private tourRest = 0;
 
   constructor() {
     this.viewMode.active.set("gallery");
@@ -164,6 +208,7 @@ export class GalleryComponent {
 
   /** Walks to a stop; with `focus` the stop's heading takes keyboard focus as the walk sets off. */
   goTo(index: number, focus = false): void {
+    this.tour.handBack();
     this.opened = undefined;
     if (focus) this.remember(index);
     this.scrollToStop(index, "smooth");
@@ -188,6 +233,29 @@ export class GalleryComponent {
     this.lightbox().open(work);
     this.scene?.pointAway();
     this.holdFilm();
+    this.tour.hold("lightbox", true);
+  }
+
+  /** The closer look has closed: the film, and a tour that waited for it, go on. */
+  lookedCloser(): void {
+    this.holdFilm();
+    this.tour.hold("lightbox", false);
+  }
+
+  startTour(): void {
+    if (this.tour.running()) return;
+    const from = this.activeIndex();
+    this.opened = undefined;
+    this.remember(from + 1);
+    this.tourRest = this.document.defaultView?.scrollY ?? 0;
+    this.tour.start(from);
+    // Left on the button that began it, the focus would keep the entrance's text up over the whole walk
+    afterNextRender(() => this.tourBar()?.focus(), { injector: this.injector });
+  }
+
+  toggleTour(): void {
+    if (this.tour.paused()) this.tour.resume();
+    else this.tour.pause();
   }
 
   toggleFilm(): void {
@@ -225,9 +293,19 @@ export class GalleryComponent {
     };
     // A walk moves the scene with every step it takes; the browser's own report of a step comes a frame late
     const onScroll = () => {
-      if (!this.glide.active) this.syncFromScroll();
+      if (this.glide.active) return;
+      this.syncFromScroll();
+      // Whatever moved the page while the tour rested, it was not the tour: a scrollbar dragged, a control scrolled to
+      if (this.tour.running() && Math.abs(window.scrollY - this.tourRest) > TOUR_SLACK) this.tour.handBack();
     };
     const onIntent = () => (this.opened = undefined);
+    const onTakeover = (event: Event) => {
+      if (!this.tour.running() || this.worksTour(event) || this.lightbox().work() !== null) return;
+      // As for a glide: a mouse pressed on a link or a button is working that control, and a tap is no scroll
+      const press = event instanceof PointerEvent ? event : undefined;
+      if (press && (press.pointerType !== "mouse" || (press.target instanceof Element && press.target.closest("a, button")))) return;
+      this.tour.handBack();
+    };
     // Chrome reports every step of a glide as a scroll that ended; the walk is over when the glide is
     const onScrollEnd = () => {
       if (!this.glide.active) this.title.settle();
@@ -266,12 +344,16 @@ export class GalleryComponent {
     };
     const onHash = () => this.restoreFromHash("smooth");
     const onBack = () => this.restoreFromHash("smooth");
-    const onVisibility = () => this.scene?.setPaused(this.document.hidden);
+    const onVisibility = () => {
+      this.scene?.setPaused(this.document.hidden);
+      this.tour.hold("hidden", this.document.hidden);
+    };
     const onFocus = (event: FocusEvent) => this.followFocus(event);
 
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("scrollend", onScrollEnd);
     for (const type of INTENT) window.addEventListener(type, onIntent, { passive: true });
+    for (const type of TOUR_TAKEOVER) window.addEventListener(type, onTakeover, { capture: true, passive: true });
     window.addEventListener("resize", onResize);
     window.addEventListener("keydown", onKey);
     window.addEventListener("pointermove", onPointer, { passive: true });
@@ -316,6 +398,7 @@ export class GalleryComponent {
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("scrollend", onScrollEnd);
       for (const type of INTENT) window.removeEventListener(type, onIntent);
+      for (const type of TOUR_TAKEOVER) window.removeEventListener(type, onTakeover, true);
       window.removeEventListener("resize", onResize);
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("pointermove", onPointer);
@@ -326,6 +409,7 @@ export class GalleryComponent {
       window.removeEventListener("popstate", onBack);
       this.document.removeEventListener("visibilitychange", onVisibility);
       window.clearTimeout(this.fadeTimer);
+      this.tour.dispose();
       this.glide.cancel();
       this.title.dispose();
       window.clearTimeout(sceneTimer);
@@ -347,6 +431,7 @@ export class GalleryComponent {
       // A company with several entries in the book is lettered on the board once, as in the catalogue
       visitors: [...new Set(this.entries.map((entry) => entry.company))],
       skills: this.developer.skills,
+      catalogue: this.cvHref ? CORRESPONDENCE.addressee : undefined,
       reducedMotion: this.reducedMotion,
       films: this.filmsAllowed,
       onFilmLost: () => this.filmLost.set(true),
@@ -375,13 +460,44 @@ export class GalleryComponent {
     return this.overScene(this.document.elementFromPoint(x, y));
   }
 
-  /** A clicked piece is walked to; one the visitor already stands at opens its closer look, and the statue leads on into Room I. */
+  /**
+   * A clicked piece is walked to. One the visitor already stands at opens its closer look; the statue leads on into
+   * Room I; and a catalogue taken from the stand is the CV, by the label's own link, so both download alike.
+   */
   private choose(stop: number): void {
     if (this.lightbox().work() !== null || !this.stops[stop]) return;
     const work = this.stops[stop].work;
     if (stop !== this.activeIndex()) this.goTo(stop, true);
     else if (work) this.closerLook(work);
     else if (stop === 0) this.goTo(1, true);
+    else if (stop === this.last) this.cvLink()?.nativeElement.click();
+  }
+
+  /** Input that only works the tour's own bar: a press or a touch on it, and the keys that operate its buttons. */
+  private worksTour(event: Event): boolean {
+    const onBar = event.target instanceof Element && event.target.closest(TOUR_BAR) !== null;
+    return onBar && (!(event instanceof KeyboardEvent) || TOUR_KEYS.includes(event.key));
+  }
+
+  private tourWalk(stop: number, done: (outcome: GlideOutcome) => void): void {
+    const top = this.restingTop(stop);
+    if (top === undefined) return done("interrupted");
+    this.walk(
+      stop,
+      top,
+      (event) => this.worksTour(event),
+      (outcome) => {
+        this.tourRest = this.document.defaultView?.scrollY ?? 0;
+        done(outcome);
+      },
+    );
+  }
+
+  private tourEnded(ending: TourEnding): void {
+    // The bar goes, and the focus it held would go with it: the stop's heading takes it, as after any walk
+    const heldFocus = this.document.activeElement?.closest(TOUR_BAR);
+    if (ending === "finished") this.focusHeading(this.last);
+    else if (heldFocus) this.focusHeading(this.activeIndex());
   }
 
   private measure(): void {
@@ -399,10 +515,21 @@ export class GalleryComponent {
       label.style.scrollMarginTop = `${index === 0 ? 0 : Math.max(spare - HEADER_CLEARANCE, 0)}px`;
     });
 
+    const labelShare = labelShareOf(boxes[1]?.left, width, SIDE_GUTTER);
     this.framing = {
-      labelShare: labelShareOf(boxes[1]?.left, width, SIDE_GUTTER),
+      labelShare,
       statueBand: this.statueBand(labels[0], width, height),
+      vistaLine: this.vistaLine(boxes[this.last], labelShare > 0, height),
     };
+  }
+
+  /** How far down the screen the closing view's far end sits: in the middle of what the header and the last label leave of its height. */
+  private vistaLine(label: DOMRect | undefined, beside: boolean, height: number): number {
+    if (!label || height <= 0) return MID_LINE;
+    const head = this.hud().nativeElement.getBoundingClientRect().bottom;
+    // A label beside the scene takes none of its height; one lying over it rests in the middle, or under the header
+    const foot = beside ? height : Math.max((height - label.height) / 2, HEADER_CLEARANCE);
+    return Math.min(Math.max((head + foot) / 2 / height, VISTA_LINE.highest), VISTA_LINE.lowest);
   }
 
   /** The stretch of the first screen the statue is framed in: under the name, above whatever lies across its feet. */
@@ -485,6 +612,7 @@ export class GalleryComponent {
     const index = window.location.hash.length > 1 ? this.stops.findIndex((stop) => stop.place === place) : 0;
     // Back to the stop a walk has only just left finds the visitor still counted there, and must call that walk back
     if (index < 0 || (index === this.activeIndex() && !this.glide.active)) return;
+    this.tour.handBack();
 
     // Only the address the gallery opens at arrives before the page has its final layout
     this.opened = behavior === "instant" ? { stop: index } : undefined;
@@ -503,17 +631,23 @@ export class GalleryComponent {
     }
     // A held key, and the focus a walk hands to its heading, ask again for the stop already being walked to
     if (this.glide.active && index === this.walkingTo) return;
+    this.walk(index, top);
+  }
 
+  /** Sets off for a stop. `spared` is the input that may not end the walk; `ended` hears how it did end. */
+  private walk(index: number, top: number, spared?: GlideSpare, ended?: (outcome: GlideOutcome) => void): void {
     this.walkingTo = index;
     this.title.walkTo(index);
     void this.glide
       .to(
         () => this.restingTop(index) ?? top,
         (at) => this.syncFromScroll(at),
+        spared,
       )
       // Not every Safari says that scrolling ended, and a page too short for the stop never reaches it
       .then((outcome) => {
         if (outcome === "arrived") this.title.settle();
+        ended?.(outcome);
       });
   }
 
@@ -541,10 +675,17 @@ export class GalleryComponent {
   private onKey(event: KeyboardEvent): void {
     if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.shiftKey && event.key !== " ") return;
-    if ((event.target as Element | null)?.closest?.(INTERACTIVE)) return;
+    const target = event.target as Element | null;
+    // The tour's bar takes Enter and Space for its buttons; any other key pressed on it is the walk's
+    const onTourBar = !!target?.closest?.(TOUR_BAR) && event.key !== " " && event.key !== "Enter";
+    if (target?.closest?.(INTERACTIVE) && !onTourBar) return;
     // A click inside the open lightbox can leave focus on the page body.
     if (this.document.querySelector("dialog[open]")) return;
 
+    if (event.key === "Escape") {
+      this.tour.stop();
+      return;
+    }
     if (event.key === "Home" || event.key === "End") {
       event.preventDefault();
       this.goTo(event.key === "Home" ? 0 : this.last, true);
@@ -554,6 +695,8 @@ export class GalleryComponent {
     const direction = this.direction(event);
     const index = this.activeIndex();
     if (direction === 0) return;
+    // The visitor's own step, wherever it leads and whoever takes it, the page or the browser
+    this.tour.handBack();
     if (this.labelRunsOffScreen(index, direction)) {
       // On the last steps of a walk the label is not yet where it is read from: a key pointing the walk's own way waits for it,
       // since the browser's step would end the walk short. One pointing back is the browser's, as it is at rest
