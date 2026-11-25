@@ -23,6 +23,7 @@ import { LightboxComponent } from "./lightbox/lightbox.component";
 import { TITLE_HOLD_MS } from "./room-title/room-title-cue";
 import { GallerySceneFactory, GalleryView, GalleryViewOptions } from "./scene/gallery-view";
 import { DOOR_XS, pieceSlots, SKILL_PLAQUES, WALL_THICKNESS } from "./scene/layout";
+import { GallerySound } from "./sound/gallery-sound";
 import { TOUR_REST_MS } from "./tour/gallery-tour";
 
 const SITE_TITLE = "Felix Hollndonner, Technical Lead and Full-Stack Developer";
@@ -2968,6 +2969,76 @@ describe("GalleryComponent", () => {
         expect(box.height).toBeGreaterThanOrEqual(24);
         expect(box.height).toBeLessThanOrEqual(Math.max(...others));
       });
+    });
+  });
+
+  describe("the sound", () => {
+    let sound: GallerySound;
+
+    async function openWithSound(): Promise<void> {
+      await open();
+      sound = fixture.debugElement.injector.get(GallerySound);
+    }
+
+    it("has its switch in the header, off, and nothing sounding until it is pressed", async () => {
+      await openWithSound();
+      const button = element.querySelector<HTMLButtonElement>("header app-sound-switch button")!;
+
+      expect(button.getAttribute("aria-pressed")).toBe("false");
+      expect(sound.on()).toBeFalse();
+      expect(TestBed.inject(GallerySound, null)).withContext("the catalogue shares none of it").toBeNull();
+    });
+
+    it("switches on and off from the header", async () => {
+      await openWithSound();
+      const toggle = spyOn(sound, "toggle").and.callFake(() => sound.on.update((on) => !on));
+      const button = element.querySelector<HTMLButtonElement>("header app-sound-switch button")!;
+
+      button.click();
+      fixture.detectChanges();
+
+      expect(toggle).toHaveBeenCalledTimes(1);
+      expect(button.getAttribute("aria-pressed")).toBe("true");
+    });
+
+    it("hears the walk as it moves, and the room the visitor comes to", async () => {
+      await openWithSound();
+      const walked = spyOn(sound, "walked");
+      const enter = spyOn(sound, "enter");
+
+      standAt(centreOf(1) / 2);
+      arriveAt(1);
+
+      expect(walked.calls.count()).toBe(2);
+      expect(walked.calls.mostRecent().args[0]).toBeCloseTo(1, 1);
+      expect(enter.calls.allArgs()).toEqual([["developer"]]);
+    });
+
+    it("hears no walk where the scene cuts from stop to stop for a visitor who asked for less motion", async () => {
+      environment.reducedMotion = true;
+      await openWithSound();
+      const walked = spyOn(sound, "walked");
+
+      arriveAt(1);
+
+      expect(walked).not.toHaveBeenCalled();
+    });
+
+    it("passes on the lamps the scene lights, the letter posted, and makes way for the closer look", async () => {
+      await openWithSound();
+      const lampsLit = spyOn(sound, "lampsLit");
+      const posted = spyOn(sound, "posted");
+      const hush = spyOn(sound, "hush");
+
+      options?.onLampsLit?.(5, 0.22);
+      (fixture.debugElement.query(By.directive(LetterComponent)).componentInstance as LetterComponent).posted.emit();
+      fixture.componentInstance.closerLook(WORKS[0]);
+      fixture.componentInstance.lookedCloser();
+
+      expect(lampsLit.calls.allArgs()).toEqual([[5, 0.22]]);
+      expect(posted).toHaveBeenCalledTimes(1);
+      expect(posted.calls.mostRecent().args[0]).toBeGreaterThan(0);
+      expect(hush.calls.allArgs()).toEqual([[true], [false]]);
     });
   });
 

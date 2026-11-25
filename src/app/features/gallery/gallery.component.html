@@ -3,12 +3,14 @@
 <app-room-title [room]="title.room()" [shown]="title.shown()" />
 
 <a href="#main" class="skip-link" (click)="skipToMain($event)">Skip to main content</a>
-<header #hud class="hud">
+<!-- On the narrowest phones closer spacing makes the room the sound's switch takes -->
+<header #hud class="hud max-[359.98px]:!gap-1 max-[359.98px]:!px-2">
   <button type="button" class="wordmark justify-self-start" aria-label="Felix Hollndonner, back to the entrance" (click)="goTo(0, true)">
     Felix Hollndonner
   </button>
   <app-floor-plan [current]="currentRoom().id" (visit)="visit($event)" />
-  <div class="flex items-center gap-2 justify-self-end">
+  <div class="flex items-center gap-2 max-[359.98px]:gap-1 justify-self-end">
+    <app-sound-switch />
     <app-cv-link />
     @if (activeIndex() !== letter) {
       <button type="button" class="to-letter max-[899px]:hidden inline-flex items-center min-h-8 px-2 font-mono text-xs uppercase tracking-[0.15em] whitespace-nowrap text-gold transition-colors hover:text-bone" (click)="goTo(letter, true)">Write to me</button>

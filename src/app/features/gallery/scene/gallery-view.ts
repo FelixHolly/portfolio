@@ -33,6 +33,8 @@ export interface GalleryViewOptions {
   onPointed(stop: number | null): void;
   /** Called with the stop of a piece the visitor clicked; the page decides what that does. */
   onChosen(stop: number): void;
+  /** Called as a room's lamps begin to come on before the visitor: how many, and the seconds from one to the next. */
+  onLampsLit?(lamps: number, stagger: number): void;
 }
 
 /** Where the page's own text sits over the scene, so the camera can frame each piece clear of it. */

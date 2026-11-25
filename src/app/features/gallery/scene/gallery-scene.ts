@@ -47,7 +47,7 @@ import {
   SKILL_PLAQUES,
   skillPlaqueSlots,
 } from "./layout";
-import { LAMP_STEP, lampPlan, Lamps } from "./lamps";
+import { LAMP_STEP, LAMP_TIMING, lampPlan, Lamps } from "./lamps";
 import { LeadedWindow, windowPlaque } from "./leaded-window";
 import { GalleryLights } from "./lights";
 import { loadLion } from "../../../shared/scene/lion";
@@ -538,6 +538,7 @@ export class GalleryScene implements GalleryView {
     this.lamps = new Lamps(
       lampPlan(this.slots, names ? board : undefined, this.options.skills.length),
       this.options.reducedMotion ? Infinity : litRooms,
+      (lamps) => this.options.onLampsLit?.(lamps, LAMP_TIMING.stagger),
     );
     this.scene.add(...this.lamps.objects);
     this.lamps.adopt(this.scene);
