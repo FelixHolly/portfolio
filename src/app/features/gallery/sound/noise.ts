@@ -42,15 +42,17 @@ export function impulseResponse(context: BaseAudioContext, seconds: number, rand
   const length = Math.round(seconds * context.sampleRate);
   const buffer = context.createBuffer(2, length, context.sampleRate);
   // Down by 60 dB at the end, which is how a room's reverberation time is counted
-  const decay = Math.log(1000) / length;
+  const fall = Math.exp(-Math.log(1000) / length);
   for (let channel = 0; channel < 2; channel++) {
     const samples = buffer.getChannelData(channel);
     let held = 0;
+    let level = 1;
     let sum = 0;
     for (let index = 0; index < length; index++) {
       const dulling = 0.35 + 0.5 * (index / length);
       held = held * dulling + (random() * 2 - 1) * (1 - dulling);
-      samples[index] = held * Math.exp(-decay * index);
+      samples[index] = held * level;
+      level *= fall;
       sum += samples[index];
     }
     const mean = sum / length;

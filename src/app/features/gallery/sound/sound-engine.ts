@@ -15,7 +15,7 @@ export const ACOUSTICS = {
   correspondence: { bed: 315, echo: 0.22 },
 } as const satisfies Record<string, Acoustics>;
 
-/** No sample leaves louder than `ceiling` (0.5 is 6 dB under full scale); `master` is the level everything plays at below it. */
+/** No sample leaves louder than `ceiling`, 6 dB under full scale; `master` is the level all of it plays at. */
 export const LEVEL = { master: 0.8, ceiling: 0.5 } as const;
 /** Time constants, in seconds: the whole coming up, going, and a room's sound turning into the next one's. */
 export const FADE = { up: 0.25, down: 0.04, room: 0.45 } as const;
@@ -51,6 +51,8 @@ export class SoundEngine {
   private readonly bed: BiquadFilterNode;
   private readonly running: AudioScheduledSourceNode[] = [];
   private readonly nodes: AudioNode[] = [];
+  /** Struck sounds not yet over, some still to come. */
+  private readonly struck = new Set<AudioScheduledSourceNode>();
   private leftFoot = false;
 
   constructor(
@@ -105,10 +107,11 @@ export class SoundEngine {
     this.strike(out, at, { peak: weight, decay: 0.09, filter: "lowpass", from: 850 * colour, Q: 0.7 });
     this.thud(out, at, { peak: weight * 0.3, decay: 0.1, from: 150 * colour, to: 88 });
     const sole = at + 0.085 + 0.035 * this.random();
-    this.strike(out, sole, { peak: weight * 0.4, decay: 0.05, filter: "bandpass", from: 1300 * colour, Q: 0.8 });
+    const last = this.strike(out, sole, { peak: weight * 0.4, decay: 0.05, filter: "bandpass", from: 1300 * colour, Q: 0.8 });
+    last.addEventListener("ended", () => out.disconnect());
   }
 
-  /** `count` lamps coming on one after the other, `stagger` seconds apart: a small switch for each. */
+  /** A small switch for each lamp, the first at once. */
   lamps(count: number, stagger: number): void {
     const first = this.context.currentTime + AHEAD;
     for (let lamp = 0; lamp < count; lamp++) {
@@ -127,8 +130,14 @@ export class SoundEngine {
     this.thud(this.voices, at + 0.5, { peak: VOICE.paper * 0.6, decay: 0.09, from: 130, to: 85 });
   }
 
-  /** Stops what plays for good and takes the graph apart, so nothing holds the context's nodes. */
+  /** Drops every struck sound still to come: a clock that stops would hold them back and play them late. */
+  silence(): void {
+    for (const source of this.struck) source.stop();
+  }
+
+  /** Nothing is left holding the context's nodes. */
   dispose(): void {
+    this.silence();
     for (const source of this.running) source.stop();
     for (const node of this.nodes) node.disconnect();
   }
@@ -183,7 +192,7 @@ export class SoundEngine {
     out: AudioNode,
     at: number,
     shape: { peak: number; decay: number; filter: BiquadFilterType; from: number; to?: number; Q: number; attack?: number },
-  ): void {
+  ): AudioScheduledSourceNode {
     const { peak, decay, attack = 0.004 } = shape;
     const end = at + attack + decay;
     const source = this.context.createBufferSource();
@@ -195,6 +204,7 @@ export class SoundEngine {
     if (shape.to) filter.frequency.exponentialRampToValueAtTime(shape.to, end);
     source.connect(filter).connect(this.swell(at, attack, peak, end)).connect(out);
     source.start(at, this.random() * (NOISE_SECONDS - 1), end - at);
+    return this.pending(source);
   }
 
   /** A low note falling `from` one pitch `to` another: the weight in a sound, where the noise is its surface. */
@@ -207,6 +217,7 @@ export class SoundEngine {
     note.connect(this.swell(at, attack, shape.peak, end)).connect(out);
     note.start(at);
     note.stop(end);
+    this.pending(note);
   }
 
   /** A gain that opens from nothing and dies away to a thousandth of its peak, so its source can end there unheard. */
@@ -217,6 +228,12 @@ export class SoundEngine {
     gain.gain.linearRampToValueAtTime(peak, at + attack);
     gain.gain.exponentialRampToValueAtTime(peak / 1000, end);
     return gain;
+  }
+
+  private pending(source: AudioScheduledSourceNode): AudioScheduledSourceNode {
+    this.struck.add(source);
+    source.addEventListener("ended", () => this.struck.delete(source));
+    return source;
   }
 
   private keep<T extends AudioNode>(node: T): T {

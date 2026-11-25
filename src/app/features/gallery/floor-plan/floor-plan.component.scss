@@ -65,7 +65,7 @@ li + li {
   }
 }
 
-/* The narrowest phones: the header has a switch more to fit beside the plan */
+/* The narrowest phones: the plan gives up width so the header's controls fit beside it */
 @media (max-width: 359.98px) {
   .room--long {
     width: 1.75rem;

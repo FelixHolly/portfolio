@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject } from "@angular/core";
 import { GallerySound } from "./gallery-sound";
 
-/** Turns the gallery's sound on and off. It renders nothing in a browser that cannot make any. */
+/** Renders nothing in a browser that cannot make a sound. */
 @Component({
   selector: "app-sound-switch",
   changeDetection: ChangeDetectionStrategy.OnPush,

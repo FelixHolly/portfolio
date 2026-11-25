@@ -26,7 +26,7 @@ svg {
   flex: none;
 }
 
-/* The narrowest phones: the 24px target reaches into the gaps either side, and its focus ring stays inside it, off its neighbours */
+/* The narrowest phones: the 24px target reaches into the gaps beside it, and keeps its focus ring off its neighbours */
 @media (max-width: 359.98px) {
   button {
     margin-inline: -0.25rem;

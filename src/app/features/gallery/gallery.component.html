@@ -3,7 +3,7 @@
 <app-room-title [room]="title.room()" [shown]="title.shown()" />
 
 <a href="#main" class="skip-link" (click)="skipToMain($event)">Skip to main content</a>
-<!-- On the narrowest phones closer spacing makes the room the sound's switch takes -->
+<!-- The narrowest phones: closer spacing, or the controls on the right run off the screen -->
 <header #hud class="hud max-[359.98px]:!gap-1 max-[359.98px]:!px-2">
   <button type="button" class="wordmark justify-self-start" aria-label="Felix Hollndonner, back to the entrance" (click)="goTo(0, true)">
     Felix Hollndonner

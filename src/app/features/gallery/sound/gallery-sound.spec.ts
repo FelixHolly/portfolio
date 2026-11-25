@@ -131,15 +131,17 @@ describe("GallerySound", () => {
   });
 
   it("stops listening for the tab once it is off", () => {
+    const fade = spyOn(SoundEngine.prototype, "fade");
+    const unlisten = spyOn(document, "removeEventListener").and.callThrough();
     sound.toggle();
     sound.toggle();
     jasmine.clock().tick(QUIET_MS);
-    const closed = context();
+    fade.calls.reset();
 
     setHidden(true);
-    jasmine.clock().tick(QUIET_MS);
 
-    expect(closed.suspend).not.toHaveBeenCalled();
+    expect(unlisten.calls.allArgs()).toEqual([["visibilitychange", jasmine.any(Function)]]);
+    expect(fade).not.toHaveBeenCalled();
   });
 
   it("makes way for a closer look, and strikes nothing while it does", () => {
@@ -161,6 +163,37 @@ describe("GallerySound", () => {
     sound.hush(false);
     walkOn(2);
     expect(step).toHaveBeenCalled();
+  });
+
+  it("drops the lamps and the letter still to come when it goes to sleep, so none plays late", () => {
+    const silence = spyOn(SoundEngine.prototype, "silence").and.callThrough();
+    sound.toggle();
+    sound.lampsLit(5, 0.22);
+    sound.posted(1.2);
+    const stop = spyOn(AudioScheduledSourceNode.prototype, "stop").and.callThrough();
+
+    sound.hush(true);
+    expect(silence).not.toHaveBeenCalled();
+    jasmine.clock().tick(QUIET_MS);
+
+    // A burst and a note for each of five lamps, two bursts and a note for the letter
+    expect(stop).toHaveBeenCalledTimes(13);
+    expect(context().suspend).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens asleep when first pressed with the closer look open, and wakes when it closes", () => {
+    sound.hush(true);
+    sound.toggle();
+    jasmine.clock().tick(QUIET_MS);
+    expect(context().suspend).toHaveBeenCalledTimes(1);
+
+    const woken = (context().resume as jasmine.Spy).calls.count();
+    setHidden(true);
+    sound.hush(false);
+    expect(context().resume).toHaveBeenCalledTimes(woken);
+
+    setHidden(false);
+    expect(context().resume).toHaveBeenCalledTimes(woken + 1);
   });
 
   it("steps only while the walk moves: one or two steps to the next stop, and none at rest", () => {

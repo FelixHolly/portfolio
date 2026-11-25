@@ -2,7 +2,7 @@ import { DestroyRef, DOCUMENT, inject, Injectable, InjectionToken, signal } from
 import { Footfall } from "./footfall";
 import { ACOUSTICS, Acoustics, SILENT_AFTER, SoundEngine } from "./sound-engine";
 
-/** Opens the browser's audio output; null where it has none. Tests swap in one they can watch. */
+/** Opens the browser's audio output; null where it has none. */
 export const AUDIO_CONTEXT = new InjectionToken<(() => AudioContext) | null>("AUDIO_CONTEXT", {
   providedIn: "root",
   factory: () => (typeof AudioContext === "undefined" ? null : () => new AudioContext()),
@@ -14,7 +14,7 @@ function settled(asked: Promise<void>): void {
 }
 
 function acousticsOf(room: string): Acoustics {
-  return room in ACOUSTICS ? ACOUSTICS[room as keyof typeof ACOUSTICS] : ACOUSTICS.entrance;
+  return Object.hasOwn(ACOUSTICS, room) ? ACOUSTICS[room as keyof typeof ACOUSTICS] : ACOUSTICS.entrance;
 }
 
 /**
@@ -86,7 +86,7 @@ export class GallerySound {
     return this.on() && !this.hushed && !this.document.hidden;
   }
 
-  /** Fades to what the moment calls for; once nothing is left to hear, the context is put to sleep, or closed if the switch is off. */
+  /** Fades to what the moment calls for; with nothing left to hear the context sleeps, or closes if the switch is off. */
   private settle(): void {
     const window = this.document.defaultView;
     const context = this.context;
@@ -98,8 +98,9 @@ export class GallerySound {
       settled(context.resume());
     } else {
       this.timer = window.setTimeout(() => {
-        if (this.on()) settled(context.suspend());
-        else this.shut();
+        if (!this.on()) return this.shut();
+        this.engine?.silence();
+        settled(context.suspend());
       }, SILENT_AFTER * 1000);
     }
   }

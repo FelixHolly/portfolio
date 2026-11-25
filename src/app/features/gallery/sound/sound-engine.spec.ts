@@ -90,7 +90,8 @@ describe("SoundEngine", () => {
 
     const times = start.calls.allArgs().map(([when]) => when ?? 0);
     expect(strike).toHaveBeenCalledTimes(4);
-    for (let lamp = 1; lamp < 4; lamp++) expect(times[lamp] - times[lamp - 1]).toBeCloseTo(0.22, 1);
+    expect(times[0]).toBeLessThan(0.05);
+    for (let lamp = 1; lamp < 4; lamp++) expect(Math.abs(times[lamp] - times[lamp - 1] - 0.22)).toBeLessThanOrEqual(0.012);
   });
 
   it("sets one foot down after the other, no two steps alike", () => {
@@ -129,8 +130,12 @@ describe("SoundEngine", () => {
   it("stops everything and takes itself apart when it is disposed of", async () => {
     build(1);
     engine.fade(true);
+    engine.lamps(2, 0.22);
+    const stop = spyOn(AudioScheduledSourceNode.prototype, "stop").and.callThrough();
     engine.dispose();
 
+    // Two loops of noise and the air's slow sway, and a burst and a note for each lamp
+    expect(stop).toHaveBeenCalledTimes(7);
     expect(peak(await context.startRendering())).toBe(0);
   });
 });
