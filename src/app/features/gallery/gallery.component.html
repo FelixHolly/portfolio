@@ -123,7 +123,7 @@
             <app-letter (posted)="letterPosted()" />
             @if (contributions.year(); as glazed) {
               <!-- On the same dark ground as the type round the sheet: the scene lies behind this too -->
-              <p class="window-note flex items-baseline gap-3 mt-6 pt-3 border-t border-gold/30 bg-graphite/[0.88] shadow-[0_0_2rem_1rem_rgb(20_20_23/0.88)] font-generalsans text-[0.8125rem] leading-normal text-stone-light">
+              <p class="window-note flex items-baseline gap-3 mt-3 pt-2 border-t border-gold/30 bg-graphite/[0.88] shadow-[0_0_2rem_1rem_rgb(20_20_23/0.88)] font-generalsans text-[0.8125rem] leading-normal text-stone-light">
                 <svg class="shrink-0" viewBox="0 0 53 9" width="53" height="9" aria-hidden="true">
                   @for (tint of glass; track tint) {
                     <rect [attr.x]="$index * 11" width="9" height="9" [attr.fill]="tint" />
