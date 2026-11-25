@@ -1,3 +1,5 @@
+import { ContributionYear } from "../contributions/contribution-year";
+
 export interface SceneWork {
   slug: string;
   kind: "commission" | "study" | "self-portrait";
@@ -13,6 +15,8 @@ export interface GalleryViewOptions {
   portrait: string;
   /** One plaque on Room I's wall per area, lettered with its tools. */
   skills: readonly { area: string; tools: readonly string[] }[];
+  /** The year the last room's window is glazed with, once it is known; null leaves the window in plain glass. */
+  contributions: Promise<ContributionYear | null>;
   reducedMotion: boolean;
   /** False when nothing may play by itself: reduced motion, or a visitor saving data. */
   films: boolean;

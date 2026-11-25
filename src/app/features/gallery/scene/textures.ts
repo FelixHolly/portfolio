@@ -110,6 +110,50 @@ export function plaqueTexture(heading: string, lines: readonly string[], rows: n
   });
 }
 
+/**
+ * Leaded glass on its canvas: the pixels a pane takes with its share of the lead, how far the lead reaches in from each
+ * side of them, and the most a pane is lighter or darker than its colour, as hand-made glass is.
+ */
+export const LEADED = { across: 64, down: 32, lead: 2, color: "#0e0e10", uneven: 0.06 } as const;
+
+/** Where the glass of the pane in `row` and `column` lies on that canvas, the first row at its top. */
+export function paneBox(row: number, column: number): [x: number, y: number, width: number, height: number] {
+  const { across, down, lead } = LEADED;
+  return [column * across + lead, row * down + lead, across - lead * 2, down - lead * 2];
+}
+
+/** Leaded glass still to be painted; `paintLeadedGlass` gives it its panes before it is first drawn. */
+export function leadedGlassTexture(): CanvasTexture {
+  const texture = new CanvasTexture(document.createElement("canvas"));
+  texture.colorSpace = SRGBColorSpace;
+  texture.anisotropy = 8;
+  return texture;
+}
+
+/** Paints a row of panes for each row of `tints`, the first at the top, each pane in its own colour between dark lead. */
+export function paintLeadedGlass(texture: CanvasTexture, tints: readonly (readonly string[])[]): void {
+  const canvas = texture.image as HTMLCanvasElement;
+  canvas.width = LEADED.across * Math.max(...tints.map((row) => row.length), 1);
+  canvas.height = LEADED.down * Math.max(tints.length, 1);
+
+  const context = canvas.getContext("2d");
+  if (context) {
+    const random = seeded(53);
+    context.fillStyle = LEADED.color;
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    tints.forEach((row, at) => {
+      row.forEach((tint, column) => {
+        const box = paneBox(at, column);
+        context.fillStyle = tint;
+        context.fillRect(...box);
+        context.fillStyle = `rgba(${random() < 0.5 ? "255, 255, 255" : "0, 0, 0"}, ${random() * LEADED.uneven})`;
+        context.fillRect(...box);
+      });
+    });
+  }
+  texture.needsUpdate = true;
+}
+
 /** Crops a texture to a plane's proportions like CSS `object-fit: cover`, keeping the top of the image. */
 export function coverFit(texture: Texture, planeAspect: number, imageAspect = aspectOf(texture)): void {
   if (imageAspect > planeAspect) {

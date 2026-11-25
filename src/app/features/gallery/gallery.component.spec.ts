@@ -14,6 +14,8 @@ import { LetterComponent } from "../../shared/letter/letter.component";
 import { FakeScrollGlide } from "../../shared/scroll/fake-scroll-glide";
 import { ScrollGlide } from "../../shared/scroll/scroll-glide";
 import { FakeViewEnvironment } from "../../core/view-mode/fake-view-environment";
+import { ContributionYear } from "./contributions/contribution-year";
+import { ContributionsService } from "./contributions/contributions.service";
 import { GALLERY_SCENE_FACTORY } from "./gallery-scene.factory";
 import { GalleryComponent } from "./gallery.component";
 import { GallerySceneFactory, GalleryView, GalleryViewOptions } from "./scene/gallery-view";
@@ -46,6 +48,8 @@ describe("GalleryComponent", () => {
   /** Every walk the page sets off on: a glide it asks for, as against a jump made with `scrollTo`. */
   let walk: jasmine.Spy<FakeScrollGlide["to"]>;
   let placeLeftBehind: string | undefined;
+  /** The year the window is glazed with; none unless a spec gives one, so no spec waits on the snapshot. */
+  let year: ContributionYear | null;
 
   function mount(): void {
     fixture = TestBed.createComponent(GalleryComponent);
@@ -70,6 +74,7 @@ describe("GalleryComponent", () => {
         { provide: GALLERY_SCENE_FACTORY, useValue: factory },
         { provide: ScrollGlide, useValue: glide },
         { provide: EmailService, useValue: jasmine.createSpyObj<EmailService>("EmailService", ["sendContactEmail"]) },
+        { provide: ContributionsService, useValue: { year: () => year, settled: Promise.resolve(year) } },
         ...(collection ? [{ provide: WorksService, useValue: { works: () => collection } }] : []),
       ],
     });
@@ -131,6 +136,7 @@ describe("GalleryComponent", () => {
     collection = undefined;
     scrollY = undefined;
     placeLeftBehind = undefined;
+    year = null;
     clearHash();
     window.scrollTo({ top: 0, behavior: "instant" });
     scrollTo = spyOn(window, "scrollTo");
@@ -1895,6 +1901,55 @@ describe("GalleryComponent", () => {
       window.dispatchEvent(new Event("scroll"));
 
       expect(scene.setProgress).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("the window of Room IV", () => {
+    const YEAR: ContributionYear = { from: "2026-01-04", to: "2026-01-10", total: 1234, weeks: [[0, 1200, 0, 30, 0, 4, 0]] };
+    const note = () => element.querySelector<HTMLElement>("[data-stop]:last-of-type .window-note");
+
+    it("says in one sentence of real text what the glass shows, with the year's own total", async () => {
+      year = YEAR;
+      await open();
+
+      const said = note()?.textContent?.trim().replace(/\s+/g, " ");
+
+      expect(said).toBe(
+        "The window at the end of this room is my last year on GitHub: 1,234 contributions, one pane for each day, the busier the day the deeper the gold.",
+      );
+      expect(note()?.closest("[aria-hidden]")).withContext("read out like any other text").toBeNull();
+    });
+
+    it("shows the five glasses beside the sentence, for the eye only", async () => {
+      year = YEAR;
+      await open();
+
+      const key = note()?.querySelector("svg");
+      const tints = Array.from(key?.querySelectorAll("rect") ?? []).map((pane) => pane.getAttribute("fill"));
+
+      expect(key?.getAttribute("aria-hidden")).toBe("true");
+      expect(tints.length).toBe(5);
+      expect(new Set(tints).size).toBe(5);
+    });
+
+    it("says nothing about the window while there is no year to show in it", async () => {
+      await open();
+
+      expect(note()).toBeNull();
+      expect(element.textContent).not.toContain("contributions");
+    });
+
+    it("hands the scene the year to glaze the window with, or nothing to leave it in plain glass", async () => {
+      year = YEAR;
+      await open();
+
+      expect(await options?.contributions).toEqual(YEAR);
+    });
+
+    it("hands the scene nothing when there is no year", async () => {
+      await open();
+
+      expect(await options?.contributions).toBeNull();
     });
   });
 });

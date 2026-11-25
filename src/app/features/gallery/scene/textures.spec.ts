@@ -3,7 +3,11 @@ import {
   brushedTexture,
   coverFit,
   lampshadeTexture,
+  LEADED,
+  leadedGlassTexture,
   nameBoardTexture,
+  paintLeadedGlass,
+  paneBox,
   plaqueTexture,
   walnutTexture,
   writtenPageTexture,
@@ -264,5 +268,96 @@ describe("the furniture's drawn surfaces", () => {
     expect(ink(canvas.width - 20, 0, 20, canvas.height)).toBe(0);
     expect(ink(0, 0, canvas.width, 50)).toBe(0);
     expect(ink(0, canvas.height - 50, canvas.width, 50)).toBe(0);
+  });
+});
+
+describe("leaded glass", () => {
+  const QUIET = "#5f6268";
+  const PALE = "#948c78";
+  const BUSIEST = "#d2a842";
+  const quietRow = [QUIET, QUIET, QUIET, QUIET, QUIET, QUIET, QUIET];
+  /** Three weeks: the busiest day is the first week's Saturday, a pale one the last week's Sunday. */
+  const TINTS = [[...quietRow.slice(0, 6), BUSIEST], quietRow, [PALE, ...quietRow.slice(1)]];
+
+  function glazed(tints: readonly (readonly string[])[] = TINTS): HTMLCanvasElement {
+    const texture = leadedGlassTexture();
+    paintLeadedGlass(texture, tints);
+    return texture.image as HTMLCanvasElement;
+  }
+  /** The colour in the middle of a pane, as red, green and blue. */
+  function pane(canvas: HTMLCanvasElement, row: number, column: number): number[] {
+    const [x, y, width, height] = paneBox(row, column);
+    return Array.from(canvas.getContext("2d")!.getImageData(x + width / 2, y + height / 2, 1, 1).data.slice(0, 3));
+  }
+  const parts = (hex: string) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
+  const light = ([r, g, b]: number[]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+
+  it("is seven panes across and a row of panes down for every week", () => {
+    const canvas = glazed();
+
+    expect(canvas.width).toBe(7 * LEADED.across);
+    expect(canvas.height).toBe(3 * LEADED.down);
+    expect(glazed(Array.from({ length: 53 }, () => quietRow)).height).toBe(53 * LEADED.down);
+  });
+
+  it("puts the first week at the top and Sunday at the left", () => {
+    const canvas = glazed();
+    const gold = ([r, , b]: number[]) => r - b;
+
+    expect(paneBox(0, 0).slice(0, 2)).toEqual([LEADED.lead, LEADED.lead]);
+    expect(paneBox(2, 6)[1]).toBeGreaterThan(paneBox(0, 6)[1]);
+    expect(gold(pane(canvas, 0, 6))).withContext("the busiest day, top right").toBeGreaterThan(100);
+    expect(gold(pane(canvas, 2, 0))).withContext("the pale day, bottom left").toBeGreaterThan(15);
+    expect(gold(pane(canvas, 2, 6))).withContext("a quiet day").toBeLessThan(5);
+  });
+
+  it("shows a quiet day and the busiest day apart: grey against gold, and the gold much the lighter", () => {
+    const canvas = glazed();
+    const [quiet, busiest] = [pane(canvas, 1, 3), pane(canvas, 0, 6)];
+
+    expect(quiet[2]).withContext("a quiet pane is a cool grey").toBeGreaterThanOrEqual(quiet[0]);
+    expect(busiest[0] - busiest[2]).withContext("the busiest is gold").toBeGreaterThan(100);
+    expect(light(busiest)).toBeGreaterThan(light(quiet) * 1.5);
+  });
+
+  it("keeps every pane within a shade of its own colour, as hand-made glass is", () => {
+    const canvas = glazed();
+    const most = 255 * LEADED.uneven + 2;
+
+    TINTS.forEach((row, at) => {
+      row.forEach((tint, column) => {
+        const painted = pane(canvas, at, column);
+        parts(tint).forEach((part, channel) => expect(Math.abs(painted[channel] - part)).withContext(`${tint} in row ${at}`).toBeLessThanOrEqual(most));
+      });
+    });
+  });
+
+  it("parts the panes with dark lead on every side", () => {
+    const canvas = glazed();
+    const context = canvas.getContext("2d")!;
+    const at = (x: number, y: number) => Array.from(context.getImageData(x, y, 1, 1).data.slice(0, 3));
+    const lead = parts(LEADED.color);
+
+    expect(at(0, 16)).toEqual(lead);
+    expect(at(LEADED.across, 16)).withContext("between two panes of a week").toEqual(lead);
+    expect(at(32, LEADED.down)).withContext("between two weeks").toEqual(lead);
+    expect(at(canvas.width - 1, canvas.height - 1)).toEqual(lead);
+    expect(light(at(32, 16))).toBeGreaterThan(light(lead) * 4);
+  });
+
+  it("is the same glass on every visit", () => {
+    const data = (canvas: HTMLCanvasElement) => Array.from(canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height).data);
+
+    expect(data(glazed())).toEqual(data(glazed()));
+  });
+
+  it("asks for the picture to be sent to the graphics card again once it is painted", () => {
+    const texture = leadedGlassTexture();
+    const before = texture.version;
+
+    paintLeadedGlass(texture, TINTS);
+
+    expect(texture.version).toBeGreaterThan(before);
+    expect(texture.colorSpace).toBe("srgb");
   });
 });
