@@ -1,0 +1,164 @@
+/* A second row of the header on a narrow screen, folded shut; a column under the wordmark on a wide one */
+:host {
+  position: fixed;
+  inset: 3.75rem 0 auto;
+  z-index: 49;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 0.72rem;
+  line-height: 1.5;
+  color: #b9b6ae;
+
+  @media (min-width: 900px) {
+    inset: 4.75rem auto auto clamp(1.25rem, 3vw, 2.5rem);
+    width: 15rem;
+  }
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 9.25rem);
+  max-height: calc(100svh - 9.25rem);
+  background: rgba(20, 20, 23, 0.96);
+  border-bottom: 1px solid rgba(199, 164, 74, 0.4);
+
+  @media (min-width: 900px) {
+    max-height: calc(100vh - 9.75rem);
+    max-height: calc(100svh - 9.75rem);
+    border: 1px solid rgba(199, 164, 74, 0.4);
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
+  }
+}
+
+/* The entrance's plaques stand under the panel, and so does the tour's bar where a notice has lifted it */
+:host(.low) .panel,
+:host(.raised) .panel {
+  max-height: calc(100vh - 17.25rem);
+  max-height: calc(100svh - 17.25rem);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 0 0.5rem;
+  padding: 0 0.25rem 0 0.75rem;
+
+  @media (min-width: 900px) {
+    flex-wrap: wrap;
+    padding-block: 0.125rem;
+  }
+}
+
+.title {
+  font-size: 0.68rem;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+  text-transform: uppercase;
+  color: #c7a44a;
+}
+
+.pulse {
+  flex: 1;
+  text-align: right;
+  color: #e8e5de;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+
+  @media (min-width: 900px) {
+    order: 1;
+    flex-basis: 100%;
+    padding-bottom: 0.375rem;
+    text-align: left;
+  }
+}
+
+.tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 1.5rem;
+  color: #c7a44a;
+  transition: color 0.2s ease;
+
+  &:hover {
+    color: #e8e5de;
+  }
+
+  @media (min-width: 900px) {
+    width: 1.75rem;
+    height: 1.75rem;
+
+    &:first-of-type {
+      margin-left: auto;
+    }
+  }
+}
+
+svg {
+  transition: transform 0.2s ease;
+}
+
+.turned {
+  transform: rotate(180deg);
+}
+
+.detail {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+
+  &:not(:empty) {
+    padding: 0.5rem 0.75rem 0.75rem;
+    border-top: 1px solid #26262c;
+  }
+}
+
+/* Two lines are kept for it, so the numbers under it do not jump when the scene comes to rest */
+.pace {
+  min-height: 3em;
+  margin-bottom: 0.25rem;
+  color: #e8e5de;
+
+  @media (max-width: 899px) {
+    min-height: 0;
+  }
+}
+
+.spared {
+  margin-top: 0.375rem;
+  color: #e8e5de;
+}
+
+dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+dd {
+  color: #e8e5de;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.where {
+  margin-top: 0.5rem;
+  padding-top: 0.375rem;
+  border-top: 1px solid #26262c;
+  font-size: 0.68rem;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: #c7a44a;
+}
+
+.notes {
+  font-family: 'General Sans', sans-serif;
+  font-size: 0.78rem;
+  line-height: 1.4;
+
+  li {
+    margin-top: 0.4rem;
+  }
+}

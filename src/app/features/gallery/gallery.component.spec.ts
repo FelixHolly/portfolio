@@ -21,7 +21,7 @@ import { GALLERY_SCENE_FACTORY } from "./gallery-scene.factory";
 import { GalleryComponent } from "./gallery.component";
 import { LightboxComponent } from "./lightbox/lightbox.component";
 import { TITLE_HOLD_MS } from "./room-title/room-title-cue";
-import { GallerySceneFactory, GalleryView, GalleryViewOptions } from "./scene/gallery-view";
+import { GallerySceneFactory, GalleryView, GalleryViewOptions, SceneReading } from "./scene/gallery-view";
 import { DOOR_XS, pieceSlots, SKILL_PLAQUES, WALL_THICKNESS } from "./scene/layout";
 import { GallerySound } from "./sound/gallery-sound";
 import { TOUR_REST_MS } from "./tour/gallery-tour";
@@ -2009,7 +2009,7 @@ describe("GalleryComponent", () => {
       it("is offered between the way in and the way to the catalogue, as a button with a drawn arrow", async () => {
         await open();
 
-        expect(ways()).toEqual(["Enter the gallery", "Take the tour", "Read the catalogue"]);
+        expect(ways()).toEqual(["Enter the gallery", "Take the tour", "Behind the wall", "Read the catalogue"]);
         expect(startButton()?.type).toBe("button");
         expect(startButton()?.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
       });
@@ -2035,12 +2035,12 @@ describe("GalleryComponent", () => {
         expect(bar()).toBeNull();
       });
 
-      it("is not offered to a visitor who asked for less motion, and leaves the two plaques as they were", async () => {
+      it("is not offered to a visitor who asked for less motion, and leaves the other plaques as they were", async () => {
         environment.reducedMotion = true;
         await open();
 
         expect(startButton()).toBeNull();
-        expect(ways()).toEqual(["Enter the gallery", "Read the catalogue"]);
+        expect(ways()).toEqual(["Enter the gallery", "Behind the wall", "Read the catalogue"]);
         expect(bar()).toBeNull();
       });
     });
@@ -2698,8 +2698,9 @@ describe("GalleryComponent", () => {
         expect(fixture.componentInstance.letter).toBe(9);
       });
 
-      it("keeps its label short: a heading, one sentence, the CV, two links elsewhere and the way back", () => {
-        expect(shown(exit())).toEqual(["H3", "P", "A", "P", "BUTTON"]);
+      it("keeps its label short: a heading, one sentence, the CV, two links elsewhere, the way back and the look behind the wall", () => {
+        expect(shown(exit())).toEqual(["H3", "P", "A", "P", "P"]);
+        expect(Array.from(exit().lastElementChild!.children).map((child) => child.tagName)).toEqual(["BUTTON", "APP-BEHIND-SWITCH"]);
         expect(exit().querySelector("h3")?.textContent?.trim()).toBe("The Exit");
         expect(exit().querySelector("button")?.textContent?.trim()).toBe("Back to the entrance");
       });
@@ -2906,7 +2907,7 @@ describe("GalleryComponent", () => {
       });
 
       it("offers no download in the label and speaks of no catalogue", () => {
-        expect(shown(exit())).toEqual(["H3", "P", "P", "BUTTON"]);
+        expect(shown(exit())).toEqual(["H3", "P", "P", "P"]);
         expect(download()).toBeNull();
         expect(exit().querySelector("p")?.textContent?.trim()).toBe("You have reached the end of the collection.");
         expect(exit().textContent).not.toContain("CV");
@@ -3039,6 +3040,501 @@ describe("GalleryComponent", () => {
       expect(posted).toHaveBeenCalledTimes(1);
       expect(posted.calls.mostRecent().args[0]).toBeGreaterThan(0);
       expect(hush.calls.allArgs()).toEqual([[true], [false]]);
+    });
+  });
+
+  describe("behind the wall", () => {
+    const READING: SceneReading = { interval: 16.7, calls: 182, triangles: 12214, wired: true, textures: 19, programs: 45, tier: 1, tiers: 6, width: 2576, height: 1308, pixelRatio: 2 };
+    const switches = () => Array.from(element.querySelectorAll<HTMLButtonElement>("app-behind-switch button"));
+    const headerSwitch = () => element.querySelector<HTMLButtonElement>(".hud app-behind-switch button")!;
+    const panel = () => element.querySelector<HTMLElement>("app-behind-panel");
+    const pressed = () => switches().map((button) => button.getAttribute("aria-pressed"));
+    const on = () => fixture.componentInstance.behind();
+    /** What the scene was last told: the function it reports its frames to, or null. */
+    const told = () => show.calls.mostRecent().args[0];
+    let show: jasmine.Spy<GalleryView["showConstruction"]>;
+
+    async function openWithScene(): Promise<void> {
+      await open();
+      show = scene.showConstruction = jasmine.createSpy("showConstruction");
+    }
+
+    function toggle(): void {
+      headerSwitch().click();
+      fixture.detectChanges();
+    }
+
+    describe("the switch", () => {
+      beforeEach(() => openWithScene());
+
+      it("is off when the gallery opens: no panel, and the scene is told nothing", () => {
+        expect(on()).toBeFalse();
+        expect(panel()).toBeNull();
+        expect(pressed()).toEqual(["false", "false", "false"]);
+        expect(show).not.toHaveBeenCalled();
+      });
+
+      it("stands in the header, cut down to its icon there, and in words at the entrance and at the exit", () => {
+        expect(headerSwitch().classList.contains("compact")).toBeTrue();
+        expect(element.querySelector('[data-stop="0"] .plaques app-behind-switch button')?.classList.contains("compact")).toBeFalse();
+        expect(element.querySelector('[data-stop="10"] app-behind-switch button')?.classList.contains("compact")).toBeFalse();
+        expect(switches().map((button) => button.textContent?.trim())).toEqual(["Behind the wall", "Behind the wall", "Behind the wall"]);
+      });
+
+      it("stands beside the wordmark and out of the header's grid, so the floor plan stays where it was", () => {
+        const header = element.querySelector(".hud")!;
+        const host = header.querySelector<HTMLElement>("app-behind-switch")!;
+
+        expect(host.previousElementSibling?.classList.contains("wordmark")).toBeTrue();
+        expect(getComputedStyle(host).position).toBe("absolute");
+        expect(Array.from(header.children).filter((child) => getComputedStyle(child).position !== "absolute").map((child) => child.tagName)).toEqual(["BUTTON", "APP-FLOOR-PLAN", "DIV"]);
+        expect(header.querySelector(":scope > div app-behind-switch")).toBeNull();
+      });
+
+      it("is not in the header of a narrow screen, and leaves the catalogue's switch last in it", () => {
+        const narrow = Array.from(document.styleSheets)
+          .flatMap((sheet) => Array.from(sheet.cssRules))
+          .filter((rule): rule is CSSMediaRule => rule instanceof CSSMediaRule && rule.conditionText.includes("max-width: 899px"))
+          .flatMap((rule) => Array.from(rule.cssRules))
+          .map((rule) => rule.cssText)
+          .filter((text) => text.includes(".behind-header"));
+
+        expect(narrow.length).toBe(1);
+        expect(narrow[0]).toContain("display: none");
+        expect(Array.from(element.querySelectorAll(".hud a, .hud button")).pop()?.closest("app-view-switch")).not.toBeNull();
+      });
+
+      it("keeps the catalogue's switch last among the entrance's plaques, where the page's layout counts on it", () => {
+        expect(element.querySelector(".plaques")!.lastElementChild?.tagName).toBe("APP-VIEW-SWITCH");
+      });
+
+      it("shows the panel and has the scene show its construction when pressed", () => {
+        toggle();
+
+        expect(on()).toBeTrue();
+        expect(panel()).not.toBeNull();
+        expect(pressed()).toEqual(["true", "true", "true"]);
+        expect(show).toHaveBeenCalledTimes(1);
+        expect(told()).toEqual(jasmine.any(Function));
+      });
+
+      it("puts the scene back and takes the panel away when pressed again", () => {
+        toggle();
+        toggle();
+
+        expect(on()).toBeFalse();
+        expect(panel()).toBeNull();
+        expect(pressed()).toEqual(["false", "false", "false"]);
+        expect(show).toHaveBeenCalledTimes(2);
+        expect(told()).toBeNull();
+      });
+
+      it("is the same switch wherever it is pressed", () => {
+        switches()[2].click();
+        fixture.detectChanges();
+        expect(on()).toBeTrue();
+
+        switches()[1].click();
+        fixture.detectChanges();
+
+        expect(on()).toBeFalse();
+        expect(told()).toBeNull();
+      });
+
+      it("moves nothing: no walk, no jump, and the address stays", () => {
+        const before = location.href;
+        forgetMoves();
+
+        toggle();
+        toggle();
+
+        expectStill();
+        expect(location.href).toBe(before);
+        expect(fixture.componentInstance.activeIndex()).toBe(0);
+      });
+
+      it("is kept for this visit only: nothing is written where a later visit could find it", () => {
+        const stored = spyOn(Storage.prototype, "setItem");
+        const cookies = document.cookie;
+
+        toggle();
+
+        expect(stored).not.toHaveBeenCalled();
+        expect(document.cookie).toBe(cookies);
+      });
+
+      it("gives the name a dark ground of its own while the wires cross behind it, and no other height", () => {
+        const head = element.querySelector<HTMLElement>(".entrance-head")!;
+        const height = head.getBoundingClientRect().height;
+        expect(head.classList.contains("bg-graphite")).toBeFalse();
+
+        toggle();
+        expect(head.classList.contains("bg-graphite")).toBeTrue();
+        expect(getComputedStyle(head).backgroundColor).toBe("rgb(20, 20, 23)");
+        // The statue is framed under the name: a name that grew would move it
+        expect(head.getBoundingClientRect().height).toBe(height);
+
+        toggle();
+        expect(head.classList.contains("bg-graphite")).toBeFalse();
+      });
+    });
+
+    describe("the B key", () => {
+      beforeEach(() => openWithScene());
+
+      it("switches it on and off", () => {
+        press("b");
+        fixture.detectChanges();
+        expect(on()).toBeTrue();
+        expect(panel()).not.toBeNull();
+
+        press("b");
+        fixture.detectChanges();
+        expect(on()).toBeFalse();
+        expect(panel()).toBeNull();
+      });
+
+      it("works with the capitals locked", () => {
+        press("B");
+
+        expect(on()).toBeTrue();
+      });
+
+      it("is no key of the walk", () => {
+        forgetMoves();
+
+        press("b");
+
+        expectStill();
+        expect(fixture.componentInstance.activeIndex()).toBe(0);
+      });
+
+      it("is handled, so it does not end a walk under way as a takeover", () => {
+        expect(press("b").defaultPrevented).toBeTrue();
+      });
+
+      it("works with the focus on a button, where the keys of the walk do not: on the switch itself after a click", () => {
+        headerSwitch().focus();
+        press("b", {}, headerSwitch());
+        expect(on()).toBeTrue();
+
+        press("b", {}, headerSwitch());
+        expect(on()).toBeFalse();
+      });
+
+      it("is left alone while the visitor writes in the letter", () => {
+        const fields = Array.from(element.querySelectorAll<HTMLElement>("app-letter input, app-letter textarea"));
+        expect(fields.length).toBeGreaterThan(0);
+
+        for (const field of fields) {
+          const event = press("b", {}, field);
+
+          expect(on()).withContext(field.tagName).toBeFalse();
+          expect(event.defaultPrevented).withContext(field.tagName).toBeFalse();
+        }
+      });
+
+      it("is left alone in anything else a visitor types into", () => {
+        const editable = document.createElement("div");
+        editable.contentEditable = "true";
+        const select = document.createElement("select");
+        element.append(editable, select);
+
+        press("b", {}, editable);
+        press("b", {}, select);
+
+        expect(on()).toBeFalse();
+      });
+
+      it("is left to the browser with a modifier held: its shortcuts are not the gallery's", () => {
+        for (const modifier of ["ctrlKey", "metaKey", "altKey", "shiftKey"] as const) {
+          const event = press("b", { [modifier]: true });
+
+          expect(on()).withContext(modifier).toBeFalse();
+          expect(event.defaultPrevented).withContext(modifier).toBeFalse();
+        }
+      });
+
+      it("does not flicker while the key is held down", () => {
+        press("b");
+        const held = press("b", { repeat: true });
+        press("b", { repeat: true });
+
+        expect(on()).toBeTrue();
+        expect(show).toHaveBeenCalledTimes(1);
+        expect(held.defaultPrevented).toBeTrue();
+      });
+
+      it("is left alone under the closer look", () => {
+        arriveAt(4);
+        element.querySelector<HTMLButtonElement>('[data-stop="4"] .view-switch')!.click();
+        fixture.detectChanges();
+
+        press("b");
+
+        expect(on()).toBeFalse();
+        element.querySelector("dialog")!.close();
+      });
+
+      it("is left alone when another handler already took the key", () => {
+        const event = new KeyboardEvent("keydown", { key: "b", bubbles: true, cancelable: true });
+        const taken = (taking: Event) => taking.preventDefault();
+        document.body.addEventListener("keydown", taken);
+
+        document.body.dispatchEvent(event);
+        document.body.removeEventListener("keydown", taken);
+
+        expect(on()).toBeFalse();
+      });
+
+      it("leaves the keys of the walk as they were, on or off", () => {
+        press("b");
+        forgetMoves();
+
+        press("ArrowDown");
+
+        expect(walk).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    describe("the panel", () => {
+      beforeEach(() => openWithScene());
+
+      it("shows what the scene reports of its frames, and is told at most twice a second", () => {
+        jasmine.clock().install();
+        try {
+          toggle();
+          const report = told()!;
+          expect(panel()!.querySelector(".pulse")?.textContent).toBe("Waiting for a frame");
+
+          report(READING);
+          fixture.detectChanges();
+
+          expect(panel()!.querySelector(".pulse")?.textContent).toBe("1 frame a second");
+
+          report({ ...READING, calls: 76 });
+          fixture.detectChanges();
+          expect(fixture.componentInstance.meter.shown()?.reading.calls).toBe(182);
+
+          jasmine.clock().tick(500);
+          fixture.detectChanges();
+          expect(fixture.componentInstance.meter.shown()?.reading.calls).toBe(76);
+        } finally {
+          jasmine.clock().uninstall();
+        }
+      });
+
+      it("forgets its readings when switched off, and starts from none when switched on again", () => {
+        toggle();
+        told()!(READING);
+        toggle();
+
+        expect(fixture.componentInstance.meter.shown()).toBeNull();
+        expect(fixture.componentInstance.meter.running).toBeFalse();
+
+        toggle();
+
+        expect(panel()!.querySelector(".pulse")?.textContent).toBe("Waiting for a frame");
+      });
+
+      it("takes no reading from a scene that reports after it was switched off", () => {
+        toggle();
+        const report = told()!;
+        toggle();
+
+        report(READING);
+
+        expect(fixture.componentInstance.meter.shown()).toBeNull();
+      });
+
+      it("is for the room the visitor stands in, and follows the walk", () => {
+        toggle();
+        panel()!.querySelector<HTMLButtonElement>("button[aria-expanded=false]")?.click();
+        fixture.detectChanges();
+        expect(panel()!.querySelector("h3")?.textContent).toBe("Entrance");
+
+        arriveAt(4);
+
+        expect(panel()!.querySelector("h3")?.textContent).toBe("Room II, The Works");
+      });
+
+      it("is no live region and stands in none: the page's own announcement is all that speaks", () => {
+        const spoken = () => Array.from(element.querySelectorAll("[aria-live], [role=status]")).map((region) => region.textContent?.trim());
+        const before = spoken();
+
+        toggle();
+        told()!(READING);
+        fixture.detectChanges();
+
+        expect(panel()!.closest("[aria-live], [role=status]")).toBeNull();
+        expect(panel()!.querySelector("[aria-live], [role=status]")).toBeNull();
+        expect(spoken()).toEqual(before);
+      });
+
+      it("keeps clear of the tour's bar where the notice of a slow device has lifted it", () => {
+        toggle();
+        expect(panel()!.classList.contains("raised")).toBeFalse();
+
+        options!.onSlow();
+        fixture.detectChanges();
+
+        expect(panel()!.classList.contains("raised")).toBeTrue();
+      });
+
+      it("lies under the header and the notice, and over the scene", () => {
+        toggle();
+        options!.onSlow();
+        fixture.detectChanges();
+        const level = (selector: string) => Number(getComputedStyle(element.querySelector(selector)!).zIndex);
+
+        expect(getComputedStyle(panel()!).position).toBe("fixed");
+        expect(level("app-behind-panel")).toBeLessThan(level(".hud"));
+        expect(level("app-behind-panel")).toBeLessThan(level(".notice"));
+        expect(level("app-behind-panel")).toBeGreaterThan(level("main"));
+      });
+
+      it("is no part of the bare scene: a mouse over it points at no piece", () => {
+        toggle();
+        scene.pointAt.calls.reset();
+        scene.pointAway.calls.reset();
+
+        panel()!.querySelector("aside")!.dispatchEvent(new PointerEvent("pointermove", { pointerType: "mouse", bubbles: true, clientX: 60, clientY: 120 }));
+
+        expect(scene.pointAt).not.toHaveBeenCalled();
+        expect(scene.pointAway).toHaveBeenCalled();
+      });
+
+      describe("closed at its own button", () => {
+        const close = () => panel()!.querySelector<HTMLButtonElement>('button[aria-label^="Close"]')!;
+
+        it("puts the scene back", () => {
+          toggle();
+
+          close().click();
+          fixture.detectChanges();
+
+          expect(on()).toBeFalse();
+          expect(panel()).toBeNull();
+          expect(told()).toBeNull();
+        });
+
+        it("hands the focus to a switch in sight, or to the heading of the stop: it is not lost with the panel", () => {
+          toggle();
+          close().focus();
+
+          close().click();
+          fixture.detectChanges();
+
+          const inSight = headerSwitch().getClientRects().length > 0;
+          const entrance = element.querySelector<HTMLElement>('[data-stop="0"] app-behind-switch button')!;
+          const expected = inSight ? headerSwitch() : entrance.getClientRects().length > 0 ? entrance : element.querySelector('[data-stop="0"] h1');
+          expect(document.activeElement).toBe(expected);
+        });
+
+        it("never hands the focus to the switch in another stop's label, which would walk the visitor there", () => {
+          arriveAt(4);
+          toggle();
+          forgetMoves();
+
+          close().click();
+          fixture.detectChanges();
+
+          expect(document.activeElement?.closest('[data-stop="0"], [data-stop="10"]')).toBeNull();
+          expectStill();
+          expect(fixture.componentInstance.activeIndex()).toBe(4);
+        });
+      });
+    });
+
+    describe("with the rest of the gallery", () => {
+      it("works for a visitor who asked for less motion", async () => {
+        environment.reducedMotion = true;
+        await openWithScene();
+
+        toggle();
+
+        expect(panel()).not.toBeNull();
+        expect(told()).toEqual(jasmine.any(Function));
+      });
+
+      it("tells a scene that arrives late that it was already switched on", async () => {
+        let deliver!: (view: GalleryView) => void;
+        await open();
+        const late = jasmine.createSpyObj<GalleryView>("GalleryView", ["setProgress", "jumpTo", "setPointer", "pointAt", "pointAway", "click", "resize", "setPaused", "setFilmHeld", "post", "showConstruction", "dispose"]);
+        factory.and.returnValue(new Promise<GalleryView>((resolve) => (deliver = resolve)));
+        fixture.destroy();
+        element.remove();
+
+        mount();
+        await fixture.whenStable();
+        await sceneStarted();
+        press("b");
+        fixture.detectChanges();
+        expect(panel()).not.toBeNull();
+        expect(late.showConstruction).not.toHaveBeenCalled();
+
+        deliver(late);
+        await sceneStarted();
+
+        expect(late.showConstruction).toHaveBeenCalledOnceWith(jasmine.any(Function));
+      });
+
+      it("tells a scene that arrives late nothing while it is off", async () => {
+        let deliver!: (view: GalleryView) => void;
+        await open();
+        const late = jasmine.createSpyObj<GalleryView>("GalleryView", ["setProgress", "jumpTo", "setPointer", "pointAt", "pointAway", "click", "resize", "setPaused", "setFilmHeld", "post", "showConstruction", "dispose"]);
+        factory.and.returnValue(new Promise<GalleryView>((resolve) => (deliver = resolve)));
+        fixture.destroy();
+        element.remove();
+
+        mount();
+        await fixture.whenStable();
+        await sceneStarted();
+        press("b");
+        press("b");
+        deliver(late);
+        await sceneStarted();
+
+        expect(late.showConstruction).not.toHaveBeenCalled();
+      });
+
+      it("does not take the walk from a guided tour", async () => {
+        await openWithScene();
+        element.querySelector<HTMLButtonElement>(".tour-start")!.click();
+        fixture.detectChanges();
+        expect(fixture.componentInstance.tour.running()).toBeTrue();
+
+        press("b");
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.tour.running()).toBeTrue();
+        expect(glide.active).toBeTrue();
+        expect(on()).toBeTrue();
+      });
+
+      it("stops counting when the gallery is left", async () => {
+        await openWithScene();
+        toggle();
+        const meter = fixture.componentInstance.meter;
+        expect(meter.running).toBeTrue();
+
+        fixture.destroy();
+
+        expect(meter.running).toBeFalse();
+      });
+
+      it("starts off again on the next visit to the gallery", async () => {
+        await openWithScene();
+        toggle();
+        fixture.destroy();
+        element.remove();
+
+        mount();
+        await fixture.whenStable();
+
+        expect(on()).toBeFalse();
+        expect(panel()).toBeNull();
+      });
     });
   });
 

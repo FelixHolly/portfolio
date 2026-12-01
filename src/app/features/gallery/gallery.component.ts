@@ -35,6 +35,9 @@ import { RoomLabelComponent } from "../../shared/room-label/room-label.component
 import { GlideOutcome, GlideSpare, ScrollGlide } from "../../shared/scroll/scroll-glide";
 import { ViewSwitchComponent } from "../../shared/view-switch/view-switch.component";
 import { WallLabelComponent } from "../../shared/wall-label/wall-label.component";
+import { BehindPanelComponent } from "./behind/behind-panel.component";
+import { BehindSwitchComponent } from "./behind/behind-switch.component";
+import { FrameMeter } from "./behind/frame-meter";
 import { ContributionsService } from "./contributions/contributions.service";
 import { FloorPlanComponent } from "./floor-plan/floor-plan.component";
 import { GALLERY_SCENE_FACTORY } from "./gallery-scene.factory";
@@ -86,6 +89,9 @@ const TOUR_SLACK = 8;
 /** Seconds into its flight at which the posted envelope reaches the slot of the letterbox. */
 const AT_THE_SLOT = 1.2;
 
+/** Shows and hides how the gallery is drawn; no key of the walk, and none a browser scrolls with. */
+const BEHIND_KEY = "b";
+
 /** Empty at the entrance, which has its own plaque for this, and at the last stop, which leads nowhere. */
 function onwardText(stops: readonly GalleryStop[], index: number): string {
   const next = stops[index + 1];
@@ -114,6 +120,8 @@ function sameFraming(a: PageFraming, b: PageFraming): boolean {
     RouterLink,
     ArrowDownIconComponent,
     ArrowOutIconComponent,
+    BehindPanelComponent,
+    BehindSwitchComponent,
     CvLinkComponent,
     DownloadIconComponent,
     FloorPlanComponent,
@@ -179,6 +187,9 @@ export class GalleryComponent {
     (ending) => this.tourEnded(ending),
   );
 
+  /** True while the scene shows its wires and the panel its numbers. It lasts for this visit to the gallery only. */
+  readonly behind = signal(false);
+  readonly meter = new FrameMeter(this.document.defaultView);
   readonly activeIndex = signal(0);
   /** True while the scene cuts between stops for visitors who asked for reduced motion. */
   readonly fading = signal(false);
@@ -282,6 +293,23 @@ export class GalleryComponent {
   toggleFilm(): void {
     this.filmPaused.update((paused) => !paused);
     this.holdFilm();
+  }
+
+  toggleBehind(): void {
+    this.behind.update((on) => !on);
+    this.showBehind();
+  }
+
+  /**
+   * Closed from the panel, which goes and would take the focus with it: a switch in sight takes it, or the stop's heading.
+   * Never a switch in another stop's label, where the focus would walk the visitor to that stop.
+   */
+  closeBehind(): void {
+    this.toggleBehind();
+    const within = `.hud app-behind-switch button, [data-stop="${this.activeIndex()}"] app-behind-switch button`;
+    const shown = Array.from(this.document.querySelectorAll<HTMLElement>(within)).find((button) => button.getClientRects().length > 0);
+    if (shown) shown.focus({ preventScroll: true });
+    else this.focusHeading(this.activeIndex());
   }
 
   /** The closer look has the film with its own controls; two should not run at once. */
@@ -411,6 +439,7 @@ export class GalleryComponent {
             scene.resize(this.framing);
             scene.jumpTo(this.reducedMotion ? this.activeIndex() : this.progress);
             this.holdFilm();
+            if (this.behind()) this.showBehind();
           })
           .catch(() => {
             if (!destroyed) void this.viewMode.reportBroken();
@@ -436,6 +465,7 @@ export class GalleryComponent {
       this.document.removeEventListener("visibilitychange", onVisibility);
       window.clearTimeout(this.fadeTimer);
       this.tour.dispose();
+      this.meter.stop();
       this.glide.cancel();
       this.title.dispose();
       window.clearTimeout(sceneTimer);
@@ -443,6 +473,16 @@ export class GalleryComponent {
       resizeObserver.disconnect();
       this.scene?.dispose();
     });
+  }
+
+  private showBehind(): void {
+    if (this.behind()) {
+      this.meter.start();
+      this.scene?.showConstruction((reading) => this.meter.frame(reading));
+    } else {
+      this.scene?.showConstruction(null);
+      this.meter.stop();
+    }
   }
 
   private openScene(): Promise<GalleryView> {
@@ -715,6 +755,12 @@ export class GalleryComponent {
       return;
     }
     const target = event.target as Element | null;
+    if (event.key?.toLowerCase() === BEHIND_KEY && !target?.closest?.(FIELDS)) {
+      // Handled, so the key does not end a walk under way as a takeover
+      event.preventDefault();
+      if (!event.repeat) this.toggleBehind();
+      return;
+    }
     // The tour's bar takes Enter and Space for its buttons; any other key pressed on it is the walk's
     const onTourBar = !!target?.closest?.(TOUR_BAR) && event.key !== " " && event.key !== "Enter";
     if (target?.closest?.(INTERACTIVE) && !onTourBar) return;
