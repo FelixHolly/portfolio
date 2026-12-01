@@ -68,6 +68,8 @@ export class FloorMirror {
   private compiling: Shader[] = [];
   private warmedFor = -1;
   private drawn = false;
+  /** How strongly the floor showed the image when it was last put to rest; undefined while it is not resting. */
+  private rested?: number;
 
   constructor(private readonly floor: StoneFloor) {
     this.eye.matrixAutoUpdate = false;
@@ -84,9 +86,26 @@ export class FloorMirror {
     if (!on) this.release();
   }
 
+  get resting(): boolean {
+    return this.rested !== undefined;
+  }
+
+  /** At rest it draws nothing and the floor shows no image; the image is kept, and is back as it was with the next frame. */
+  set resting(resting: boolean) {
+    if (resting === this.resting) return;
+    const { mirrorStrength } = this.floor.mirror;
+    if (resting) {
+      this.rested = mirrorStrength.value;
+      mirrorStrength.value = 0;
+    } else {
+      mirrorStrength.value = this.rested ?? 0;
+      this.rested = undefined;
+    }
+  }
+
   /** Call before drawing a frame with `camera`. True while it has more to do over the next frames: shaders to ready, or the image to bring up. */
   render(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, seconds: number): boolean {
-    if (!this.on) return false;
+    if (!this.on || this.resting) return false;
     if (!renderer.extensions.has("EXT_color_buffer_float")) {
       this.enabled = false;
       return false;
@@ -199,5 +218,6 @@ export class FloorMirror {
     this.compiling = [];
     this.warmedFor = -1;
     this.drawn = false;
+    if (this.resting) this.rested = 0;
   }
 }

@@ -24,6 +24,7 @@ import {
 import { PointedLight, RotundaAtmosphere } from "./atmosphere";
 import { buildArchitecture, createPalette, Palette } from "./building";
 import { buildPoses, buildWaypoints, CameraPath, fitLens, Lens, Pose } from "./camera-path";
+import { Wires } from "./construction";
 import { Daylight } from "./daylight";
 import { Dust } from "./dust";
 import { FramedPicture, framedPicture, hang, letteredBoard, pictureLight } from "./exhibits";
@@ -31,7 +32,7 @@ import { filmPlacement, FilmPlacement, filmShouldPlay } from "./film";
 import { FilmScreen } from "./film-screen";
 import { FloorMirror } from "./floor-mirror";
 import { CATALOGUE, catalogueStand, lectern, letterbox, writingDesk } from "./furniture";
-import { GalleryView, GalleryViewOptions, MID_LINE, OPEN_BAND, PageFraming } from "./gallery-view";
+import { GalleryView, GalleryViewOptions, MID_LINE, OPEN_BAND, PageFraming, SceneReading } from "./gallery-view";
 import {
   fieldOfView,
   FrameSlot,
@@ -142,6 +143,10 @@ export class GalleryScene implements GalleryView {
   private held: number[] = [];
   /** Shaders for a hall without the statue's shadow, compiling in the background until it can be dropped. */
   private shadowless?: ShaderWarmup;
+  private wires?: Wires;
+  /** Told of every frame while the page shows how the scene is built. */
+  private report?: (reading: SceneReading) => void;
+  private readonly drawn = new Vector2();
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -278,6 +283,17 @@ export class GalleryScene implements GalleryView {
     this.invalidate();
   }
 
+  showConstruction(report: ((reading: SceneReading) => void) | null): void {
+    this.report = report ?? undefined;
+    if (report) this.wires ??= new Wires();
+    // Counted over the whole frame, which is several drawings; left to itself the renderer counts the last one only
+    this.renderer.info.autoReset = !report;
+    // The wires are drawn over the room as the mirror is drawn under it: they take its place, to keep the frame's cost down
+    this.mirror.resting = !!report;
+    this.quality.settle();
+    this.invalidate();
+  }
+
   dispose(): void {
     this.disposed = true;
     litRooms = Math.max(litRooms, this.lamps.lit);
@@ -286,6 +302,7 @@ export class GalleryScene implements GalleryView {
     this.film?.dispose();
     this.mirror.dispose();
     this.dust.dispose();
+    this.wires?.dispose();
 
     this.scene.traverse((object) => {
       const mesh = object as Mesh;
@@ -314,6 +331,7 @@ export class GalleryScene implements GalleryView {
     const elapsed = Math.max(now - this.lastFrame, 0) / 1000;
     const seconds = Math.min(elapsed, 0.25);
     this.lastFrame = now;
+    if (this.report) this.renderer.info.reset();
     const warming = this.shadowless !== undefined;
     if (this.shadowless?.done()) {
       this.shadowless = undefined;
@@ -352,10 +370,38 @@ export class GalleryScene implements GalleryView {
     this.endWindow.update(this.quality.allowsCostlyEffects);
     const mirroring = this.mirror.render(this.renderer, this.scene, this.camera, seconds);
     this.renderer.render(this.scene, this.camera);
+    this.report?.(this.read(this.running ? elapsed * 1000 : undefined));
 
     this.running = gliding || looking || rising || posting || filming || mirroring || brightening || drifting || lighting;
     if (this.running) this.invalidate();
   };
+
+  /** The wires are for a device that still draws at its best; one that has given up quality gets the numbers alone. */
+  private get wired(): boolean {
+    return this.report !== undefined && this.quality.allowsCostlyEffects;
+  }
+
+  /** Draws the wires over the frame just drawn, where the device can afford them, and says what the frame took. */
+  private read(interval?: number): SceneReading {
+    const { render, memory, programs } = this.renderer.info;
+    const { calls, triangles } = render;
+    const wired = this.wired;
+    if (wired) this.wires?.draw(this.renderer, this.scene, this.camera, this.dust.objects);
+    const { x, y } = this.renderer.getDrawingBufferSize(this.drawn);
+    return {
+      interval,
+      calls,
+      triangles,
+      wired,
+      textures: memory.textures,
+      programs: programs?.length ?? 0,
+      tier: QUALITY_LADDER.indexOf(this.quality.tier) + 1,
+      tiers: QUALITY_LADDER.length,
+      width: x,
+      height: y,
+      pixelRatio: this.renderer.getPixelRatio(),
+    };
+  }
 
   private walking(): boolean {
     return Math.abs(this.target - this.progress) > WALKING;
@@ -479,13 +525,13 @@ export class GalleryScene implements GalleryView {
     return t < 1;
   }
 
-  /** A frame that followed a rest, an upload or shader work paid for that, so it is kept out of the pace. */
+  /** A frame that followed a rest, an upload or shader work paid for that, so it is kept out of the pace; so is one that drew the wires. */
   private measure(seconds: number, warming: boolean): void {
     const { memory, programs } = this.renderer.info;
     const held = [memory.textures, memory.geometries, programs?.length ?? 0];
     const uploaded = held.some((count, kind) => count !== this.held[kind]);
     this.held = held;
-    if (this.running && !uploaded && !warming) this.quality.frame(seconds, this.renderer.getPixelRatio());
+    if (this.running && !uploaded && !warming && !this.wired) this.quality.frame(seconds, this.renderer.getPixelRatio());
     else this.quality.settle();
   }
 

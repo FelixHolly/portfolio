@@ -7,6 +7,7 @@
   <button type="button" class="wordmark justify-self-start" aria-label="Felix Hollndonner, back to the entrance" (click)="goTo(0, true)">
     Felix Hollndonner
   </button>
+  <app-behind-switch class="behind-header" compact [pressed]="behind()" (toggled)="toggleBehind()" />
   <app-floor-plan [current]="currentRoom().id" (visit)="visit($event)" />
   <div class="flex items-center gap-2 justify-self-end">
     <app-cv-link />
@@ -16,6 +17,11 @@
     <app-view-switch compact />
   </div>
 </header>
+
+<!-- Here in the page's order, so the keyboard comes to it straight from the header that switched it on -->
+@if (behind()) {
+  <app-behind-panel [readout]="meter.shown()" [room]="currentRoom()" [raised]="slow()" (closed)="closeBehind()" />
+}
 
 <main #main id="main" tabindex="-1">
   @for (stop of stops; track stop.place; let index = $index) {
@@ -32,7 +38,8 @@
       <div class="label" [class.label--letter]="stop.kind === 'correspondence'" [class.!opacity-0]="title.holdsLabels()" [class.!pointer-events-none]="title.holdsLabels()" data-label>
         @switch (stop.kind) {
           @case ("entrance") {
-            <div class="entrance-head">
+            <!-- Wires cross the scene behind the name, which then needs a dark ground of its own, as the hint has -->
+            <div class="entrance-head" [class.px-6]="behind()" [class.bg-graphite]="behind()">
               <p class="eyebrow eyebrow-entrance">Technical Lead, Full Stack</p>
               <h1 class="font-display font-medium text-bone text-center leading-none text-5xl sm:text-6xl xl:text-8xl">
                 Felix Hollndonner
@@ -53,6 +60,8 @@
                     Take the tour
                   </button>
                 }
+                <!-- Another way of seeing the gallery, so it stands under the catalogue's switch; a phone has no row to spare for it here -->
+                <app-behind-switch class="behind-entrance mt-1.5 bg-graphite/95 !col-start-3 !row-start-2 !justify-self-start" [pressed]="behind()" (toggled)="toggleBehind()" />
                 <app-view-switch />
               </div>
               <p class="hint font-mono text-[0.7rem] uppercase tracking-[0.2em] text-stone text-center">Scroll<span class="keys">, or use the arrow keys,</span> to walk through</p>
@@ -150,7 +159,10 @@
                 </a>
               }
             </p>
-            <button type="button" class="view-switch mt-5" (click)="goTo(0, true)">Back to the entrance</button>
+            <p class="mt-5 flex flex-wrap gap-3">
+              <button type="button" class="view-switch" (click)="goTo(0, true)">Back to the entrance</button>
+              <app-behind-switch [pressed]="behind()" (toggled)="toggleBehind()" />
+            </p>
           }
         }
         @if (stop.work || onward[index]) {
