@@ -89,8 +89,10 @@ const TOUR_SLACK = 8;
 /** Seconds into its flight at which the posted envelope reaches the slot of the letterbox. */
 const AT_THE_SLOT = 1.2;
 
-/** Shows and hides how the gallery is drawn; no key of the walk, and none a browser scrolls with. */
-const BEHIND_KEY = "b";
+/** Controls beside the walk: working one neither scrolls the page nor takes a tour's walk from it. */
+const TOUR_ASIDE = ".hud, app-behind-switch, app-behind-panel";
+/** The one of them that scrolls within itself, so a wheel or a finger moving over it turns no page. */
+const TOUR_ASIDE_SCROLLER = "app-behind-panel";
 
 /** Empty at the entrance, which has its own plaque for this, and at the last stop, which leads nowhere. */
 function onwardText(stops: readonly GalleryStop[], index: number): string {
@@ -539,12 +541,15 @@ export class GalleryComponent {
     else if (stop === this.last) this.cvLink()?.nativeElement.click();
   }
 
-  /** Input that is no step of the visitor's: a press or a touch on the tour's own bar, the keys that work its buttons, a modifier held alone. */
+  /** Input that is no step of the visitor's: a press, a touch or a button's key on the tour's bar or a control beside the walk, a modifier held alone. */
   private worksTour(event: Event): boolean {
     if (event instanceof KeyboardEvent && MODIFIER_KEYS.includes(event.key)) return true;
-    // The wheel turns the page wherever the mouse happens to rest
-    const onBar = event.type !== "wheel" && event.target instanceof Element && event.target.closest(TOUR_BAR) !== null;
-    return onBar && (!(event instanceof KeyboardEvent) || TOUR_KEYS.includes(event.key));
+    const target = event.target instanceof Element ? event.target : null;
+    // The wheel turns the page wherever the mouse rests, and a finger dragged from the header does
+    if (event.type === "wheel") return target?.closest(TOUR_ASIDE_SCROLLER) != null;
+    if (event.type === "touchmove") return target?.closest(`${TOUR_BAR}, ${TOUR_ASIDE_SCROLLER}`) != null;
+    const aside = target?.closest(`${TOUR_BAR}, ${TOUR_ASIDE}`) != null;
+    return aside && (!(event instanceof KeyboardEvent) || TOUR_KEYS.includes(event.key));
   }
 
   private tourWalk(stop: number, done: (outcome: GlideOutcome) => void): void {
@@ -566,7 +571,8 @@ export class GalleryComponent {
     const heldFocus = this.document.activeElement?.closest(TOUR_BAR);
     // Stopped in mid-stride, the walk goes on as the visitor's own, to the stop it was bound for
     const bound = ending === "stopped" && this.glide.active ? this.walkingTo : undefined;
-    if (ending === "finished") this.focusHeading(this.last);
+    const aside = this.document.activeElement?.closest(TOUR_ASIDE);
+    if (ending === "finished" && !aside) this.focusHeading(this.last);
     else if (heldFocus) this.focusHeading(bound ?? this.activeIndex());
   }
 
@@ -755,12 +761,6 @@ export class GalleryComponent {
       return;
     }
     const target = event.target as Element | null;
-    if (event.key?.toLowerCase() === BEHIND_KEY && !target?.closest?.(FIELDS)) {
-      // Handled, so the key does not end a walk under way as a takeover
-      event.preventDefault();
-      if (!event.repeat) this.toggleBehind();
-      return;
-    }
     // The tour's bar takes Enter and Space for its buttons; any other key pressed on it is the walk's
     const onTourBar = !!target?.closest?.(TOUR_BAR) && event.key !== " " && event.key !== "Enter";
     if (target?.closest?.(INTERACTIVE) && !onTourBar) return;

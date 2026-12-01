@@ -2234,6 +2234,19 @@ describe("GalleryComponent", () => {
           wait(AT_REST * 5);
           expect(walk).withContext("it does not start over").toHaveBeenCalledTimes(10);
         });
+
+        it("leaves the focus where a visitor put it beside the walk when it ends: on a switch in the header", async () => {
+          start();
+          const sound = element.querySelector<HTMLButtonElement>("header app-sound-switch button")!;
+          sound.focus();
+          for (let stop = 1; stop <= 10; stop++) {
+            await reach();
+            if (stop < 10) wait(AT_REST);
+          }
+
+          expect(bar()).toBeNull();
+          expect(document.activeElement).toBe(sound);
+        });
       });
 
       describe("from its bar", () => {
@@ -3179,116 +3192,20 @@ describe("GalleryComponent", () => {
       });
     });
 
-    describe("the B key", () => {
+    describe("the keyboard", () => {
       beforeEach(() => openWithScene());
 
-      it("switches it on and off", () => {
-        press("b");
-        fixture.detectChanges();
-        expect(on()).toBeTrue();
-        expect(panel()).not.toBeNull();
+      it("has no letter of its own: one typed anywhere is left to the browser and to speech input", () => {
+        for (const key of ["b", "B"]) {
+          const event = press(key);
 
-        press("b");
-        fixture.detectChanges();
-        expect(on()).toBeFalse();
-        expect(panel()).toBeNull();
-      });
-
-      it("works with the capitals locked", () => {
-        press("B");
-
-        expect(on()).toBeTrue();
-      });
-
-      it("is no key of the walk", () => {
-        forgetMoves();
-
-        press("b");
-
-        expectStill();
-        expect(fixture.componentInstance.activeIndex()).toBe(0);
-      });
-
-      it("is handled, so it does not end a walk under way as a takeover", () => {
-        expect(press("b").defaultPrevented).toBeTrue();
-      });
-
-      it("works with the focus on a button, where the keys of the walk do not: on the switch itself after a click", () => {
-        headerSwitch().focus();
-        press("b", {}, headerSwitch());
-        expect(on()).toBeTrue();
-
-        press("b", {}, headerSwitch());
-        expect(on()).toBeFalse();
-      });
-
-      it("is left alone while the visitor writes in the letter", () => {
-        const fields = Array.from(element.querySelectorAll<HTMLElement>("app-letter input, app-letter textarea"));
-        expect(fields.length).toBeGreaterThan(0);
-
-        for (const field of fields) {
-          const event = press("b", {}, field);
-
-          expect(on()).withContext(field.tagName).toBeFalse();
-          expect(event.defaultPrevented).withContext(field.tagName).toBeFalse();
+          expect(on()).withContext(key).toBeFalse();
+          expect(event.defaultPrevented).withContext(key).toBeFalse();
         }
-      });
-
-      it("is left alone in anything else a visitor types into", () => {
-        const editable = document.createElement("div");
-        editable.contentEditable = "true";
-        const select = document.createElement("select");
-        element.append(editable, select);
-
-        press("b", {}, editable);
-        press("b", {}, select);
-
-        expect(on()).toBeFalse();
-      });
-
-      it("is left to the browser with a modifier held: its shortcuts are not the gallery's", () => {
-        for (const modifier of ["ctrlKey", "metaKey", "altKey", "shiftKey"] as const) {
-          const event = press("b", { [modifier]: true });
-
-          expect(on()).withContext(modifier).toBeFalse();
-          expect(event.defaultPrevented).withContext(modifier).toBeFalse();
-        }
-      });
-
-      it("does not flicker while the key is held down", () => {
-        press("b");
-        const held = press("b", { repeat: true });
-        press("b", { repeat: true });
-
-        expect(on()).toBeTrue();
-        expect(show).toHaveBeenCalledTimes(1);
-        expect(held.defaultPrevented).toBeTrue();
-      });
-
-      it("is left alone under the closer look", () => {
-        arriveAt(4);
-        element.querySelector<HTMLButtonElement>('[data-stop="4"] .view-switch')!.click();
-        fixture.detectChanges();
-
-        press("b");
-
-        expect(on()).toBeFalse();
-        element.querySelector("dialog")!.close();
-      });
-
-      it("is left alone when another handler already took the key", () => {
-        const event = new KeyboardEvent("keydown", { key: "b", bubbles: true, cancelable: true });
-        const taken = (taking: Event) => taking.preventDefault();
-        document.body.addEventListener("keydown", taken);
-
-        document.body.dispatchEvent(event);
-        document.body.removeEventListener("keydown", taken);
-
-        expect(on()).toBeFalse();
       });
 
       it("leaves the keys of the walk as they were, on or off", () => {
-        press("b");
+        toggle();
         forgetMoves();
 
         press("ArrowDown");
@@ -3468,8 +3385,7 @@ describe("GalleryComponent", () => {
         mount();
         await fixture.whenStable();
         await sceneStarted();
-        press("b");
-        fixture.detectChanges();
+        toggle();
         expect(panel()).not.toBeNull();
         expect(late.showConstruction).not.toHaveBeenCalled();
 
@@ -3490,8 +3406,8 @@ describe("GalleryComponent", () => {
         mount();
         await fixture.whenStable();
         await sceneStarted();
-        press("b");
-        press("b");
+        toggle();
+        toggle();
         deliver(late);
         await sceneStarted();
 
@@ -3504,12 +3420,32 @@ describe("GalleryComponent", () => {
         fixture.detectChanges();
         expect(fixture.componentInstance.tour.running()).toBeTrue();
 
-        press("b");
-        fixture.detectChanges();
+        const spared = (target: EventTarget, event: Event) => glide.spares(Object.defineProperty(event, "target", { value: target }));
+        expect(spared(headerSwitch(), new Event("touchstart", { bubbles: true }))).toBeTrue();
+        expect(spared(headerSwitch(), new PointerEvent("pointerdown", { pointerType: "touch", bubbles: true }))).toBeTrue();
+        for (const key of ["Enter", " ", "Tab"]) expect(spared(headerSwitch(), new KeyboardEvent("keydown", { key, bubbles: true }))).withContext(key).toBeTrue();
+        expect(spared(headerSwitch(), new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }))).toBeFalse();
+        expect(spared(headerSwitch(), new Event("wheel", { bubbles: true }))).withContext("the wheel over the header turns the page").toBeFalse();
+        toggle();
 
         expect(fixture.componentInstance.tour.running()).toBeTrue();
         expect(glide.active).toBeTrue();
         expect(on()).toBeTrue();
+      });
+
+      it("lets the notes be scrolled through under a guided tour, and gives the walk up to a wheel anywhere else", async () => {
+        await openWithScene();
+        toggle();
+        element.querySelector<HTMLButtonElement>(".tour-start")!.click();
+        fixture.detectChanges();
+
+        panel()!.dispatchEvent(new Event("wheel", { bubbles: true }));
+        panel()!.dispatchEvent(new Event("touchmove", { bubbles: true }));
+        expect(fixture.componentInstance.tour.running()).toBeTrue();
+        expect(glide.spares(Object.defineProperty(new Event("wheel", { bubbles: true }), "target", { value: panel()! }))).toBeTrue();
+
+        document.body.dispatchEvent(new Event("wheel", { bubbles: true }));
+        expect(fixture.componentInstance.tour.running()).toBeFalse();
       });
 
       it("stops counting when the gallery is left", async () => {

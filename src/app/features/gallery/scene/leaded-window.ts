@@ -19,7 +19,6 @@ import { DOOR, END_WALL_X, END_WINDOW, WALL_THICKNESS } from "./layout";
 import { APRON } from "./rooms";
 import { leadedGlassTexture, paintLeadedGlass, plaqueTexture } from "./textures";
 
-/** The face of the wall the window is set in. */
 const WALL = END_WALL_X - WALL_THICKNESS / 2;
 /** How far the leaded glass stands in front of the back of the window's recess, clear of the plain panes it covers. */
 const PROUD = 0.014;

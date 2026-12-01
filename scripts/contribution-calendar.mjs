@@ -6,7 +6,6 @@ const DAY_MS = 86_400_000;
 const WEEKDAYS = 7;
 /** A year is 53 weeks, or 54 when it begins and ends in the middle of one; anything under 52 is a calendar cut short. */
 const WEEKS = { least: 52, most: 54 };
-/** The longest reason a warning carries. */
 const REASON_LENGTH = 200;
 
 export const QUERY = `query ($login: String!) {

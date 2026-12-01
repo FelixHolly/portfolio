@@ -40,12 +40,6 @@ describe("BehindSwitchComponent", () => {
     expect(button().classList.contains("behind-on")).toBeTrue();
   });
 
-  it("names the key that does the same", () => {
-    show(false);
-
-    expect(button().getAttribute("aria-keyshortcuts")).toBe("B");
-  });
-
   it("asks to be switched when pressed, and switches nothing by itself", () => {
     show(false);
     const toggled = jasmine.createSpy("toggled");
@@ -68,7 +62,7 @@ describe("BehindSwitchComponent", () => {
 
     expect(button().classList.contains("compact")).toBeTrue();
     expect(button().textContent?.trim()).toBe("Behind the wall");
-    expect(button().getAttribute("title")).toBe("Behind the wall (B)");
+    expect(button().getAttribute("title")).toBe("Behind the wall");
   });
 
   it("needs no tooltip where its words show", () => {
