@@ -48,6 +48,55 @@ describe("RoomTitleCue", () => {
     jasmine.clock().uninstall();
   });
 
+  describe("how long it still keeps the labels back", () => {
+    it("is no time at all while no title is up", () => {
+      standAt(1);
+      expect(cue.holdsFor).toBe(0);
+
+      scroll(1, 2);
+      expect(cue.shown()).withContext("between the stops of one room").toBeFalse();
+      expect(cue.holdsFor).toBe(0);
+    });
+
+    it("is the whole of the title's hold the moment it comes up, and counts down from there", () => {
+      standAt(2);
+      scroll(2, 2.6, 0);
+      expect(cue.shown()).toBeTrue();
+      expect(cue.holdsFor).toBe(TITLE_HOLD_MS);
+
+      jasmine.clock().tick(700);
+      expect(cue.holdsFor).toBe(TITLE_HOLD_MS - 700);
+    });
+
+    it("is what is left of the hold when a walk the page began arrives under a title that came up on the way", () => {
+      standAt(2);
+      cue.walkTo(3);
+      scroll(2, 3);
+      cue.settle();
+
+      const left = cue.holdsFor;
+      expect(cue.shown()).toBeTrue();
+      expect(left).toBeGreaterThan(0);
+      expect(left).toBeLessThan(TITLE_HOLD_MS);
+
+      jasmine.clock().tick(left - 1);
+      expect(cue.shown()).toBeTrue();
+      jasmine.clock().tick(1);
+      expect(cue.shown()).withContext("the title goes when the time it gave is up").toBeFalse();
+      expect(cue.holdsFor).toBe(0);
+    });
+
+    it("never runs below nothing under a title the visitor lingers under", () => {
+      standAt(2);
+      scroll(2, 2.6, 0);
+
+      jasmine.clock().tick(TITLE_HOLD_MS * 3);
+
+      expect(cue.shown()).toBeTrue();
+      expect(cue.holdsFor).toBe(0);
+    });
+  });
+
   describe("scrolling by hand", () => {
     it("titles Room II once on the walk from the skills through its door", () => {
       standAt(2);

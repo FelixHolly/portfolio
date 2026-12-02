@@ -1,3 +1,5 @@
+import { ContributionYear } from "../contributions/contribution-year";
+
 export interface SceneWork {
   slug: string;
   kind: "commission" | "study" | "self-portrait";
@@ -13,6 +15,10 @@ export interface GalleryViewOptions {
   portrait: string;
   /** One plaque on Room I's wall per area, lettered with its tools. */
   skills: readonly { area: string; tools: readonly string[] }[];
+  /** The year the last room's window is glazed with, once it is known; null leaves the window in plain glass. */
+  contributions: Promise<ContributionYear | null>;
+  /** The name lettered on the catalogues by the exit; with none to hand out, the stand is not built. */
+  catalogue?: string;
   reducedMotion: boolean;
   /** False when nothing may play by itself: reduced motion, or a visitor saving data. */
   films: boolean;
@@ -27,6 +33,8 @@ export interface GalleryViewOptions {
   onPointed(stop: number | null): void;
   /** Called with the stop of a piece the visitor clicked; the page decides what that does. */
   onChosen(stop: number): void;
+  /** Called as a room's lamps begin to come on before the visitor: how many, and the seconds from one to the next. */
+  onLampsLit?(lamps: number, stagger: number): void;
 }
 
 /** Where the page's own text sits over the scene, so the camera can frame each piece clear of it. */
@@ -35,10 +43,33 @@ export interface PageFraming {
   labelShare: number;
   /** Top and bottom of the band the entrance text leaves free for the statue, as shares of the height. */
   statueBand: readonly [top: number, bottom: number];
+  /** How far down the screen the far end of the closing view sits, as a share of the height: in the middle of what the page leaves free. */
+  vistaLine: number;
 }
 
 /** The statue's band until the page has measured its entrance text. */
 export const OPEN_BAND: PageFraming["statueBand"] = [0.33, 0.82];
+/** The closing view's far end until the page has measured its header and last label. */
+export const MID_LINE = 0.5;
+
+/** What the renderer did for one frame and what it holds, for the page to show beside the scene. */
+export interface SceneReading {
+  /** Milliseconds since the frame before; undefined for a frame drawn after a rest. */
+  interval?: number;
+  calls: number;
+  triangles: number;
+  /** False on a device that has given up quality: there the wires are left out. */
+  wired: boolean;
+  textures: number;
+  programs: number;
+  /** The quality tier in use, counted from 1 at the best, and how many there are. */
+  tier: number;
+  tiers: number;
+  /** The canvas in device pixels, and how many of them it draws to a CSS pixel. */
+  width: number;
+  height: number;
+  pixelRatio: number;
+}
 
 /** What the page needs from the 3D scene; keeps three.js out of the page's own chunk. */
 export interface GalleryView {
@@ -63,6 +94,8 @@ export interface GalleryView {
   setFilmHeld(held: boolean): void;
   /** Sends the envelope on the writing desk into the letterbox, once the visitor's letter has gone. */
   post(): void;
+  /** Shows how the scene is built and tells `report` of every frame drawn; null puts the scene back as it was. */
+  showConstruction(report: ((reading: SceneReading) => void) | null): void;
   dispose(): void;
 }
 

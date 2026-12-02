@@ -3,18 +3,27 @@
 <app-room-title [room]="title.room()" [shown]="title.shown()" />
 
 <a href="#main" class="skip-link" (click)="skipToMain($event)">Skip to main content</a>
-<header class="hud">
+<!-- The narrowest phones: closer spacing, or the controls on the right run off the screen -->
+<header #hud class="hud max-[359.98px]:!gap-1 max-[359.98px]:!px-2">
   <button type="button" class="wordmark justify-self-start" aria-label="Felix Hollndonner, back to the entrance" (click)="goTo(0, true)">
     Felix Hollndonner
   </button>
+  <app-behind-switch class="behind-header" compact [pressed]="behind()" (toggled)="toggleBehind()" />
   <app-floor-plan [current]="currentRoom().id" (visit)="visit($event)" />
-  <div class="flex items-center gap-2 justify-self-end">
-    @if (activeIndex() !== last) {
-      <button type="button" class="to-letter max-[899px]:hidden inline-flex items-center min-h-8 px-2 font-mono text-xs uppercase tracking-[0.15em] whitespace-nowrap text-gold transition-colors hover:text-bone" (click)="goTo(last, true)">Write to me</button>
+  <div class="flex items-center gap-2 max-[359.98px]:gap-1 justify-self-end">
+    <app-sound-switch />
+    <app-cv-link />
+    @if (activeIndex() !== letter) {
+      <button type="button" class="to-letter max-[899px]:hidden inline-flex items-center min-h-8 px-2 font-mono text-xs uppercase tracking-[0.15em] whitespace-nowrap text-gold transition-colors hover:text-bone" (click)="goTo(letter, true)">Write to me</button>
     }
     <app-view-switch compact />
   </div>
 </header>
+
+<!-- Here in the page's order, so the keyboard comes to it straight from the header that switched it on -->
+@if (behind()) {
+  <app-behind-panel [readout]="meter.shown()" [room]="currentRoom()" [raised]="slow()" (closed)="closeBehind()" />
+}
 
 <main #main id="main" tabindex="-1">
   @for (stop of stops; track stop.place; let index = $index) {
@@ -23,6 +32,7 @@
       [class.stop--entrance]="stop.kind === 'entrance'"
       [class.stop--left]="stop.kind === 'entrance' && setOff()"
       [class.stop--hop]="stop.kind === 'work'"
+      [class.stop--exit]="stop.kind === 'exit'"
       [class.stop--active]="activeIndex() === index && !title.holdsLabels()"
       [attr.data-stop]="index"
     >
@@ -30,18 +40,30 @@
       <div class="label" [class.label--letter]="stop.kind === 'correspondence'" [class.!opacity-0]="title.holdsLabels()" [class.!pointer-events-none]="title.holdsLabels()" data-label>
         @switch (stop.kind) {
           @case ("entrance") {
-            <div class="entrance-head">
+            <!-- Wires cross the scene behind the name, which then needs a dark ground of its own, as the hint has -->
+            <div class="entrance-head" [class.px-6]="behind()" [class.bg-graphite]="behind()">
               <p class="eyebrow eyebrow-entrance">Technical Lead, Full Stack</p>
               <h1 class="font-display font-medium text-bone text-center leading-none text-5xl sm:text-6xl xl:text-8xl">
                 Felix Hollndonner
               </h1>
             </div>
             <div class="entrance-foot">
-              <div class="plaques">
+              <!-- On the narrowest phones the tour's plaque drops its arrow to share a row with the catalogue's: a third row would cover the statue -->
+              <div class="plaques max-[359.98px]:gap-x-3">
                 <button type="button" class="plaque" (click)="goTo(1, true)">
                   Enter the gallery
                   <app-icon-arrow-down />
                 </button>
+                @if (tourOffered) {
+                  <button type="button" class="view-switch tour-start gap-2" (click)="startTour()">
+                    <svg class="max-[359.98px]:hidden" viewBox="0 0 12 12" width="10" height="10" fill="currentColor" aria-hidden="true">
+                      <path d="M2.5 1v10l8-5z" />
+                    </svg>
+                    Take the tour
+                  </button>
+                }
+                <!-- Another way of seeing the gallery, so it stands under the catalogue's switch; a phone has no row to spare for it here -->
+                <app-behind-switch class="behind-entrance mt-1.5 bg-graphite/95 !col-start-3 !row-start-2 !justify-self-start" [pressed]="behind()" (toggled)="toggleBehind()" />
                 <app-view-switch />
               </div>
               <p class="hint font-mono text-[0.7rem] uppercase tracking-[0.2em] text-stone text-center">Scroll<span class="keys">, or use the arrow keys,</span> to walk through</p>
@@ -110,6 +132,39 @@
           }
           @case ("correspondence") {
             <app-letter (posted)="letterPosted()" />
+            @if (contributions.year(); as glazed) {
+              <!-- On the same dark ground as the type round the sheet: the scene lies behind this too -->
+              <p class="window-note flex items-baseline gap-3 mt-3 pt-2 border-t border-gold/30 bg-graphite/[0.88] shadow-[0_0_2rem_1rem_rgb(20_20_23/0.88)] font-generalsans text-[0.8125rem] leading-normal text-stone-light">
+                <svg class="shrink-0" viewBox="0 0 53 9" width="53" height="9" aria-hidden="true">
+                  @for (tint of glass; track tint) {
+                    <rect [attr.x]="$index * 11" width="9" height="9" [attr.fill]="tint" />
+                  }
+                </svg>
+                <span>The window at the end of this room is my last year on GitHub: {{ glazed.total | number }} contributions, one pane for each day, the busier the day the deeper the gold.</span>
+              </p>
+            }
+          }
+          @case ("exit") {
+            <h3 class="font-display text-2xl text-bone">{{ stop.title }}</h3>
+            <p class="grid-subtext mt-3">{{ farewell }}</p>
+            @if (cvHref; as cv) {
+              <a #cvLink class="plaque mt-5 whitespace-nowrap max-sm:gap-2 max-sm:px-3 max-sm:text-[0.72rem] max-sm:tracking-[0.08em]" [href]="cv" download>
+                Download my CV (PDF)
+                <app-icon-download />
+              </a>
+            }
+            <p class="mt-4 flex flex-wrap gap-x-6 gap-y-2 font-mono text-sm">
+              @for (link of links; track link.href) {
+                <a class="inline-flex items-center gap-2 min-h-6 text-gold transition-colors hover:text-bone" [href]="link.href" target="_blank" rel="noopener noreferrer">
+                  {{ link.label }}<span class="sr-only"> (opens in a new tab)</span>
+                  <app-icon-arrow-out />
+                </a>
+              }
+            </p>
+            <p class="mt-5 flex flex-wrap gap-3">
+              <button type="button" class="view-switch" (click)="goTo(0, true)">Back to the entrance</button>
+              <app-behind-switch [pressed]="behind()" (toggled)="toggleBehind()" />
+            </p>
           }
         }
         @if (stop.work || onward[index]) {
@@ -143,15 +198,17 @@
   }
 </main>
 
-<footer class="exit">
-  <span class="room-rule" aria-hidden="true"></span>
-  <p class="font-mono text-[0.65rem] sm:text-xs uppercase tracking-[0.3em] text-stone">You have reached the end of the collection</p>
-  <button type="button" class="plaque" (click)="goTo(0, true)">Back to the entrance</button>
-  <p class="mt-3 flex flex-wrap justify-center gap-x-8 gap-y-2 font-mono text-sm text-stone">
+<!-- Laid over the end of the last stop, so the page ends where that stop's label rests -->
+<footer class="exit absolute inset-x-0 bottom-0 z-[1] px-5 pt-7 pb-3.5 bg-gradient-to-b from-graphite/0 to-graphite to-30%">
+  <p class="flex flex-wrap items-center justify-center gap-x-8 gap-y-1 font-mono text-sm text-stone">
     <a routerLink="/privacy-policy" class="inline-flex items-center min-h-6 hover:text-gold transition-colors">Privacy Policy</a>
     <span>© {{ year }} Felix Hollndonner</span>
   </p>
 </footer>
+
+@if (tour.running()) {
+  <app-tour-control [raised]="slow()" [paused]="tour.paused()" [at]="activeIndex()" [total]="last" (toggled)="toggleTour()" (stopped)="tour.stop()" />
+}
 
 <p class="sr-only" aria-live="polite">{{ announcement() }}</p>
 
@@ -167,4 +224,4 @@
   </div>
 }
 
-<app-lightbox (closed)="holdFilm()" />
+<app-lightbox (closed)="lookedCloser()" />

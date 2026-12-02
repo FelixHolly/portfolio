@@ -14,6 +14,7 @@ import {
   SKILL_PLAQUE_HEIGHT,
   SKILL_PLAQUES,
   skillPlaqueSlots,
+  STAND,
   WALL_HEIGHT,
   WALL_THICKNESS,
 } from "./layout";
@@ -24,6 +25,8 @@ export interface PieceTarget {
   box: Box3;
   /** Tested as the ellipsoid that fills the box: a statue has no corners. */
   round?: boolean;
+  /** Looked at from further along the building, not from across the room: the light pointing adds falls on that side of it. */
+  endOn?: boolean;
 }
 
 /** A board on the hanging wall: its middle, and its size. */
@@ -42,6 +45,8 @@ const STATUE = { along: 0.95, across: 0.8, tall: 1.5 } as const;
 /** The lectern with its book, and the desk with what stands on it. */
 const LECTERN_BOX = { half: 0.42, height: 1.36 } as const;
 const DESK_BOX = { halfWidth: 0.8, halfDepth: 0.45, height: 1.25 } as const;
+/** The stand with its catalogues, the one propped upright included. */
+const STAND_BOX = { halfDepth: 0.26, height: 1.22 } as const;
 
 function onWall({ x, y, width, height }: WallRect, surround = 0): Box3 {
   return new Box3(
@@ -55,7 +60,7 @@ function standing(x: number, z: number, halfWidth: number, halfDepth: number, he
 }
 
 /** Every piece a visitor can point at, by the stop where they stand in front of it. `nameBoard` is Room III's, when it hangs. */
-export function pieceTargets(slots: readonly PieceSlot[], nameBoard?: WallRect): PieceTarget[] {
+export function pieceTargets(slots: readonly PieceSlot[], nameBoard?: WallRect, stand = false): PieceTarget[] {
   const visitorsBook = FIRST_WORK_STOP + slots.length;
   const statue = new Box3().setFromCenterAndSize(
     new Vector3(ROTUNDA.x, ROTUNDA.plinthHeight + ROTUNDA.lionHeight / 2, 0),
@@ -74,6 +79,9 @@ export function pieceTargets(slots: readonly PieceSlot[], nameBoard?: WallRect):
     ...(nameBoard ? [{ stop: visitorsBook, box: onWall(nameBoard) }] : []),
     { stop: visitorsBook + 1, box: standing(DESK.x, DESK.z, DESK_BOX.halfWidth, DESK_BOX.halfDepth, DESK_BOX.height) },
     { stop: visitorsBook + 1, box: onWall(LETTERBOX) },
+    ...(stand
+      ? [{ stop: visitorsBook + 2, box: standing(STAND.x, STAND.z, STAND_BOX.halfDepth, STAND.half, STAND_BOX.height), endOn: true }]
+      : []),
   ];
 }
 

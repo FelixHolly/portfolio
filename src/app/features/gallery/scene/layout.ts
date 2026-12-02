@@ -43,8 +43,8 @@ export const DADO = { height: 0.56, tall: 1.16, skirting: 0.14 } as const;
 export const CORNICE = { drop: 0.46, reach: 0.32 } as const;
 /** The glazed opening in a room's ceiling: half its width, how far short of the room's ends it stops, how deep its well is. */
 export const LAYLIGHT = { halfWidth: 1.25, inset: 1.5, well: 0.42 } as const;
-/** The tall window that ends the enfilade, on its axis in the last wall. */
-export const END_WINDOW = { width: 1.7, sill: 1 } as const;
+/** The tall window that ends the enfilade, on its axis in the last wall: how far its glass is set into the wall, and the dark frame round the glass. */
+export const END_WINDOW = { width: 1.7, sill: 1, recess: 0.24, bar: 0.05 } as const;
 
 export type RoomFeature = "plain" | "beams" | "panelled" | "window";
 
@@ -94,6 +94,10 @@ export const DESK = { x: 60.2, z: -3.2 } as const;
 /** The brass letterbox on the wall above the writing desk; `slotRise` is the slot's height above its middle. */
 export const LETTERBOX = { x: DESK.x, y: 1.98, width: 0.62, height: 0.78, depth: 0.2, slotRise: 0.2 } as const;
 export const BENCH = { x: 31.8, z: 3.45 } as const;
+/** The stand with the exhibition catalogues: against the wall beside the door into Room IV, across the room from the desk. `half` is half its width along that wall. */
+export const STAND = { x: DOOR_XS[3] + WALL_THICKNESS / 2 + 0.34, z: 1.9, half: 0.31 } as const;
+/** Where the visit ends: on the building's axis, this far before the last wall, looking back the way the visitor came. */
+export const EXIT_X = END_WALL_X - WALL_THICKNESS / 2 - 1;
 
 export interface FrameSlot {
   x: number;

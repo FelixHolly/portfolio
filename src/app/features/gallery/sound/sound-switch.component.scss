@@ -1,0 +1,44 @@
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-width: 1.5rem;
+  min-height: 2rem;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 0.75rem;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: #a19e97;
+  transition: color 0.2s ease;
+
+  &:hover {
+    color: #e8e5de;
+  }
+
+  &.on {
+    color: #c7a44a;
+  }
+}
+
+svg {
+  flex: none;
+}
+
+/* The narrowest phones: the 24px target reaches into the gaps beside it, and keeps its focus ring off its neighbours */
+@media (max-width: 359.98px) {
+  button {
+    margin-inline: -0.25rem;
+    outline-offset: -2px;
+  }
+}
+
+/* The header has room for the word only where it also spells out its other links */
+.word {
+  display: none;
+
+  @media (min-width: 1200px) {
+    display: inline;
+  }
+}

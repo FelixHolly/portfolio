@@ -2,6 +2,7 @@ import { provideLocationMocks } from "@angular/common/testing";
 import { ChangeDetectionStrategy, Component } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { provideRouter, Router } from "@angular/router";
+import { CORRESPONDENCE } from "../../../core/content/correspondence.content";
 import { PlaceService } from "../../../core/place/place.service";
 import { ViewEnvironment } from "../../../core/view-mode/view-environment";
 import { ViewModeService } from "../../../core/view-mode/view-mode.service";
@@ -350,6 +351,111 @@ describe("NavbarComponent", () => {
       expect(element.querySelector("app-view-switch button")).toBeNull();
       expect(element.querySelector("app-gallery-door button")).toBeNull();
       expect(menuLetter()).not.toBeNull();
+    });
+  });
+
+  describe("the CV", () => {
+    const cvHref = CORRESPONDENCE.cvHref;
+    const barCv = () => header().querySelector<HTMLAnchorElement>("app-cv-link a");
+    const menuCv = () => menu().querySelector<HTMLAnchorElement>(".sheet-foot app-cv-link a");
+
+    afterEach(() => (CORRESPONDENCE.cvHref = cvHref));
+
+    it("is offered in the bar as two letters, named in full for a screen reader", async () => {
+      await render();
+
+      expect(barCv()?.textContent).toBe("CV");
+      expect(barCv()?.getAttribute("aria-label")).toBe("Download my CV (PDF)");
+    });
+
+    it("downloads the public PDF, without leaving the page or opening a tab", async () => {
+      await render();
+
+      expect(barCv()?.getAttribute("href")).toBe(cvHref);
+      expect(barCv()?.hasAttribute("download")).toBeTrue();
+      expect(barCv()?.hasAttribute("target")).toBeFalse();
+    });
+
+    it("stands with the bar's actions: after the section links, before the letter's plaque", async () => {
+      await render();
+      const follows = (first: Node, second: Node) => !!(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+      expect(follows(header().querySelector('nav[aria-label="Main"]')!, barCv()!)).toBeTrue();
+      expect(follows(barCv()!, headerLetter())).toBeTrue();
+    });
+
+    it("is a target of 44px in the bar, as the letter beside it is, and leaves the bar its height", async () => {
+      await render();
+      const box = barCv()!.getBoundingClientRect();
+
+      expect(box.height).toBe(44);
+      expect(box.width).toBeGreaterThanOrEqual(24);
+      expect([80, 84]).toContain(header().querySelector(".bar-row")!.getBoundingClientRect().height);
+    });
+
+    it("stays in the bar at the letter, where \"Write to me\" has nowhere to lead", async () => {
+      await render();
+      place.current.set("correspondence");
+      fixture.detectChanges();
+
+      expect(headerLetter().classList.contains("bar-write--away")).toBeTrue();
+      expect(barCv()).not.toBeNull();
+      expect(getComputedStyle(barCv()!).visibility).toBe("visible");
+    });
+
+    it("is offered in the phone's menu too, spelled out, between the letter and the way into the gallery", async () => {
+      await render();
+      menuButton().click();
+      fixture.detectChanges();
+      const foot = Array.from(menu().querySelector(".sheet-foot")!.children).map((child) => child.tagName.toLowerCase());
+
+      expect(foot).toEqual(["a", "app-cv-link", "app-gallery-door"]);
+      expect(menuCv()?.textContent?.trim()).toBe("Download my CV (PDF)");
+      expect(menuCv()?.hasAttribute("aria-label")).toBeFalse();
+      expect(menuCv()?.getAttribute("href")).toBe(cvHref);
+      expect(menuCv()?.hasAttribute("download")).toBeTrue();
+      expect(menuCv()!.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    });
+
+    it("closes the menu when it is followed there, and lets the download go ahead", async () => {
+      await render();
+      menuButton().click();
+      fixture.detectChanges();
+      const followed: boolean[] = [];
+      // The spec keeps the file from really being fetched, after noting that nothing before it had stopped the click
+      menuCv()!.addEventListener("click", (event) => {
+        followed.push(event.defaultPrevented);
+        event.preventDefault();
+      });
+
+      menuCv()!.click();
+
+      expect(followed).toEqual([false]);
+      expect(menu().open).toBeFalse();
+    });
+
+    it("is nowhere while there is no CV: not in the bar, not in the menu, and takes no room in either", async () => {
+      CORRESPONDENCE.cvHref = null;
+      await render();
+      menuButton().click();
+      fixture.detectChanges();
+
+      expect(element.querySelector("a[download]")).toBeNull();
+      expect(element.textContent).not.toContain("CV");
+      expect(Array.from(element.querySelectorAll("app-cv-link")).map((host) => getComputedStyle(host).display)).toEqual(["none", "none"]);
+      expect(menuLetter()).not.toBeNull();
+    });
+  });
+
+  describe("coming from the gallery's exit", () => {
+    it("takes the exit for the letter's room it is part of: \"Write to me\" has nowhere to lead from there", async () => {
+      place.current.set("correspondence/exit");
+      await render();
+
+      expect(headerLetter().classList.contains("bar-write--away")).toBeTrue();
+      menuButton().click();
+      fixture.detectChanges();
+      expect(menuLetter()).toBeNull();
     });
   });
 });

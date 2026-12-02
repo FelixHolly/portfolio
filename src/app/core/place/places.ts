@@ -19,7 +19,9 @@ export const ROOMS = [
 
 /** A stop inside a room that has an address and a tab title of its own. */
 export const SKILLS = { id: "developer/skills", room: "developer", name: "Skills" } as const;
-const ALCOVES = [SKILLS] as const;
+/** The last stop: the look back along the rooms, and the way out. */
+export const EXIT = { id: "correspondence/exit", room: "correspondence", name: "The Exit" } as const;
+const ALCOVES = [SKILLS, EXIT] as const;
 
 /** The tab title wherever no room or work names it; index.html carries the same text for the first paint. */
 export const BASE_TITLE = "Felix Hollndonner, Technical Lead and Full-Stack Developer";

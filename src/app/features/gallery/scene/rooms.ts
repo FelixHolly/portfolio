@@ -8,8 +8,10 @@ const WAINSCOT = { proud: 0.03, skirting: 0.05, cap: 0.066, capHeight: 0.1, stil
 const SUNK: Sinking = { depth: 0.018, slope: 0.026 };
 /** The gold line a little under the cornice, on the two long walls. */
 const PICTURE_RAIL = { y: 4.5, height: 0.03, proud: 0.022 } as const;
-/** The last room's window: how far it is set into its wall, the panes it is glazed in, and the stone apron under its sill. */
-const WINDOW = { recess: 0.24, columns: 2, rows: 3, bar: 0.05, sill: 0.07, apron: { proud: 0.02, margin: 0.14, foot: 0.2 } } as const;
+/** The last room's window: the panes it is glazed in while it is in plain glass, and its sill. */
+const WINDOW = { columns: 2, rows: 3, sill: 0.07 } as const;
+/** The stone apron under the window's sill: how far it stands off the wall, the margin round its sunk panel, and its foot and head above the floor. */
+export const APRON = { proud: 0.02, margin: 0.14, foot: 0.2, head: END_WINDOW.sill - WINDOW.sill } as const;
 
 function wainscot(face: WallFace, from: number, to: number, wall: Tone, height: number): void {
   const { proud, stile, margin } = WAINSCOT;
@@ -70,7 +72,8 @@ function piercedWall(face: WallFace, gilt: WallFace, wall: Tone, dado: number, o
  */
 function endWindow(face: WallFace, glass: WallFace, opening: Opening): void {
   const { trim, bar } = STONE;
-  const { recess, columns, rows, sill } = WINDOW;
+  const { columns, rows } = WINDOW;
+  const { recess, bar: frame } = END_WINDOW;
   const [left, right] = [opening.middle - opening.width / 2, opening.middle + opening.width / 2];
   // Its lining is palest next to the glass, which is what lights it
   const [near, far] = [scaled(trim, 0.85), scaled(trim, 1.5)];
@@ -79,8 +82,7 @@ function endWindow(face: WallFace, glass: WallFace, opening: Opening): void {
   face.quad([left, 0, 0], [left, -recess, 0], [left, -recess, opening.height], [left, 0, opening.height], [near, far, far, near]);
   face.quad([right, -recess, 0], [right, 0, 0], [right, 0, opening.height], [right, -recess, opening.height], [far, near, near, far]);
 
-  const head = END_WINDOW.sill - sill;
-  const { proud, margin, foot } = WINDOW.apron;
+  const { proud, margin, foot, head } = APRON;
   face.rect(left, right, 0, foot, proud, trim);
   face.rect(left, right, head - margin, head, proud, trim);
   face.rect(left, left + margin, foot, head - margin, proud, trim);
@@ -89,10 +91,10 @@ function endWindow(face: WallFace, glass: WallFace, opening: Opening): void {
   face.block(left, right, head, END_WINDOW.sill, -recess, opening.proud + 0.03, trim);
 
   glass.rect(left, right, END_WINDOW.sill, opening.height, -recess, bar);
-  const [wide, tall] = [(opening.width - WINDOW.bar * (columns + 1)) / columns, (opening.height - END_WINDOW.sill - WINDOW.bar * (rows + 1)) / rows];
+  const [wide, tall] = [(opening.width - frame * (columns + 1)) / columns, (opening.height - END_WINDOW.sill - frame * (rows + 1)) / rows];
   for (let column = 0; column < columns; column++) {
     for (let row = 0; row < rows; row++) {
-      const [x, y] = [left + WINDOW.bar + column * (wide + WINDOW.bar), END_WINDOW.sill + WINDOW.bar + row * (tall + WINDOW.bar)];
+      const [x, y] = [left + frame + column * (wide + frame), END_WINDOW.sill + frame + row * (tall + frame)];
       // Paler towards the sky
       const [low, high] = [scaled(STONE.glass, 0.6 + (0.4 * row) / rows), scaled(STONE.glass, 0.6 + (0.4 * (row + 1)) / rows)];
       glass.rect(x, x + wide, y, y + tall, -recess + 0.008, [low, low, high, high]);

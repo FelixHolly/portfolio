@@ -11,7 +11,9 @@ import {
   viewChild,
 } from "@angular/core";
 import { RouterLink } from "@angular/router";
+import { roomOf } from "../../../core/place/places";
 import { PlaceService } from "../../../core/place/place.service";
+import { CvLinkComponent } from "../../../shared/cv-link/cv-link.component";
 import { ViewSwitchComponent } from "../../../shared/view-switch/view-switch.component";
 import { GalleryDoorComponent } from "./gallery-door.component";
 import { NavItemsComponent } from "./nav-items/nav-items.component";
@@ -20,7 +22,7 @@ import { SectionLinkDirective } from "./section-link.directive";
 @Component({
   selector: "app-navbar",
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [GalleryDoorComponent, NavItemsComponent, RouterLink, SectionLinkDirective, ViewSwitchComponent],
+  imports: [CvLinkComponent, GalleryDoorComponent, NavItemsComponent, RouterLink, SectionLinkDirective, ViewSwitchComponent],
   templateUrl: "./navbar.component.html",
   styleUrl: "./navbar.component.scss",
 })
@@ -34,7 +36,7 @@ export class NavbarComponent {
   /** True once the page has left its top edge: phones then get a lower bar. */
   readonly slim = signal(false);
   /** At the letter there is nowhere for "Write to me" to lead. */
-  readonly atLetter = computed(() => this.place.current() === "correspondence");
+  readonly atLetter = computed(() => roomOf(this.place.current()).id === "correspondence");
 
   constructor() {
     const destroyRef = inject(DestroyRef);

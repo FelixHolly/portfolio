@@ -1,4 +1,4 @@
-import { catalogueAnchor, placeFromHash, roomOf, ROOMS, SKILLS, titleFor, workPlace } from "./places";
+import { catalogueAnchor, EXIT, placeFromHash, roomOf, ROOMS, SKILLS, titleFor, workPlace } from "./places";
 
 const SLUGS = ["kuechenschelle", "reloo"];
 const TITLES = { kuechenschelle: "Küchenschelle", reloo: "ReLoo" };
@@ -31,6 +31,10 @@ describe("places", () => {
       ["#projects", "works"],
       ["#works", "works"],
       ["#contact", "correspondence"],
+      ["#correspondence/exit", "correspondence/exit"],
+      ["#correspondence%2Fexit", "correspondence/exit"],
+      ["#exit", null],
+      ["#developer/exit", null],
       ["#visitors-book", "visitors-book"],
       ["#works/kuechenschelle", "works/kuechenschelle"],
       ["#works-reloo", "works/reloo"],
@@ -57,6 +61,7 @@ describe("places", () => {
     expect(catalogueAnchor("developer/skills")).toBe("about");
     expect(catalogueAnchor("works")).toBe("projects");
     expect(catalogueAnchor("correspondence")).toBe("contact");
+    expect(catalogueAnchor("correspondence/exit")).toBe("contact");
     expect(catalogueAnchor(workPlace("reloo"))).toBe("works-reloo");
     expect(catalogueAnchor("nowhere")).toBe("home");
   });
@@ -74,6 +79,15 @@ describe("places", () => {
     expect(ROOMS.some((room) => (room.id as string) === SKILLS.id)).toBeFalse();
     expect(placeFromHash("#" + SKILLS.id, SLUGS)).toBe(SKILLS.id);
     expect(placeFromHash("#" + catalogueAnchor(SKILLS.id), SLUGS)).toBe("developer");
+  });
+
+  it("keeps the exit as a place inside Room IV: its own address and tab title, the letter's section in the catalogue", () => {
+    expect(EXIT).toEqual({ id: "correspondence/exit", room: "correspondence", name: "The Exit" });
+    expect(ROOMS.some((room) => (room.id as string) === EXIT.id)).toBeFalse();
+    expect(roomOf(EXIT.id).numeral).toBe("IV");
+    expect(placeFromHash("#" + EXIT.id, SLUGS)).toBe(EXIT.id);
+    expect(placeFromHash("#" + catalogueAnchor(EXIT.id), SLUGS)).toBe("correspondence");
+    expect(titleFor(EXIT.id, TITLES)).toBe("The Exit - Felix Hollndonner");
   });
 
   it("round-trips a work place through both hash styles", () => {

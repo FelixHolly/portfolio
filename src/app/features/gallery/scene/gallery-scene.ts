@@ -4,6 +4,7 @@ import {
   Fog,
   Group,
   Material,
+  MathUtils,
   Mesh,
   MeshBasicMaterial,
   MeshLambertMaterial,
@@ -22,15 +23,16 @@ import {
 } from "three";
 import { PointedLight, RotundaAtmosphere } from "./atmosphere";
 import { buildArchitecture, createPalette, Palette } from "./building";
-import { buildPoses, buildWaypoints, CameraPath, Pose } from "./camera-path";
+import { buildPoses, buildWaypoints, CameraPath, fitLens, Lens, Pose } from "./camera-path";
+import { Wires } from "./construction";
 import { Daylight } from "./daylight";
 import { Dust } from "./dust";
 import { FramedPicture, framedPicture, hang, letteredBoard, pictureLight } from "./exhibits";
 import { filmPlacement, FilmPlacement, filmShouldPlay } from "./film";
 import { FilmScreen } from "./film-screen";
 import { FloorMirror } from "./floor-mirror";
-import { lectern, letterbox, writingDesk } from "./furniture";
-import { GalleryView, GalleryViewOptions, OPEN_BAND, PageFraming } from "./gallery-view";
+import { CATALOGUE, catalogueStand, lectern, letterbox, writingDesk } from "./furniture";
+import { GalleryView, GalleryViewOptions, MID_LINE, OPEN_BAND, PageFraming, SceneReading } from "./gallery-view";
 import {
   fieldOfView,
   FrameSlot,
@@ -46,7 +48,8 @@ import {
   SKILL_PLAQUES,
   skillPlaqueSlots,
 } from "./layout";
-import { LAMP_STEP, lampPlan, Lamps } from "./lamps";
+import { LAMP_STEP, LAMP_TIMING, lampPlan, Lamps } from "./lamps";
+import { LeadedWindow, windowPlaque } from "./leaded-window";
 import { GalleryLights } from "./lights";
 import { loadLion } from "../../../shared/scene/lion";
 import { partitionWalls, pieceTargets, PieceTarget, stopHit } from "./picking";
@@ -54,9 +57,12 @@ import { hangPortrait, portraitMaterial } from "./portrait";
 import { QUALITY_LADDER, QualityController, QualityTier } from "../../../shared/scene/quality";
 import { ShaderWarmup } from "./shader-warmup";
 import { Post } from "./post";
-import { coverFit, inscriptionTexture, nameBoardTexture, plaqueTexture } from "./textures";
+import { catalogueCoverTexture, coverFit, inscriptionTexture, nameBoardTexture, plaqueTexture } from "./textures";
+import { exitStop, hallProgress, vistaLevel } from "./vista";
 
 const BACKGROUND = 0x141417;
+/** Where the dark begins and where it has taken everything, in metres: a room and a half on the walk, the whole building in the closing view. */
+const FOG = { walk: [9, 36], vista: [24, 170] } as const;
 const MAX_PIXEL_RATIO = 2;
 /** A full-HD window at that ratio; beyond it the cost keeps growing and the picture does not. */
 const MAX_DRAWN_PIXELS = 1920 * 1080 * MAX_PIXEL_RATIO ** 2;
@@ -94,8 +100,12 @@ export class GalleryScene implements GalleryView {
   private readonly lights: GalleryLights;
   private readonly atmosphere = new RotundaAtmosphere();
   private readonly daylight = new Daylight();
+  private readonly endWindow = new LeadedWindow();
   private readonly mirror = new FloorMirror(this.palette.floor);
-  private readonly pose: Pose = { position: new Vector3(), target: new Vector3() };
+  private readonly fog = new Fog(BACKGROUND, FOG.walk[0], FOG.walk[1]);
+  private readonly pose: Pose & { lens: Lens } = { position: new Vector3(), target: new Vector3(), lens: { zoom: 1, across: 0, up: 0 } };
+  private readonly fitted: Lens = { zoom: 1, across: 0, up: 0 };
+  private readonly exit: number;
   private readonly pointer = new Vector2();
   private readonly look = new Vector2();
   private readonly aim = new Vector2();
@@ -133,6 +143,10 @@ export class GalleryScene implements GalleryView {
   private held: number[] = [];
   /** Shaders for a hall without the statue's shadow, compiling in the background until it can be dropped. */
   private shadowless?: ShaderWarmup;
+  private wires?: Wires;
+  /** Told of every frame while the page shows how the scene is built. */
+  private report?: (reading: SceneReading) => void;
+  private readonly drawn = new Vector2();
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -154,17 +168,24 @@ export class GalleryScene implements GalleryView {
     this.renderer.shadowMap.needsUpdate = true;
 
     this.scene.background = new Color(BACKGROUND);
-    this.scene.fog = new Fog(BACKGROUND, 9, 36);
+    this.scene.fog = this.fog;
 
     this.slots = pieceSlots(options.works);
+    this.exit = exitStop(this.slots.length);
     this.filmPlace = filmPlacement(options.works, options.films);
-    this.lights = new GalleryLights(this.slots);
+    this.lights = new GalleryLights(this.slots, !!options.catalogue);
     this.lionLevel = EMPTY_PLINTH_LEVEL;
     this.portrait = framedPicture(portraitSlot(options.portrait), this.palette, this.plainFrame, portraitMaterial());
 
-    this.scene.add(buildArchitecture(this.palette), ...this.lights.objects, ...this.atmosphere.objects, ...this.daylight.objects);
+    this.scene.add(
+      buildArchitecture(this.palette),
+      ...this.lights.objects,
+      ...this.atmosphere.objects,
+      ...this.daylight.objects,
+      ...this.endWindow.objects,
+    );
     this.furnish();
-    void this.inscribe();
+    void this.glaze(this.inscribe());
 
     this.cancelLion = loadLion(
       options.assets,
@@ -176,7 +197,7 @@ export class GalleryScene implements GalleryView {
     this.lights.setStatueShadow(this.quality.tier.statueShadow);
     this.mirror.enabled = this.quality.allowsCostlyEffects;
     this.palette.gold.glints = this.quality.allowsCostlyEffects;
-    this.resize({ labelShare: 0, statueBand: OPEN_BAND });
+    this.resize({ labelShare: 0, statueBand: OPEN_BAND, vistaLine: MID_LINE });
     // Shaders compile in the background; a blocking first render would freeze the page for most of a second.
     this.renderer.compileAsync(this.scene, this.camera).finally(() => {
       this.compiled = true;
@@ -262,6 +283,17 @@ export class GalleryScene implements GalleryView {
     this.invalidate();
   }
 
+  showConstruction(report: ((reading: SceneReading) => void) | null): void {
+    this.report = report ?? undefined;
+    if (report) this.wires ??= new Wires();
+    // Counted over the whole frame, which is several drawings; left to itself the renderer counts the last one only
+    this.renderer.info.autoReset = !report;
+    // The wires are drawn over the room as the mirror is drawn under it: they take its place, to keep the frame's cost down
+    this.mirror.resting = !!report;
+    this.quality.settle();
+    this.invalidate();
+  }
+
   dispose(): void {
     this.disposed = true;
     litRooms = Math.max(litRooms, this.lamps.lit);
@@ -270,6 +302,7 @@ export class GalleryScene implements GalleryView {
     this.film?.dispose();
     this.mirror.dispose();
     this.dust.dispose();
+    this.wires?.dispose();
 
     this.scene.traverse((object) => {
       const mesh = object as Mesh;
@@ -298,6 +331,7 @@ export class GalleryScene implements GalleryView {
     const elapsed = Math.max(now - this.lastFrame, 0) / 1000;
     const seconds = Math.min(elapsed, 0.25);
     this.lastFrame = now;
+    if (this.report) this.renderer.info.reset();
     const warming = this.shadowless !== undefined;
     if (this.shadowless?.done()) {
       this.shadowless = undefined;
@@ -320,20 +354,54 @@ export class GalleryScene implements GalleryView {
     const drifting = this.dust.update(seconds, this.progress, this.lionLevel, this.quality.allowsCostlyEffects);
 
     this.path.sample(this.progress, this.pose);
+    this.fit(this.pose.lens);
     this.camera.position.copy(this.pose.position);
     this.camera.lookAt(this.pose.target);
     this.camera.rotateY(-this.look.x * LOOK.yaw);
     this.camera.rotateX(-this.look.y * LOOK.pitch);
+    const opened = vistaLevel(this.progress, this.exit);
+    this.fog.near = MathUtils.lerp(FOG.walk[0], FOG.vista[0], opened);
+    this.fog.far = MathUtils.lerp(FOG.walk[1], FOG.vista[1], opened);
+    const hall = hallProgress(this.progress, this.exit);
     this.lights.update(this.progress, this.lionLevel);
     const lighting = this.lamps.update(Math.min(seconds, LAMP_STEP), { progress: this.progress, x: this.pose.position.x }, this.heading);
-    this.atmosphere.update(this.progress, this.lionLevel);
-    this.daylight.update(this.progress, this.lionLevel, this.quality.allowsCostlyEffects);
+    this.atmosphere.update(hall, this.lionLevel);
+    this.daylight.update(hall, this.lionLevel, this.quality.allowsCostlyEffects);
+    this.endWindow.update(this.quality.allowsCostlyEffects);
     const mirroring = this.mirror.render(this.renderer, this.scene, this.camera, seconds);
     this.renderer.render(this.scene, this.camera);
+    this.report?.(this.read(this.running ? elapsed * 1000 : undefined));
 
     this.running = gliding || looking || rising || posting || filming || mirroring || brightening || drifting || lighting;
     if (this.running) this.invalidate();
   };
+
+  /** The wires are for a device that still draws at its best; one that has given up quality gets the numbers alone. */
+  private get wired(): boolean {
+    return this.report !== undefined && this.quality.allowsCostlyEffects;
+  }
+
+  /** Draws the wires over the frame just drawn, where the device can afford them, and says what the frame took. */
+  private read(interval?: number): SceneReading {
+    const { render, memory, programs } = this.renderer.info;
+    const { calls, triangles } = render;
+    const wired = this.wired;
+    if (wired) this.wires?.draw(this.renderer, this.scene, this.camera, this.dust.objects);
+    const { x, y } = this.renderer.getDrawingBufferSize(this.drawn);
+    return {
+      interval,
+      calls,
+      triangles,
+      wired,
+      textures: memory.textures,
+      programs: programs?.length ?? 0,
+      tier: QUALITY_LADDER.indexOf(this.quality.tier) + 1,
+      tiers: QUALITY_LADDER.length,
+      width: x,
+      height: y,
+      pixelRatio: this.renderer.getPixelRatio(),
+    };
+  }
 
   private walking(): boolean {
     return Math.abs(this.target - this.progress) > WALKING;
@@ -348,6 +416,7 @@ export class GalleryScene implements GalleryView {
     this.aimedAt = this.progress;
     // Aimed from where the look-around comes to rest, not from where its easing has got to
     this.path.sample(this.progress, this.pose);
+    this.fit(this.pose.lens);
     this.camera.position.copy(this.pose.position);
     this.camera.lookAt(this.pose.target);
     this.camera.rotateY(-this.pointer.x * LOOK.yaw);
@@ -375,6 +444,14 @@ export class GalleryScene implements GalleryView {
       this.point(this.options.mouseOnScene() ? stop : null);
     }
     return this.pointedLight.update(seconds);
+  }
+
+  /** The camera's lens is set anew only where the route changes it: on the last stride. */
+  private fit(lens: Lens): void {
+    const fitted = this.fitted;
+    if (lens.zoom === fitted.zoom && lens.across === fitted.across && lens.up === fitted.up) return;
+    Object.assign(fitted, lens);
+    fitLens(this.camera, lens);
   }
 
   private canvasSize(): [width: number, height: number] {
@@ -448,20 +525,21 @@ export class GalleryScene implements GalleryView {
     return t < 1;
   }
 
-  /** A frame that followed a rest, an upload or shader work paid for that, so it is kept out of the pace. */
+  /** A frame that followed a rest, an upload or shader work paid for that, so it is kept out of the pace; so is one that drew the wires. */
   private measure(seconds: number, warming: boolean): void {
     const { memory, programs } = this.renderer.info;
     const held = [memory.textures, memory.geometries, programs?.length ?? 0];
     const uploaded = held.some((count, kind) => count !== this.held[kind]);
     this.held = held;
-    if (this.running && !uploaded && !warming) this.quality.frame(seconds, this.renderer.getPixelRatio());
+    if (this.running && !uploaded && !warming && !this.wired) this.quality.frame(seconds, this.renderer.getPixelRatio());
     else this.quality.settle();
   }
 
   private furnish(): void {
-    const poses = buildPoses(this.slots, { aspect: 1.6, labelShare: 0.38, statueBand: OPEN_BAND });
-    const visitorsBook = poses[poses.length - 2].position;
-    const correspondence = poses[poses.length - 1].position;
+    const poses = buildPoses(this.slots, { aspect: 1.6, labelShare: 0.38, statueBand: OPEN_BAND, vistaLine: MID_LINE });
+    const visitorsBook = poses[this.exit - 2].position;
+    const correspondence = poses[this.exit - 1].position;
+    const stand = !!this.options.catalogue;
 
     const desk = writingDesk(this.palette, correspondence);
     this.mail = new Post(this.palette, desk);
@@ -473,11 +551,12 @@ export class GalleryScene implements GalleryView {
       letterbox(this.palette),
       this.mail.envelope,
     );
+    if (stand) this.scene.add(catalogueStand(this.palette));
 
     const names = this.options.visitors.length;
     const boardHeight = NAME_BOARD.margin * 2 + NAME_BOARD.line * names;
     const board = { x: LECTERN.x, y: NAME_BOARD.bottom + boardHeight / 2, width: NAME_BOARD.width, height: boardHeight };
-    this.targets = pieceTargets(this.slots, names ? board : undefined);
+    this.targets = pieceTargets(this.slots, names ? board : undefined, stand);
     this.pointedLight = new PointedLight(this.targets);
     this.dust = new Dust(this.options.reducedMotion);
     this.scene.add(...this.pointedLight.objects, ...this.dust.objects);
@@ -505,6 +584,7 @@ export class GalleryScene implements GalleryView {
     this.lamps = new Lamps(
       lampPlan(this.slots, names ? board : undefined, this.options.skills.length),
       this.options.reducedMotion ? Infinity : litRooms,
+      (lamps) => this.options.onLampsLit?.(lamps, LAMP_TIMING.stagger),
     );
     this.scene.add(...this.lamps.objects);
     this.lamps.adopt(this.scene);
@@ -572,6 +652,14 @@ export class GalleryScene implements GalleryView {
       this.scene.add(letteredBoard(x, y, SKILL_PLAQUES.width, SKILL_PLAQUE_HEIGHT, lettered, this.palette));
     });
 
+    const cover = this.scene.getObjectByName("cover");
+    if (cover && this.options.catalogue) {
+      const { width, height, thick } = CATALOGUE;
+      const title = new Mesh(new PlaneGeometry(width, height), lettering(catalogueCoverTexture(this.options.catalogue, width / height)));
+      title.position.z = thick / 2 + 0.0008;
+      cover.add(title);
+    }
+
     const names = this.options.visitors;
     if (names.length) {
       const height = NAME_BOARD.margin * 2 + NAME_BOARD.line * names.length;
@@ -579,6 +667,23 @@ export class GalleryScene implements GalleryView {
       this.scene.add(letteredBoard(LECTERN.x, NAME_BOARD.bottom + height / 2, NAME_BOARD.width, height, lettered, this.palette));
     }
 
+    this.invalidate();
+  }
+
+  /** The last room's window takes its glass once the year is known, and its plaque once the page's fonts are there to letter it. */
+  private async glaze(lettered: Promise<void>): Promise<void> {
+    const year = await this.options.contributions;
+    if (this.disposed || !year) return;
+    this.endWindow.glaze(year);
+    this.invalidate();
+
+    // Lettering that failed has said so where it is made, and leaves the window without its plaque
+    const written = await lettered.then(
+      () => true,
+      () => false,
+    );
+    if (!written || this.disposed) return;
+    this.scene.add(windowPlaque(year.total, this.palette));
     this.invalidate();
   }
 }

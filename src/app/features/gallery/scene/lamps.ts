@@ -48,10 +48,14 @@ export class LampCascade {
   /** Seconds since each room was switched on; undefined while it is dark. */
   private readonly since: (number | undefined)[];
 
-  /** `lit` rooms, counted from the first, are lit from the start: all of them for visitors who asked for less motion. */
+  /**
+   * `lit` rooms, counted from the first, are lit from the start: all of them for visitors who asked for less motion.
+   * `onShow` is told how many lamps a room has as its show begins: once a room, and never for one lit unseen.
+   */
   constructor(
     private readonly rooms: readonly LampRoom[],
     lit = 0,
+    private readonly onShow?: (lamps: number) => void,
   ) {
     this.since = rooms.map((_, index) => (index < lit ? Infinity : undefined));
   }
@@ -78,7 +82,10 @@ export class LampCascade {
       const since = this.since[index];
       if (since !== undefined) this.since[index] = since + seconds;
       else if (heading > room.last) this.since[index] = Infinity;
-      else if (this.reached(room, at)) this.since[index] = 0;
+      else if (this.reached(room, at)) {
+        this.since[index] = 0;
+        this.onShow?.(room.lamps);
+      }
       coming ||= (this.since[index] ?? Infinity) < (room.lamps - 1) * LAMP_TIMING.stagger + LAMP_TIMING.ramp;
     });
     return coming;
@@ -130,7 +137,7 @@ export function lampPlan(slots: readonly PieceSlot[], nameBoard?: WallRect, plaq
     { door: DOOR_XS[0], first: 1, last: 2, sites: [site(PORTRAIT.x, [PORTRAIT]), site(SKILL_PLAQUES.x, plaques, FACE.board)] },
     { door: DOOR_XS[1], first: FIRST_WORK_STOP - 1, last: visitorsBook - 1, sites: works },
     { door: DOOR_XS[2], first: visitorsBook, last: visitorsBook, sites: [site(LECTERN.x, nameBoard ? [nameBoard] : [], FACE.board)] },
-    { door: DOOR_XS[3], first: visitorsBook + 1, last: visitorsBook + 1, sites: [site(DESK.x - READING_LAMP), site(DESK.x)] },
+    { door: DOOR_XS[3], first: visitorsBook + 1, last: visitorsBook + 2, sites: [site(DESK.x - READING_LAMP), site(DESK.x)] },
   ];
 }
 
@@ -156,10 +163,11 @@ export class Lamps {
   private readonly cascade: LampCascade;
   private readonly rooms: { door: number; lamps: Lamp[] }[];
 
-  constructor(plan: readonly LampRoomPlan[], lit: number) {
+  constructor(plan: readonly LampRoomPlan[], lit: number, onShow?: (lamps: number) => void) {
     this.cascade = new LampCascade(
       plan.map(({ door, first, last, sites }) => ({ door, first, last, lamps: sites.length })),
       lit,
+      onShow,
     );
     this.rooms = plan.map(({ door, sites }) => ({
       door,

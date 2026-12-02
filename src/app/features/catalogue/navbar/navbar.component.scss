@@ -60,6 +60,11 @@
   }
 }
 
+/* The bar has the height for a full 44px target around the two letters */
+app-cv-link {
+  --cv-target: 2.75rem;
+}
+
 /* A 44px target around a plaque kept as low as the outlined switch beside it */
 .bar-write {
   display: inline-flex;

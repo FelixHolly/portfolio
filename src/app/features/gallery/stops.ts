@@ -1,7 +1,7 @@
 import { Work } from "../../core/content/work.model";
-import { Room, ROOMS, SKILLS, workPlace } from "../../core/place/places";
+import { EXIT, Room, ROOMS, SKILLS, workPlace } from "../../core/place/places";
 
-export type StopKind = "entrance" | "developer" | "skills" | "works" | "work" | "visitors-book" | "correspondence";
+export type StopKind = "entrance" | "developer" | "skills" | "works" | "work" | "visitors-book" | "correspondence" | "exit";
 
 export interface GalleryStop {
   place: string;
@@ -24,5 +24,6 @@ export function buildStops(works: readonly Work[]): GalleryStop[] {
     ...works.map((work): GalleryStop => ({ place: workPlace(work.slug), room: worksRoom, kind: "work", work })),
     { place: visitorsBook.id, room: visitorsBook, kind: "visitors-book" },
     { place: correspondence.id, room: correspondence, kind: "correspondence" },
+    { place: EXIT.id, room: correspondence, kind: "exit", title: EXIT.name },
   ];
 }
