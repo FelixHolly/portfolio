@@ -1,25 +1,31 @@
 import { MeshStandardMaterial, WebGLProgramParametersWithUniforms } from "three";
 
-/** The sheen at its fullest, as a share of the gilding's own colour. */
+/** Peak sheen intensity, as a fraction of the base color. */
 export const SHEEN = 0.42;
 
 const FRAGMENT_PARS = /* glsl */ `
   uniform float giltSheen;
 `;
 
-// Gilding with nothing to mirror looks painted. It mirrors one soft band of light just ahead of the visitor,
-// so a glint runs along a frame as they pass, dimmer where the gilding is in the dark.
+// The scene has no environment map, so this fakes the reflection of a soft band of light towards
+// +x, the direction of the route. The highlight slides along frames as the camera passes.
 const SHEEN_FRAGMENT = /* glsl */ `
   if (giltSheen > 0.0) {
-    vec3 mirrored = inverseTransformDirection(reflect(-normalize(vViewPosition), normal), viewMatrix);
-    float ahead = mirrored.x - 0.22;
-    float band = exp(-ahead * ahead / 0.02) * smoothstep(-0.5, 0.0, mirrored.y) * (1.0 - smoothstep(0.3, 0.8, mirrored.y));
-    float lit = mix(0.3, 1.0, clamp(dot(outgoingLight, vec3(0.2126, 0.7152, 0.0722)) * 6.0, 0.0, 1.0));
+    vec3 reflected = inverseTransformDirection(
+      reflect(-normalize(vViewPosition), normal),
+      viewMatrix
+    );
+    float offset = reflected.x - 0.22;
+    float band = exp(-offset * offset / 0.02)
+      * smoothstep(-0.5, 0.0, reflected.y)
+      * (1.0 - smoothstep(0.3, 0.8, reflected.y));
+    float luma = dot(outgoingLight, vec3(0.2126, 0.7152, 0.0722));
+    float lit = mix(0.3, 1.0, clamp(luma * 6.0, 0.0, 1.0));
     outgoingLight += diffuseColor.rgb * giltSheen * band * lit;
   }
 `;
 
-/** Gold leaf: the gallery's gold, with a glint that moves over it as the visitor does. */
+/** Gold material with a view-dependent sheen that moves across the surface as the camera moves. */
 export class Gilt extends MeshStandardMaterial {
   private readonly sheen = { value: SHEEN };
 
@@ -27,9 +33,9 @@ export class Gilt extends MeshStandardMaterial {
     super({ color: 0xc7a44a, roughness: 0.38, metalness: 0.65 });
   }
 
-  /** The glint is the first thing to go when quality steps down. */
-  set glints(on: boolean) {
-    this.sheen.value = on ? SHEEN : 0;
+  /** Enables the sheen; turned off on lower quality tiers. */
+  set glints(enabled: boolean) {
+    this.sheen.value = enabled ? SHEEN : 0;
   }
 
   get glints(): boolean {

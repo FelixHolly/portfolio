@@ -15,7 +15,21 @@ import {
 import { buildWaypoints } from "./camera-path";
 import { wells } from "./ceilings";
 import { Daylight, buildTopLight, SHAFT, shaftLevel, TOP_LIGHT } from "./daylight";
-import { CORNICE, dadoHeight, DOME, DOOR, DOOR_XS, END_WALL_X, EYE, HALF_DEPTH, LAYLIGHT, PEDESTAL_RADIUS, ROTUNDA, roomSpans, WALL_HEIGHT } from "./layout";
+import {
+  CORNICE,
+  dadoHeight,
+  DOME,
+  DOOR,
+  DOOR_XS,
+  END_WALL_X,
+  EYE,
+  HALF_DEPTH,
+  LAYLIGHT,
+  PEDESTAL_RADIUS,
+  ROTUNDA,
+  roomSpans,
+  WALL_HEIGHT,
+} from "./layout";
 import { buildShading } from "./shading";
 
 interface Patch {
@@ -25,27 +39,37 @@ interface Patch {
   rows: [number, number];
 }
 
-/** The painted patches, each from the six corners of its two triangles. */
+/** Painted patches, read back from the six vertices of each patch's two triangles. */
 function patches(): Patch[] {
   const { geometry } = buildTopLight();
-  const [position, uv, wash] = ["position", "uv", "wash"].map((name) => geometry.getAttribute(name));
-  const exact = (value: number) => Math.round(value * 1e5) / 1e5;
+  const [position, uv, wash] = ["position", "uv", "wash"].map((name) =>
+    geometry.getAttribute(name)
+  );
+  const round = (value: number) => Math.round(value * 1e5) / 1e5;
   return Array.from({ length: position.count / 6 }, (_, patch) => {
     const at = [0, 1, 2, 5].map((corner) => patch * 6 + corner);
     return {
-      corners: at.map((index) => new Vector3(exact(position.getX(index)), exact(position.getY(index)), exact(position.getZ(index)))),
-      strength: exact(wash.getX(at[0])),
-      soft: exact(wash.getY(at[0])),
-      rows: [exact(uv.getY(at[0])), exact(uv.getY(at[2]))],
+      corners: at.map(
+        (index) =>
+          new Vector3(
+            round(position.getX(index)),
+            round(position.getY(index)),
+            round(position.getZ(index))
+          )
+      ),
+      strength: round(wash.getX(at[0])),
+      soft: round(wash.getY(at[0])),
+      rows: [round(uv.getY(at[0])), round(uv.getY(at[2]))],
     };
   });
 }
 
 const lying = (patch: Patch) => patch.corners.every((corner) => corner.y < 0.01);
-const middle = (patch: Patch) => patch.corners.reduce((sum, corner) => sum.add(corner), new Vector3()).divideScalar(4);
+const middle = (patch: Patch) =>
+  patch.corners.reduce((sum, corner) => sum.add(corner), new Vector3()).divideScalar(4);
 
 describe("buildTopLight", () => {
-  it("is one mesh, so all the light from above costs one draw", () => {
+  it("returns a single mesh with no children", () => {
     const light = buildTopLight();
 
     expect(light).toBeInstanceOf(Mesh);
@@ -53,23 +77,25 @@ describe("buildTopLight", () => {
     expect(light.geometry.getAttribute("position").count % 6).toBe(0);
   });
 
-  it("adds light over what is there without hiding it or writing depth, and never changes", () => {
+  it("blends additively without depth writes and has no uniforms besides tint and fog", () => {
     const { material } = buildTopLight();
 
     expect(material.blending).toBe(AdditiveBlending);
     expect(material.transparent).toBeTrue();
     expect(material.depthWrite).toBeFalse();
-    expect(Object.keys(material.uniforms).filter((name) => !name.startsWith("fog"))).toEqual(["tint"]);
+    expect(Object.keys(material.uniforms).filter((name) => !name.startsWith("fog"))).toEqual([
+      "tint",
+    ]);
   });
 
-  it("is laid over the painted shade and under everything painted after it", () => {
+  it("renders after the painted shade and before render order 0", () => {
     const light = buildTopLight();
 
     expect(light.renderOrder).toBeGreaterThan(buildShading().renderOrder);
     expect(light.renderOrder).toBeLessThan(0);
   });
 
-  it("thins out with the room's fog, so a far room's light never glows through it", () => {
+  it("fades out with the scene fog", () => {
     const { material } = buildTopLight();
 
     expect(material.fog).toBeTrue();
@@ -77,8 +103,12 @@ describe("buildTopLight", () => {
     expect(material.fragmentShader).toContain("1.0 - smoothstep(fogNear, fogFar, vFogDepth)");
   });
 
-  it("is pale and a shade cool, and faint: the rooms stay dark", () => {
-    const tint = buildTopLight().material.uniforms["tint"].value as { r: number; g: number; b: number };
+  it("uses a pale, slightly cool tint and strengths below 0.2", () => {
+    const tint = buildTopLight().material.uniforms["tint"].value as {
+      r: number;
+      g: number;
+      b: number;
+    };
 
     expect(tint.b).toBeGreaterThanOrEqual(tint.r);
     expect(tint.b - tint.r).toBeLessThan(0.1);
@@ -89,7 +119,7 @@ describe("buildTopLight", () => {
     for (const patch of patches()) expect(patch.strength).toBeLessThan(0.2);
   });
 
-  it("stays inside the building, a hair off the surface it lies on", () => {
+  it("stays inside the building, slightly off the surfaces", () => {
     for (const patch of patches()) {
       for (const corner of patch.corners) {
         expect(corner.x).toBeGreaterThan(ROTUNDA.x - ROTUNDA.radius);
@@ -101,11 +131,14 @@ describe("buildTopLight", () => {
     }
   });
 
-  it("washes both long walls of every room between the panelled base and the cornice", () => {
+  it("washes both long walls of every room between the dado and the cornice", () => {
     for (const span of roomSpans()) {
       for (const side of [-1, 1]) {
         const onWall = patches().filter(
-          (patch) => !lying(patch) && patch.corners.every((corner) => Math.abs(corner.z - side * HALF_DEPTH) < 0.01) && Math.abs(middle(patch).x - (span.from + span.to) / 2) < 0.01,
+          (patch) =>
+            !lying(patch) &&
+            patch.corners.every((corner) => Math.abs(corner.z - side * HALF_DEPTH) < 0.01) &&
+            Math.abs(middle(patch).x - (span.from + span.to) / 2) < 0.01
         );
 
         expect(onWall.length).withContext(`room from ${span.from}, side ${side}`).toBe(1);
@@ -118,34 +151,42 @@ describe("buildTopLight", () => {
     }
   });
 
-  it("falls fullest on a wall about where the pictures hang, not up under the cornice", () => {
+  it("peaks on the wall at picture height rather than under the cornice", () => {
     const [onWall] = patches().filter((patch) => !lying(patch));
     const [low, high] = onWall.rows;
     const ys = onWall.corners.map((corner) => corner.y);
-    const fullest = Math.min(...ys) + ((0.5 - low) / (high - low)) * (Math.max(...ys) - Math.min(...ys));
+    const fullest =
+      Math.min(...ys) + ((0.5 - low) / (high - low)) * (Math.max(...ys) - Math.min(...ys));
 
     expect(high).toBe(1);
     expect(fullest).toBeGreaterThan(1.4);
     expect(fullest).toBeLessThan(2.6);
   });
 
-  it("leaves the walls beside a door their light and keeps it off the door's casing", () => {
-    const acrossRoom = patches().filter((patch) => !lying(patch) && new Set(patch.corners.map((corner) => corner.x)).size === 1);
+  it("washes the end walls beside each door but not the door casing", () => {
+    const acrossRoom = patches().filter(
+      (patch) => !lying(patch) && new Set(patch.corners.map((corner) => corner.x)).size === 1
+    );
 
     expect(acrossRoom.length).toBe(roomSpans().length * 4);
     for (const patch of acrossRoom) {
-      expect(Math.min(...patch.corners.map((corner) => Math.abs(corner.z)))).toBeGreaterThan(DOOR.width / 2 + 0.24);
+      expect(Math.min(...patch.corners.map((corner) => Math.abs(corner.z)))).toBeGreaterThan(
+        DOOR.width / 2 + 0.24
+      );
     }
   });
 
-  it("lays a pool of light on the floor under every stretch of glass, wider than the glass and inside the room", () => {
+  it("puts a floor pool under each laylight, wider than the glass and inside the room", () => {
     const pools = patches().filter(lying);
 
     for (const span of roomSpans()) {
       for (const well of wells(span)) {
         const xs = (patch: Patch) => patch.corners.map((corner) => corner.x);
         const under = pools.filter(
-          (patch) => Math.min(...xs(patch)) < well.from && Math.max(...xs(patch)) > well.to && Math.max(...patch.corners.map((corner) => Math.abs(corner.z))) > LAYLIGHT.halfWidth,
+          (patch) =>
+            Math.min(...xs(patch)) < well.from &&
+            Math.max(...xs(patch)) > well.to &&
+            Math.max(...patch.corners.map((corner) => Math.abs(corner.z))) > LAYLIGHT.halfWidth
         );
 
         expect(under.length).withContext(`well from ${well.from}`).toBe(1);
@@ -156,22 +197,29 @@ describe("buildTopLight", () => {
     }
   });
 
-  it("lets the next room's light fall through every door onto the floor before it", () => {
+  it("puts a floor pool in front of every door", () => {
     const pools = patches().filter(lying);
 
     for (const x of DOOR_XS) {
       const before = pools.filter((patch) => {
         const xs = patch.corners.map((corner) => corner.x);
-        return Math.max(...xs) > x && Math.max(...xs) < x + 1.5 && Math.min(...xs) < x - 2 && Math.min(...xs) > x - 4;
+        return (
+          Math.max(...xs) > x &&
+          Math.max(...xs) < x + 1.5 &&
+          Math.min(...xs) < x - 2 &&
+          Math.min(...xs) > x - 4
+        );
       });
 
       expect(before.length).withContext(`door at ${x}`).toBe(1);
       expect(middle(before[0]).x).toBeLessThan(x);
-      expect(Math.max(...before[0].corners.map((corner) => Math.abs(corner.z)))).toBeGreaterThan(DOOR.width / 2);
+      expect(Math.max(...before[0].corners.map((corner) => Math.abs(corner.z)))).toBeGreaterThan(
+        DOOR.width / 2
+      );
     }
   });
 
-  it("faces every patch into its room: up from the floor, and off each wall towards the room's middle", () => {
+  it("faces every patch into its room", () => {
     const spans = roomSpans();
 
     for (const patch of patches()) {
@@ -193,14 +241,14 @@ describe("buildTopLight", () => {
 describe("shaftLevel", () => {
   const [from, by] = SHAFT.leaves;
 
-  it("comes up with the statue's lights", () => {
+  it("rises with the statue's light level", () => {
     expect(shaftLevel(0, 0, true)).toBe(0);
     expect(shaftLevel(0, 0.3, true)).toBeCloseTo(0.3, 6);
     expect(shaftLevel(0, 1, true)).toBe(1);
     expect(shaftLevel(0, 1.4, true)).toBe(1);
   });
 
-  it("stays whole while the visitor rounds the statue and is gone before they reach Room I", () => {
+  it("stays full around the statue and fades out before Room I", () => {
     expect(shaftLevel(from, 1, true)).toBe(1);
     expect(shaftLevel((from + by) / 2, 1, true)).toBeCloseTo(0.5, 6);
     expect(shaftLevel(by, 1, true)).toBe(0);
@@ -209,7 +257,7 @@ describe("shaftLevel", () => {
     expect(by).toBeLessThan(1);
   });
 
-  it("is nothing once quality has stepped down", () => {
+  it("returns 0 when costly effects are not allowed", () => {
     expect(shaftLevel(0, 1, false)).toBe(0);
   });
 });
@@ -224,11 +272,11 @@ describe("Daylight", () => {
     shaft = daylight.objects.find((object) => object.name === "shaft") as Shaft;
   });
 
-  it("is the rooms' top light and the hall's shaft, and nothing else", () => {
+  it("contains only the top light and the shaft", () => {
     expect(daylight.objects.map((object) => object.name)).toEqual(["top-light", "shaft"]);
   });
 
-  it("stands the shaft on the statue's own axis, from the floor to the dome's opening and no higher", () => {
+  it("centers the shaft on the statue, from the floor up to the oculus", () => {
     const { radiusTop, radiusBottom, height } = shaft.geometry.parameters;
 
     expect([shaft.position.x, shaft.position.z]).toEqual([ROTUNDA.x, 0]);
@@ -239,7 +287,7 @@ describe("Daylight", () => {
     expect(radiusBottom).toBeGreaterThan(radiusTop);
   });
 
-  it("tells the shader the same column it gives the mesh", () => {
+  it("passes the mesh's cone dimensions to the shader", () => {
     const { foot, shape } = shaft.material.uniforms;
     const { radiusTop, radiusBottom, height } = shaft.geometry.parameters;
 
@@ -247,15 +295,18 @@ describe("Daylight", () => {
     expect((shape.value as Vector3).toArray()).toEqual([radiusBottom, radiusTop, height]);
   });
 
-  it("is wide enough to hold the statue's drum, and leaves the visitor's way round it outside", () => {
-    const atEye = SHAFT.foot - ((SHAFT.foot - DOME.oculus) * EYE) / shaft.geometry.parameters.height;
-    const nearest = Math.min(...buildWaypoints(4)[0].map((point) => Math.hypot(point.x - ROTUNDA.x, point.z)));
+  it("is wider than the pedestal and narrower than the camera path around it", () => {
+    const atEye =
+      SHAFT.foot - ((SHAFT.foot - DOME.oculus) * EYE) / shaft.geometry.parameters.height;
+    const nearest = Math.min(
+      ...buildWaypoints(4)[0].map((point) => Math.hypot(point.x - ROTUNDA.x, point.z))
+    );
 
     expect(SHAFT.foot).toBeGreaterThan(PEDESTAL_RADIUS + 0.2);
     expect(nearest - atEye).toBeGreaterThan(0.4);
   });
 
-  it("adds its light over the hall in one draw, both sides of its skin at once, and writes no depth", () => {
+  it("renders both faces additively in one pass without depth writes", () => {
     const { material } = shaft;
 
     expect(material.blending).toBe(AdditiveBlending);
@@ -265,12 +316,12 @@ describe("Daylight", () => {
     expect(material.forceSinglePass).toBeTrue();
   });
 
-  it("is dark and not drawn until it is first told the lights are up", () => {
+  it("starts hidden with zero strength", () => {
     expect(shaft.visible).toBeFalse();
     expect(shaft.material.uniforms["strength"].value).toBe(0);
   });
 
-  it("shows the shaft at the entrance as bright as the lights have risen", () => {
+  it("scales the shaft strength with the statue's light level", () => {
     daylight.update(0, 0.3, true);
     const dim = shaft.material.uniforms["strength"].value as number;
     daylight.update(0, 1, true);
@@ -280,7 +331,7 @@ describe("Daylight", () => {
     expect(dim).toBeCloseTo(SHAFT.strength * 0.3, 6);
   });
 
-  it("stops drawing the shaft once the visitor has left the hall, and draws it again when they come back", () => {
+  it("hides the shaft after the camera leaves the hall and shows it again on return", () => {
     daylight.update(0, 1, true);
     daylight.update(2, 1, true);
     expect(shaft.visible).toBeFalse();
@@ -289,7 +340,7 @@ describe("Daylight", () => {
     expect(shaft.visible).toBeTrue();
   });
 
-  it("drops the shaft when quality steps down", () => {
+  it("hides the shaft when costly effects are disabled", () => {
     daylight.update(0, 1, true);
     daylight.update(0, 1, false);
 
@@ -297,9 +348,9 @@ describe("Daylight", () => {
     expect(shaft.material.uniforms["strength"].value).toBe(0);
   });
 
-  it("thins the shaft above the statue, where the page sets its name over it", () => {
+  it("thins the shaft above the statue, behind the HTML title", () => {
     const [from, to] = SHAFT.thinsOver;
-    // Through the middle of the column on a sight line that climbs: the most it can add behind the name
+    // Upper bound of the light added behind the title, on a rising ray through the axis
     const behindName = SHAFT.strength * SHAFT.thin * (4 / 3) * SHAFT.foot * 1.2;
 
     expect(from).toBeLessThan(ROTUNDA.plinthHeight + ROTUNDA.lionHeight);
@@ -308,13 +359,13 @@ describe("Daylight", () => {
     expect(behindName).toBeLessThan(0.25);
   });
 
-  describe("drawn", () => {
+  describe("rendering", () => {
     const SIZE = 256;
     let renderer: WebGLRenderer;
     let target: WebGLRenderTarget;
     let scene: Scene;
 
-    /** How much light a pixel of the picture holds, 0 to 255; `across` and `up` are counted from its middle. */
+    /** Red channel (0 to 255) of the pixel `across` and `up` from the center of the render. */
     function lightAt(camera: PerspectiveCamera, across: number, up: number): number {
       renderer.setRenderTarget(target);
       renderer.clear();
@@ -343,7 +394,7 @@ describe("Daylight", () => {
       scene = new Scene();
       scene.add(floor, shaft);
       daylight.update(0, 1, true);
-      // Stronger than it is ever shown, so that eight bits can tell its parts apart
+      // Stronger than in production, so that 8-bit readback resolves the gradient
       shaft.material.uniforms["strength"].value = 0.25;
     });
 
@@ -353,9 +404,9 @@ describe("Daylight", () => {
       renderer?.forceContextLoss();
     });
 
-    it("is brightest through its middle, fades to its edge and adds nothing beside it", () => {
+    it("is brightest through its axis, fades to its edge and adds nothing outside", () => {
       const level = lookingFrom(ROTUNDA.x - 9, 1.6, new Vector3(ROTUNDA.x, 1.6, 0));
-      // A metre at the column's middle is this many pixels across
+      // Pixels per metre at the shaft's axis
       const metre = SIZE / 2 / (9 * Math.tan((25 * Math.PI) / 180));
       const radius = SHAFT.foot - ((SHAFT.foot - DOME.oculus) * 1.6) / ROTUNDA.height;
       const at = (share: number) => lightAt(level, Math.round(radius * share * metre), 0);
@@ -370,13 +421,16 @@ describe("Daylight", () => {
     it("is thinner above the statue than beside it", () => {
       const level = lookingFrom(ROTUNDA.x - 9, 3.4, new Vector3(ROTUNDA.x, 3.4, 0));
       const metre = SIZE / 2 / (9 * Math.tan((25 * Math.PI) / 180));
-      const [beside, above] = [lightAt(level, 0, Math.round(-2 * metre)), lightAt(level, 0, Math.round(2.4 * metre))];
+      const [beside, above] = [
+        lightAt(level, 0, Math.round(-2 * metre)),
+        lightAt(level, 0, Math.round(2.4 * metre)),
+      ];
 
       expect(above).toBeLessThan(beside * 0.7);
       expect(above).toBeGreaterThan(0);
     });
 
-    it("lands on the floor without an edge along the far rim of its foot", () => {
+    it("shows no hard edge on the floor at its far rim", () => {
       const rim = new Vector3(ROTUNDA.x + SHAFT.foot, 0, 0);
       const down = lookingFrom(ROTUNDA.x - 4, 3, rim);
       const [inside, outside] = [lightAt(down, 0, -3), lightAt(down, 0, 3)];
@@ -385,7 +439,7 @@ describe("Daylight", () => {
       expect(Math.abs(outside - inside)).toBeLessThan(Math.max(inside * 0.35, 3));
     });
 
-    it("draws top light and shaft together without a shader error", () => {
+    it("renders the top light and the shaft without shader errors", () => {
       const failed = jasmine.createSpy("shader error");
       renderer.debug.onShaderError = failed;
       scene.add(...daylight.objects);

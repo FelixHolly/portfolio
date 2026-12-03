@@ -22,7 +22,7 @@ describe("Gilt", () => {
     return shader;
   };
 
-  it("is the gallery's gold, a metal lit like everything else", () => {
+  it("is a standard material with the gold color, roughness and metalness", () => {
     const gilt = new Gilt();
 
     expect(gilt).toBeInstanceOf(MeshStandardMaterial);
@@ -31,7 +31,7 @@ describe("Gilt", () => {
     expect(gilt.metalness).toBeCloseTo(0.65, 6);
   });
 
-  it("glints until it is told not to, and again when it is told to", () => {
+  it("toggles the sheen uniform through the glints property", () => {
     const gilt = new Gilt();
     const { uniforms } = compiled(gilt);
 
@@ -46,12 +46,12 @@ describe("Gilt", () => {
     expect(uniforms["giltSheen"].value).toBe(SHEEN);
   });
 
-  it("gives back less than half its own colour at the glint's brightest", () => {
+  it("keeps the peak sheen between 0.2 and 0.5 of the base color", () => {
     expect(SHEEN).toBeGreaterThan(0.2);
     expect(SHEEN).toBeLessThan(0.5);
   });
 
-  it("adds the glint to the light it already has, just before the colour is written out", () => {
+  it("adds the sheen to outgoingLight just before opaque_fragment", () => {
     const { fragmentShader } = compiled(new Gilt());
     const glint = fragmentShader.indexOf("giltSheen > 0.0");
 
@@ -61,25 +61,30 @@ describe("Gilt", () => {
     expect(fragmentShader).toContain("outgoingLight += diffuseColor.rgb * giltSheen");
   });
 
-  it("works the glint out from where the visitor stands, so it moves as they do", () => {
+  it("computes the sheen from the view direction", () => {
     const { fragmentShader } = compiled(new Gilt());
 
     expect(fragmentShader).toContain("reflect(-normalize(vViewPosition), normal)");
     expect(fragmentShader).toContain("inverseTransformDirection");
   });
 
-  it("is told apart from a plain material that happens to have the same settings", () => {
-    expect(new Gilt().customProgramCacheKey()).not.toBe(new MeshStandardMaterial().customProgramCacheKey());
+  it("uses a program cache key distinct from a plain standard material", () => {
+    expect(new Gilt().customProgramCacheKey()).not.toBe(
+      new MeshStandardMaterial().customProgramCacheKey()
+    );
   });
 
-  it("compiles and draws", () => {
+  it("compiles and renders without shader errors", () => {
     if (!document.createElement("canvas").getContext("webgl2")) pending("needs WebGL");
     const renderer = new WebGLRenderer({ canvas: document.createElement("canvas") });
     renderer.setSize(16, 16, false);
     const failed = jasmine.createSpy("shader error");
     renderer.debug.onShaderError = failed;
     const scene = new Scene();
-    scene.add(new Mesh(new BoxGeometry(1, 1, 1), new Gilt()), new HemisphereLight(0xffffff, 0x222222, 2));
+    scene.add(
+      new Mesh(new BoxGeometry(1, 1, 1), new Gilt()),
+      new HemisphereLight(0xffffff, 0x222222, 2)
+    );
     const camera = new PerspectiveCamera(50, 1, 0.1, 50);
     camera.position.set(1, 1.6, 3);
     camera.lookAt(0, 0, 0);
