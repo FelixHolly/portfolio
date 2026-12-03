@@ -1,27 +1,41 @@
 <section class="entrance relative w-full flex flex-col items-center pt-32 pb-10" id="home">
-    <div class="z-10 flex flex-col items-center gap-4 c-space">
-        <p class="eyebrow eyebrow-entrance">Technical Lead, Full Stack</p>
-        <h1 class="font-display font-medium text-bone text-center leading-none text-5xl sm:text-6xl xl:text-8xl">
-            Felix Hollndonner
-        </h1>
-    </div>
+  <div class="z-10 flex flex-col items-center gap-4 c-space">
+    <p class="eyebrow eyebrow-entrance">Technical Lead, Full Stack</p>
+    <h1
+      class="font-display font-medium text-bone text-center leading-none text-5xl sm:text-6xl xl:text-8xl"
+    >
+      Felix Hollndonner
+    </h1>
+  </div>
 
-    <div class="stage">
-        <app-entrance-statue />
-        <div class="foot c-space intro-item">
-            <p class="stack font-mono text-xs sm:text-sm text-stone tracking-wider">
-                Java · Spring Boot · Angular · TypeScript
-            </p>
-            <div class="actions">
-                <a routerLink="/" fragment="works" queryParamsHandling="preserve" appSectionLink class="plaque">
-                    View the works
-                    <app-icon-arrow-down />
-                </a>
-                <a routerLink="/" fragment="contact" queryParamsHandling="preserve" appSectionLink class="plaque plaque-outline">
-                    Write to me
-                </a>
-                <app-gallery-door class="lg:hidden" />
-            </div>
-        </div>
+  <div class="stage">
+    <app-entrance-statue />
+    <div class="foot c-space intro-item">
+      <p class="stack font-mono text-xs sm:text-sm text-stone tracking-wider">
+        Java · Spring Boot · Angular · TypeScript
+      </p>
+      <div class="actions">
+        <a
+          routerLink="/"
+          fragment="works"
+          queryParamsHandling="preserve"
+          appSectionLink
+          class="plaque"
+        >
+          View the works
+          <app-icon-arrow-down />
+        </a>
+        <a
+          routerLink="/"
+          fragment="contact"
+          queryParamsHandling="preserve"
+          appSectionLink
+          class="plaque plaque-outline"
+        >
+          Write to me
+        </a>
+        <app-gallery-door class="lg:hidden" />
+      </div>
     </div>
+  </div>
 </section>

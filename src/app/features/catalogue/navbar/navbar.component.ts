@@ -22,7 +22,14 @@ import { SectionLinkDirective } from "./section-link.directive";
 @Component({
   selector: "app-navbar",
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CvLinkComponent, GalleryDoorComponent, NavItemsComponent, RouterLink, SectionLinkDirective, ViewSwitchComponent],
+  imports: [
+    CvLinkComponent,
+    GalleryDoorComponent,
+    NavItemsComponent,
+    RouterLink,
+    SectionLinkDirective,
+    ViewSwitchComponent,
+  ],
   templateUrl: "./navbar.component.html",
   styleUrl: "./navbar.component.scss",
 })
@@ -32,18 +39,20 @@ export class NavbarComponent {
   private readonly menu = viewChild.required<ElementRef<HTMLDialogElement>>("menu");
   private readonly pageTop = viewChild.required<ElementRef<HTMLElement>>("pageTop");
 
-  readonly menuOpen = signal(false);
-  /** True once the page has left its top edge: phones then get a lower bar. */
-  readonly slim = signal(false);
-  /** At the letter there is nowhere for "Write to me" to lead. */
-  readonly atLetter = computed(() => roomOf(this.place.current()).id === "correspondence");
+  readonly isMenuOpen = signal(false);
+  /** True once the document has scrolled past its top; the bar is then shorter on small screens. */
+  readonly isScrolled = signal(false);
+  /** True while the contact section is current, where the "Write to me" links are hidden. */
+  readonly isAtContact = computed(() => roomOf(this.place.current()).id === "correspondence");
 
   constructor() {
     const destroyRef = inject(DestroyRef);
 
     afterNextRender(() => {
-      // Watching a mark at the top of the page leave the screen costs nothing per scrolled frame
-      const observer = new IntersectionObserver((entries) => this.slim.set(!entries[entries.length - 1].isIntersecting));
+      // Observing a sentinel at the top avoids running a listener on every scroll event
+      const observer = new IntersectionObserver((entries) =>
+        this.isScrolled.set(!entries[entries.length - 1].isIntersecting)
+      );
       observer.observe(this.pageTop().nativeElement);
       destroyRef.onDestroy(() => observer.disconnect());
     });
@@ -56,7 +65,7 @@ export class NavbarComponent {
 
   openMenu(): void {
     this.menu().nativeElement.showModal();
-    this.menuOpen.set(true);
+    this.isMenuOpen.set(true);
   }
 
   closeMenu(): void {

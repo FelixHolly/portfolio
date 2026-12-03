@@ -6,7 +6,8 @@ describe("DeveloperComponent", () => {
   let fixture: ComponentFixture<DeveloperComponent>;
   let element: HTMLElement;
 
-  const texts = (selector: string) => Array.from(element.querySelectorAll(selector)).map((node) => node.textContent!.trim());
+  const texts = (selector: string) =>
+    Array.from(element.querySelectorAll(selector)).map((node) => node.textContent!.trim());
 
   beforeEach(() => {
     fixture = TestBed.createComponent(DeveloperComponent);
@@ -14,39 +15,48 @@ describe("DeveloperComponent", () => {
     element = fixture.nativeElement;
   });
 
-  it("no longer shows the monogram", () => {
+  it("does not render the monogram", () => {
     expect(element.querySelector(".medallion")).toBeNull();
     expect(element.textContent).not.toContain("Monogram");
     expect(texts("span, p").includes("FH")).toBeFalse();
   });
 
-  it("opens with the greeting and the bio, under the old #about anchor", () => {
+  it("renders the greeting and bio in the #about section", () => {
     expect(element.querySelector("section")?.id).toBe("about");
     expect(element.querySelector("h3")?.textContent?.trim()).toBe(DEVELOPER.greeting);
     expect(texts("h3 ~ p.grid-subtext")).toEqual([...DEVELOPER.bio]);
   });
 
-  it("lists the skills as text, one group per area in the content's order", () => {
+  it("lists skill groups and their tools in content order", () => {
     const groups = Array.from(element.querySelectorAll("[data-skill-group]"));
 
-    expect(groups.map((group) => group.querySelector("h4")?.textContent?.trim())).toEqual(DEVELOPER.skills.map((group) => group.area));
-    expect(groups.map((group) => Array.from(group.querySelectorAll("li")).map((tool) => tool.textContent!.trim()))).toEqual(
-      DEVELOPER.skills.map((group) => [...group.tools]),
+    expect(groups.map((group) => group.querySelector("h4")?.textContent?.trim())).toEqual(
+      DEVELOPER.skills.map((group) => group.area)
     );
+    expect(
+      groups.map((group) =>
+        Array.from(group.querySelectorAll("li")).map((tool) => tool.textContent!.trim())
+      )
+    ).toEqual(DEVELOPER.skills.map((group) => [...group.tools]));
   });
 
-  it("shows four groups: two by two from a tablet up, four across on a wide screen, one to a row on a phone", () => {
+  it("lays out four groups in one, two or four columns by breakpoint", () => {
     const groups = element.querySelectorAll("[data-skill-group]");
     const grid = groups[0].parentElement!;
 
     expect(groups.length).toBe(4);
-    expect(texts("[data-skill-group] h4")).toEqual(["Backend", "Frontend", "Data and operations", "Quality"]);
+    expect(texts("[data-skill-group] h4")).toEqual([
+      "Backend",
+      "Frontend",
+      "Data and operations",
+      "Quality",
+    ]);
     expect(grid.classList.contains("sm:grid-cols-2")).toBeTrue();
     expect(grid.classList.contains("lg:grid-cols-4")).toBeTrue();
     expect(grid.classList.contains("grid-cols-2")).toBeFalse();
   });
 
-  it("lists a group's tools one to a line on a phone, where two columns would break the longest names", () => {
+  it("uses two tool columns only from 480px up to the sm breakpoint", () => {
     for (const list of Array.from(element.querySelectorAll("[data-skill-group] ul"))) {
       expect(list.classList.contains("grid-cols-2")).toBeFalse();
       expect(list.classList.contains("min-[480px]:grid-cols-2")).toBeTrue();
@@ -54,16 +64,21 @@ describe("DeveloperComponent", () => {
     }
   });
 
-  it("puts the skills after the about text and gives them a heading of their own for screen readers", () => {
+  it("adds a screen-reader-only Skills heading after the bio", () => {
     const bio = element.querySelector("p.grid-subtext")!;
-    const heading = Array.from(element.querySelectorAll("h3")).find((node) => node.textContent?.trim() === "Skills")!;
+    const heading = Array.from(element.querySelectorAll("h3")).find(
+      (node) => node.textContent?.trim() === "Skills"
+    )!;
 
     expect(heading.classList.contains("sr-only")).toBeTrue();
     expect(bio.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(heading.compareDocumentPosition(element.querySelector("[data-skill-group]")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(
+      heading.compareDocumentPosition(element.querySelector("[data-skill-group]")!) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
   });
 
-  it("names every tool exactly once: the long line that repeated the stack is gone", () => {
+  it("mentions each tool once outside the bio", () => {
     const mentions = (text: string, tool: string) => text.split(tool).length - 1;
     const bio = DEVELOPER.bio.join(" ");
 
@@ -77,7 +92,7 @@ describe("DeveloperComponent", () => {
     expect(element.querySelector(".exhibit-caption")).toBeNull();
   });
 
-  it("hangs the portrait, and nothing else: one picture, described by the content's own words", () => {
+  it("renders only the portrait image, with the content's alt text", () => {
     const pictures = element.querySelectorAll("img");
 
     expect(pictures.length).toBe(1);
@@ -87,14 +102,14 @@ describe("DeveloperComponent", () => {
     expect(element.querySelector("canvas, svg")).toBeNull();
   });
 
-  it("leaves the portrait to load when it nears the screen, since Room I starts below the fold", () => {
+  it("lazy-loads the portrait, which starts below the fold", () => {
     const picture = element.querySelector("img")!;
 
     expect(picture.getAttribute("loading")).toBe("lazy");
     expect(picture.getAttribute("fetchpriority")).not.toBe("high");
   });
 
-  it("frames the portrait in gilt, upright at four to five, toned like the one on the gallery's wall", () => {
+  it("frames the portrait gilded and toned at a 4:5 aspect ratio", () => {
     const frame = element.querySelector("app-framed-image")!;
     const picture = frame.querySelector<HTMLElement>(".picture")!;
 
@@ -105,7 +120,7 @@ describe("DeveloperComponent", () => {
     expect(frame.querySelector("figcaption")).toBeNull();
   });
 
-  it("stands the portrait beside the greeting and bio from a tablet up and above them on a phone, never full width", () => {
+  it("stacks the portrait above the text on phones and beside it from md, at a fixed width", () => {
     const frame = element.querySelector("app-framed-image")!;
     const row = frame.parentElement!;
     const text = row.querySelector(".measure")!;
@@ -118,18 +133,26 @@ describe("DeveloperComponent", () => {
     expect(frame.classList.contains("shrink-0")).toBeTrue();
   });
 
-  it("still caps the bio's line length beside the portrait", () => {
-    const text = element.querySelector("app-framed-image")!.parentElement!.querySelector(".measure")!;
+  it("keeps the greeting and bio in a measure container", () => {
+    const text = element
+      .querySelector("app-framed-image")!
+      .parentElement!.querySelector(".measure")!;
 
     expect(text.querySelector("h3")?.textContent?.trim()).toBe(DEVELOPER.greeting);
-    expect(Array.from(text.querySelectorAll("p.grid-subtext")).map((line) => line.textContent!.trim())).toEqual([...DEVELOPER.bio]);
+    expect(
+      Array.from(text.querySelectorAll("p.grid-subtext")).map((line) => line.textContent!.trim())
+    ).toEqual([...DEVELOPER.bio]);
   });
 
-  it("still says where the developer is based, after the skills", () => {
-    const location = Array.from(element.querySelectorAll("span")).find((node) => node.textContent?.trim() === DEVELOPER.location)!;
+  it("shows the location after the skills", () => {
+    const location = Array.from(element.querySelectorAll("span")).find(
+      (node) => node.textContent?.trim() === DEVELOPER.location
+    )!;
     const groups = element.querySelectorAll("[data-skill-group]");
 
-    expect(groups[groups.length - 1].compareDocumentPosition(location) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(
+      groups[groups.length - 1].compareDocumentPosition(location) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
     expect(element.textContent).toContain(DEVELOPER.viennaLine);
   });
 });

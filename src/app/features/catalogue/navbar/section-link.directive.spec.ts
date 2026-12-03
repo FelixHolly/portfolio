@@ -35,20 +35,23 @@ describe("SectionLinkDirective", () => {
     fixture = TestBed.createComponent(PageComponent);
     fixture.detectChanges();
     element = fixture.nativeElement;
-    // A click the router leaves to the browser must not navigate the test runner itself
+    // Clicks the router leaves to the browser must not navigate the test runner
     element.addEventListener("click", (event) => event.preventDefault());
   });
 
   afterEach(() => fixture.destroy());
 
   const link = (id: string) => element.querySelector<HTMLAnchorElement>(`#${id}`)!;
-  const heading = (text: string) => Array.from(element.querySelectorAll("h2")).find((h2) => h2.textContent === text)!;
+  const heading = (text: string) =>
+    Array.from(element.querySelectorAll("h2")).find((h2) => h2.textContent === text)!;
 
   function click(id: string, init: MouseEventInit = {}): void {
-    link(id).dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0, ...init }));
+    link(id).dispatchEvent(
+      new MouseEvent("click", { bubbles: true, cancelable: true, button: 0, ...init })
+    );
   }
 
-  it("hands focus to the heading of the section a followed link leads to", async () => {
+  it("focuses the heading of the target section", async () => {
     click("to-about");
     await fixture.whenStable();
 
@@ -56,14 +59,14 @@ describe("SectionLinkDirective", () => {
     expect(heading("The Developer").getAttribute("tabindex")).toBe("-1");
   });
 
-  it("finds the section from an anchor that sits inside it", async () => {
+  it("finds the section from an anchor nested inside it", async () => {
     click("to-works");
     await fixture.whenStable();
 
     expect(document.activeElement).toBe(heading("The Works"));
   });
 
-  it("waits for the click to run its course, so a menu holding the link can close first", async () => {
+  it("moves focus after the next render, so an enclosing menu can close first", async () => {
     link("to-about").focus();
 
     click("to-about");
@@ -73,7 +76,7 @@ describe("SectionLinkDirective", () => {
     expect(document.activeElement).toBe(heading("The Developer"));
   });
 
-  it("leaves the scrolling to the router", async () => {
+  it("focuses with preventScroll and leaves scrolling to the router", async () => {
     const focus = spyOn(heading("The Developer"), "focus").and.callThrough();
 
     click("to-about");
@@ -82,7 +85,7 @@ describe("SectionLinkDirective", () => {
     expect(focus).toHaveBeenCalledOnceWith({ preventScroll: true });
   });
 
-  const elsewhere: [string, MouseEventInit][] = [
+  const modifiedClicks: [string, MouseEventInit][] = [
     ["the control key", { ctrlKey: true }],
     ["the command key", { metaKey: true }],
     ["the shift key", { shiftKey: true }],
@@ -90,8 +93,8 @@ describe("SectionLinkDirective", () => {
     ["the middle button", { button: 1 }],
   ];
 
-  for (const [how, init] of elsewhere) {
-    it(`leaves focus where it was when the link is opened elsewhere with ${how}`, async () => {
+  for (const [modifier, init] of modifiedClicks) {
+    it(`keeps focus on the link for a click with ${modifier}`, async () => {
       link("to-about").focus();
 
       click("to-about", init);
@@ -103,7 +106,7 @@ describe("SectionLinkDirective", () => {
   }
 
   for (const id of ["to-attic", "to-top"]) {
-    it(`does nothing for "${id}", which leads to no section`, async () => {
+    it(`does nothing for "${id}", which targets no section`, async () => {
       link(id).focus();
 
       click(id);

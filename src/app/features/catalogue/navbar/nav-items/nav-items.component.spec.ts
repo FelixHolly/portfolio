@@ -20,12 +20,13 @@ describe("NavItemsComponent", () => {
   });
 
   const links = () => Array.from(element.querySelectorAll("a"));
-  /** A link's own words, without the note the current row carries. */
+  /** The link's own text, without the note on the current row. */
   const label = (link: HTMLAnchorElement) => link.childNodes[0].textContent?.trim();
-  const current = () => Array.from(element.querySelectorAll<HTMLAnchorElement>("[aria-current='location']"));
+  const current = () =>
+    Array.from(element.querySelectorAll<HTMLAnchorElement>("[aria-current='location']"));
 
   describe("in the header", () => {
-    it("names the four rooms in plain words, in walking order, on the anchors old links use", () => {
+    it("lists the four sections in order, on their existing anchors", () => {
       expect(links().map(label)).toEqual(["About", "Work", "References", "Contact"]);
       expect(links().map((link) => link.getAttribute("href"))).toEqual([
         "/#about",
@@ -35,11 +36,11 @@ describe("NavItemsComponent", () => {
       ]);
     });
 
-    it("leaves the way home to the wordmark beside it", () => {
+    it("omits the Home link", () => {
       expect(element.querySelector('a[href="/#home"]')).toBeNull();
     });
 
-    it("marks nothing while the visitor is at the entrance", () => {
+    it("marks no link as current at the entrance", () => {
       expect(current()).toEqual([]);
     });
 
@@ -50,7 +51,7 @@ describe("NavItemsComponent", () => {
       ["visitors-book", "/#visitors-book"],
       ["correspondence", "/#contact"],
     ]) {
-      it(`marks the room of "${where}" as current, and only that one`, () => {
+      it(`marks only the section of "${where}" as current`, () => {
         place.current.set(where);
         fixture.detectChanges();
 
@@ -59,7 +60,7 @@ describe("NavItemsComponent", () => {
       });
     }
 
-    it("spells nothing beside the current link: the rule under it is the mark", () => {
+    it("shows no text note beside the current link", () => {
       place.current.set("works");
       fixture.detectChanges();
 
@@ -68,21 +69,23 @@ describe("NavItemsComponent", () => {
     });
   });
 
-  describe("in the phone menu", () => {
+  describe("in the mobile menu", () => {
     beforeEach(() => {
       fixture.componentRef.setInput("sheet", true);
       fixture.detectChanges();
     });
 
-    it("lists the way home first, then the four rooms", () => {
+    it("lists Home first, then the four sections", () => {
       expect(links().map(label)).toEqual(["Home", "About", "Work", "References", "Contact"]);
       expect(links()[0].getAttribute("href")).toBe("/#home");
     });
 
-    it("lays the links out as rows at least 48px tall", () => {
+    it("renders rows at least 48px tall", () => {
       expect(element.querySelector("ul")?.classList.contains("nav-ul--sheet")).toBeTrue();
       for (const link of links()) {
-        expect(link.getBoundingClientRect().height).withContext(label(link)!).toBeGreaterThanOrEqual(48);
+        expect(link.getBoundingClientRect().height)
+          .withContext(label(link)!)
+          .toBeGreaterThanOrEqual(48);
       }
     });
 
@@ -96,7 +99,7 @@ describe("NavItemsComponent", () => {
       ["visitors-book", "References"],
       ["correspondence", "Contact"],
     ]) {
-      it(`says "You are here" beside ${name} at "${where}", for eyes only`, () => {
+      it(`shows an aria-hidden "You are here" beside ${name} at "${where}"`, () => {
         place.current.set(where);
         fixture.detectChanges();
 
@@ -110,20 +113,20 @@ describe("NavItemsComponent", () => {
     }
   });
 
-  it("never falls back to a museum name", () => {
+  it("uses none of the gallery room names", () => {
     fixture.componentRef.setInput("sheet", true);
     fixture.detectChanges();
 
     expect(element.textContent).not.toMatch(/Entrance|Developer|Works|Visitors|Correspondence/);
   });
 
-  it("makes every link a section link, so following one also moves focus there", () => {
+  it("applies the section link directive to every link", () => {
     const sectionLinks = fixture.debugElement.queryAll(By.directive(SectionLinkDirective));
 
     expect(sectionLinks.length).toBe(links().length);
   });
 
-  it("tells the navbar when a link is followed so the phone menu can close", () => {
+  it("emits linkClick when a link is clicked", () => {
     let clicks = 0;
     fixture.componentInstance.linkClick.subscribe(() => clicks++);
 

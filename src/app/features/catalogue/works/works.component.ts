@@ -10,21 +10,33 @@ import { WorkFilmComponent } from "../../../shared/work-film/work-film.component
 @Component({
   selector: "app-works",
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CaseStudyComponent, FramedImageComponent, RevealDirective, RoomLabelComponent, WallLabelComponent, WorkFilmComponent],
+  imports: [
+    CaseStudyComponent,
+    FramedImageComponent,
+    RevealDirective,
+    RoomLabelComponent,
+    WallLabelComponent,
+    WorkFilmComponent,
+  ],
   templateUrl: "./works.component.html",
   styleUrl: "./works.component.scss",
 })
 export class WorksComponent {
   private readonly works = inject(WorksService).works();
 
-  /** A phone screenshot stays readable at a phone's width, so where a commission has one it leads. */
+  /** Commissions lead with a phone screenshot when they have one; it stays readable on phones. */
   readonly commissions = computed(() =>
     this.works
       .filter((work) => work.kind === "commission")
       .map((work) => {
-        const phone = work.detailImages?.find((image) => image.orientation === "portrait");
-        return { work, phoneLed: !!phone, lead: phone ?? work.images[0], others: phone ? work.images : work.images.slice(1) };
-      }),
+        const phoneImage = work.detailImages?.find((image) => image.orientation === "portrait");
+        return {
+          work,
+          hasPhoneLead: phoneImage !== undefined,
+          leadImage: phoneImage ?? work.images[0],
+          otherImages: phoneImage ? work.images : work.images.slice(1),
+        };
+      })
   );
   readonly plainFramed = computed(() => this.works.filter((work) => work.kind !== "commission"));
 }
