@@ -4,7 +4,7 @@ on:
   push:
     branches:
       - main
-  # Early every Monday, so the window of Room IV is glazed with the week just past
+  # Weekly, to refresh the contribution data shown in the gallery
   schedule:
     - cron: '17 4 * * 1'
 
@@ -31,10 +31,13 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Check formatting
+        run: npm run format:check
+
       - name: Test
         run: npm test -- --watch=false --browsers=ChromeHeadlessWebGL
 
-      # After the tests, which are run on the committed snapshot. It may fail: the build then ships that snapshot
+      # Runs after the tests, which use the committed data. If it fails, the build ships that data.
       - name: Refresh the contribution calendar
         continue-on-error: true
         env:

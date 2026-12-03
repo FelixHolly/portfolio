@@ -100,8 +100,8 @@ The site is served from the root of its own domain, so the base href is `/`.
 
 ## License
 
-All code is © Felix Hollndonner. The repository is public for reference; it is not licensed for
-reuse.
+© Felix Hollndonner, all rights reserved. The repository is public for reference and is not
+licensed for reuse; see [LICENSE](LICENSE).
 
 ## Contact
 
