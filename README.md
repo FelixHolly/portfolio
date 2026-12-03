@@ -1,79 +1,84 @@
 # Felix Hollndonner: Portfolio
 
-My portfolio, built with **Angular** and **Tailwind CSS** and designed as a museum: Stone & Gold palette, gallery rooms with wall labels, a Viennese lion at the entrance, and the works hung in gilded frames.
+Source of [felixhollndonner.com](https://felixhollndonner.com), a portfolio presented as a small
+museum. It is built with Angular, Tailwind CSS and three.js.
 
-The site has two views of the same collection:
+The same content is available in two views:
 
-- **The gallery**: a guided walk through a small 3D museum (Three.js). Scrolling, the arrow keys or the floor plan move the camera from stop to stop: the rotunda with the lion, then Rooms I to IV. It opens by default on desktop-sized screens with a mouse and WebGL.
-- **The catalogue**: a fast flat page with the same content. It opens on phones, with reduced motion or data saver, and whenever the visitor chooses it.
+- **Gallery**: a guided walk through a 3D museum. Scrolling, the arrow keys, the floor plan or
+  the guided tour move the camera from stop to stop. It is the default on desktop-sized screens
+  with a mouse and WebGL.
+- **Catalogue**: a flat, fast page. It is the default on phones, with reduced motion or data
+  saver enabled, and whenever WebGL is unavailable.
 
-`?view=gallery` or `?view=catalogue` forces a view, and every stop has its own link, for example `/#works/kuechenschelle`. The design is described in `docs/superpowers/specs/2026-11-12-walkable-gallery-design.md`.
+`?view=gallery` and `?view=catalogue` force a view. Every stop has its own URL, for example
+`/#works/kuechenschelle`.
 
-[Live Site](https://felixhollndonner.com)
+## Tech stack
 
----
+- Angular 21 with zoneless change detection and signals
+- three.js for the gallery scene, loaded on demand
+- Tailwind CSS and SCSS
+- Jasmine and Karma for unit tests
+- GitHub Actions and GitHub Pages for deployment
 
-## Tech Stack
+## Project structure
 
-- Angular 21 (zoneless)
-- Tailwind CSS
-- Three.js (gallery view, loaded on demand)
-- GitHub Pages (for deployment)
+```
+src/app/
+  core/       app-wide services, typed content and view selection
+  shared/     reusable components and utilities, independent of any feature
+  features/
+    gallery/         the 3D view: page component, scene, tour, sound
+    catalogue/       the flat view
+    privacy-policy/
+scripts/      build-time script that refreshes the GitHub contribution data
+```
 
----
+Features are lazy-loaded and do not import from each other. The three.js scene lives in
+`features/gallery/scene` behind the `GalleryView` interface, which keeps three.js out of the
+initial bundle.
 
-## Getting Started
+## Development
 
-1. **Clone the repository**:
-   ```bash
-   git clone https://github.com/felixholly/treejs-portfolio.git
-   cd treejs-portfolio
-   ```
+```bash
+npm install
+npm start          # dev server on http://localhost:4200
+npm run build      # production build in dist/
+```
 
-2. **Install dependencies**:
-   ```bash
-   npm install
-   ```
+## Quality checks
 
-3. **Start the dev server**:
-   ```bash
-   ng serve
-   ```
+```bash
+npm run lint
+npm run format:check
+npm test -- --watch=false --browsers=ChromeHeadlessWebGL
+```
 
-4. **Build for production**:
-   ```bash
-   npm run build
-   ```
-
-5. **Lint and test**:
-   ```bash
-   npm run lint
-   npm test -- --watch=false --browsers=ChromeHeadlessWebGL
-   ```
-
----
+The scene specs need WebGL, which the `ChromeHeadlessWebGL` launcher provides.
 
 ## Deployment
 
-This project uses [GitHub Actions](https://github.com/JamesIves/github-pages-deploy-action) to automatically deploy to GitHub Pages from the `main` branch. The workflow lints, tests and builds, then pushes the output to the `gh-pages` branch.
+Every push to `main` runs the workflow in `.github/workflows/deploy.yml`: lint, test, build, then
+publish to the `gh-pages` branch. A weekly scheduled run refreshes the contribution data shown in
+the gallery.
 
-The site is served from the root of its own domain, so the base href stays `/` (set in `src/index.html`). A relative base href breaks any URL with a trailing slash or a nested path.
+The site is served from the root of its own domain, so the base href is `/`.
 
----
+## Credits
 
-## Assets & Attribution
-
-- **Löwe (Vienna lion statue)** by [noe-3d.at](https://sketchfab.com/3d-models/lowe-3396c1f61742469ea956b1320d22eb95), licensed under [Creative Commons CC0](https://creativecommons.org/publicdomain/zero/1.0/). The entrance image is rendered from this model.
-- **Boska** and **General Sans** by Indian Type Foundry, self-hosted under the [Fontshare free font licence](https://www.fontshare.com/licenses/itf-ffl).
-- **JetBrains Mono** by JetBrains, self-hosted under the [SIL Open Font License 1.1](https://github.com/JetBrains/JetBrainsMono/blob/master/OFL.txt).
-
----
+- Lion statue model ("Löwe") by
+  [noe-3d.at](https://sketchfab.com/3d-models/lowe-3396c1f61742469ea956b1320d22eb95),
+  [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
+- Boska and General Sans by Indian Type Foundry, under the
+  [Fontshare free font licence](https://www.fontshare.com/licenses/itf-ffl).
+- JetBrains Mono by JetBrains, under the
+  [SIL Open Font License 1.1](https://github.com/JetBrains/JetBrainsMono/blob/master/OFL.txt).
 
 ## License
 
-This project is for **personal portfolio use**. All code is © Felix Hollndonner.
-
----
+All code is © Felix Hollndonner. The repository is public for reference; it is not licensed for
+reuse.
 
 ## Contact
 
