@@ -22,7 +22,6 @@ const IDLE_TIMEOUT_MS = 2500;
 /** Delay before the scene loads in browsers without requestIdleCallback. */
 const IDLE_FALLBACK_MS = 600;
 
-/** Calls `callback` once the browser is idle, unless `signal` aborts first. */
 function whenIdle(window: Window, callback: () => void, signal: AbortSignal): void {
   if (typeof window.requestIdleCallback === "function") {
     const id = window.requestIdleCallback(callback, { timeout: IDLE_TIMEOUT_MS });

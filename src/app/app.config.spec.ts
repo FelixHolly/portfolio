@@ -24,13 +24,11 @@ describe("appConfig anchor scrolling", () => {
   let router: Router;
   let host: HTMLElement;
 
-  /** Resolves with the router's next Scroll event, emitted shortly after a navigation ends. */
   const nextScrollEvent = () =>
     firstValueFrom(router.events.pipe(filter((event) => event instanceof Scroll)));
   const sectionScrollTop = (id: string) =>
     document.getElementById(id)!.getBoundingClientRect().top + window.scrollY - SCROLL_MARGIN_PX;
 
-  /** Bootstraps the app at `url` and waits for the router's first Scroll event. */
   async function bootstrapAt(url: string): Promise<void> {
     (TestBed.inject(Location) as SpyLocation).setInitialPath(url);
     router = TestBed.inject(Router);

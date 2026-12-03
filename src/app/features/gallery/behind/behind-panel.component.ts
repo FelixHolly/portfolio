@@ -30,7 +30,6 @@ const WIDE_VIEWPORT_QUERY = "(min-width: 1100px)";
   host: { "[class.raised]": "raised()", "[class.low]": "room().id === 'entrance'" },
 })
 export class BehindPanelComponent {
-  /** Null until the scene has rendered its first frame for the panel. */
   readonly readout = input.required<Readout | null>();
   readonly room = input.required<Room>();
   /** Shortens the panel to stay clear of the tour bar when a notice has raised it. */

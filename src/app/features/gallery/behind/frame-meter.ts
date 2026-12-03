@@ -1,9 +1,7 @@
 import { signal } from "@angular/core";
 import { SceneReading } from "../scene/gallery-view";
 
-/** Statistics shown in the "Behind the wall" panel. */
 export interface Readout {
-  /** Renderer statistics of the latest frame. */
   reading: SceneReading;
   /** Frames rendered in the last second. */
   frames: number;

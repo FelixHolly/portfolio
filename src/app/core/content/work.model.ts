@@ -42,7 +42,6 @@ export interface Work {
   images: [WorkImage, ...WorkImage[]];
   /** Additional images shown only in the closer look. */
   detailImages?: WorkImage[];
-  /** Case study sections shown in the closer look. */
   caseStudy?: CaseStudySection[];
   /** Short silent screen recording of the work in use. */
   film?: WorkFilm;

@@ -5,7 +5,6 @@ export interface Room {
   name: string;
   /** Plain navigation label, e.g. "About" for "The Developer". */
   navLabel: string;
-  /** Section id of the room in the catalogue view. */
   catalogueId: string;
 }
 
@@ -47,7 +46,6 @@ export const BASE_TITLE = "Felix Hollndonner, Technical Lead and Full-Stack Deve
 
 const WORK_PLACE_PATTERN = /^works[/-](.+)$/;
 
-/** Place id of a work, e.g. "works/reloo". */
 export function workPlace(slug: string): string {
   return `works/${slug}`;
 }
@@ -90,7 +88,6 @@ export function titleFor(place: string, workTitles: Readonly<Record<string, stri
   return name ? `${name} - Felix Hollndonner` : BASE_TITLE;
 }
 
-/** Catalogue section id (URL fragment) that shows the given place. */
 export function catalogueAnchor(place: string): string {
   const slug = WORK_PLACE_PATTERN.exec(place)?.[1];
   return slug ? `works-${slug}` : roomOf(place).catalogueId;

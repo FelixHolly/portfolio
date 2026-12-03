@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from "@angular/core";
 import { ROOMS } from "../../../core/place/places";
 
-/** Header navigation with one button per room and the current room's name. */
 @Component({
   selector: "app-floor-plan",
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -9,7 +8,6 @@ import { ROOMS } from "../../../core/place/places";
   styleUrl: "./floor-plan.component.scss",
 })
 export class FloorPlanComponent {
-  /** Id of the current room. */
   readonly current = input.required<string>();
   /** Emits the id of the room whose button was clicked. */
   readonly visit = output<string>();

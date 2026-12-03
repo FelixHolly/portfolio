@@ -36,7 +36,6 @@ describe("StatueComponent", () => {
   const canvas = () => element.querySelector("canvas");
   const picture = () => element.querySelector("picture");
   const host = () => element.querySelector<HTMLElement>("app-entrance-statue")!;
-  /** Scroll offset at which the host leaves the viewport, given the current scroll offset. */
   const exitScrollY = (scrolled = 0) => host().getBoundingClientRect().bottom + scrolled;
   /** The host's top as a fraction of the canvas height: the ceiling the dust stays below. */
   const ceiling = () =>
@@ -44,7 +43,6 @@ describe("StatueComponent", () => {
     canvas()!.getBoundingClientRect().height;
   const flush = () => new Promise((resolve) => setTimeout(resolve));
 
-  /** Reports the host entering or leaving the viewport. */
   function setOnScreen(isVisible: boolean): void {
     intersectionCallback!(
       [{ isIntersecting: isVisible } as IntersectionObserverEntry],
@@ -52,7 +50,6 @@ describe("StatueComponent", () => {
     );
   }
 
-  /** Runs the pending idle callback. */
   function becomeIdle(): void {
     idleCallback!({ didTimeout: false, timeRemaining: () => 40 });
   }

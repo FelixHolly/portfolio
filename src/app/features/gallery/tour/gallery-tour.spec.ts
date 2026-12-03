@@ -4,7 +4,6 @@ import { GalleryTour, TOUR_REST_MS, TourEnding } from "./gallery-tour";
 describe("GalleryTour", () => {
   const LAST = 4;
   let tour: GalleryTour;
-  /** Target stops of every glide requested, in order. */
   let glideTargets: number[];
   /** Completion callbacks of glides still in progress, oldest first. */
   let pendingGlides: ((outcome: GlideOutcome) => void)[];

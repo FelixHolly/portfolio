@@ -49,7 +49,6 @@ export class LetterComponent {
   readonly date = new Intl.DateTimeFormat(undefined, { dateStyle: "long" }).format(new Date());
   readonly loading = signal(false);
   readonly submitted = signal(false);
-  /** True after a failed send, until the next attempt. */
   readonly failed = signal(false);
   /** Email address of the sent message; while set, the envelope replaces the form. */
   readonly repliesTo = signal<string | null>(null);

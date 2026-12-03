@@ -123,7 +123,6 @@ export class RoomTitleCue {
     this.shownAt = Date.now();
   }
 
-  /** Hides the title once it has been shown for TITLE_HOLD_MS. */
   private hide(): void {
     if (!this.isShowing() || this.hideTimer !== undefined) return;
     const remaining = TITLE_HOLD_MS - (Date.now() - this.shownAt);

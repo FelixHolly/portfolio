@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, input } from "@angular/core";
 import { CorrespondenceLink } from "../../core/content/correspondence.content";
 
-/** One sentence with the CV download and external profile links, shown below the letter. */
 @Component({
   selector: "app-contact-links",
   changeDetection: ChangeDetectionStrategy.OnPush,

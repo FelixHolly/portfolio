@@ -15,7 +15,6 @@ export const AT_STOP_TOLERANCE = 0.02;
 const SIDE_BY_SIDE_MIN_WIDTH_PX = 900;
 const MAX_LABEL_SHARE = 0.6;
 
-/** The scroll range over which the camera holds at a stop. */
 function holdRange(
   span: LabelSpan,
   viewportHeight: number,

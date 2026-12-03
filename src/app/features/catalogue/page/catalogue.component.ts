@@ -92,7 +92,6 @@ export class CatalogueComponent {
     });
   }
 
-  /** Rewrites a gallery hash such as #works/kuechenschelle to the matching anchor on this page. */
   private redirectGalleryHash(): void {
     const hash = this.document.location.hash.slice(1);
     const place = placeFromHash(hash, this.workSlugs);
@@ -109,7 +108,6 @@ export class CatalogueComponent {
   private scrollToAnchor(id: string): void {
     const window = this.document.defaultView;
     const anchor = this.document.getElementById(id);
-    // Following the same link again while its glide runs keeps that glide
     if (!window || !anchor || (this.glide.active && id === this.glideAnchor)) return;
 
     // The anchor's scroll-margin-top keeps it clear of the fixed navbar. The target is a function

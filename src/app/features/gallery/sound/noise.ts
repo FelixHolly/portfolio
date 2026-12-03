@@ -1,6 +1,5 @@
 export type Random = () => number;
 
-/** Length of the crossfade that joins the end of the noise loop to its start. */
 const LOOP_CROSSFADE_S = 0.25;
 
 function removeMean(samples: Float32Array): void {

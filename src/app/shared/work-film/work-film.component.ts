@@ -14,7 +14,6 @@ const VIDEO_TYPES: Readonly<Record<string, string | undefined>> = {
   mp4: "video/mp4",
 };
 
-/** File extension of a URL, ignoring any query string or fragment. */
 function fileExtension(url: string): string {
   const path = url.split(/[?#]/)[0];
   return path.split(".").pop() ?? "";

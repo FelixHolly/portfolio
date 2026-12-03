@@ -71,7 +71,6 @@ const HEADER_CLEARANCE_PX = 84;
 /** A tall label counts as read to its end once its bottom edge is this close to the viewport's. */
 const LABEL_END_MARGIN_PX = 16;
 const CROSS_FADE_MS = 260;
-/** Route progress beyond which the entrance text is hidden. */
 const ENTRANCE_HIDE_PROGRESS = 0.08;
 /** Keyboard navigation is ignored while focus is inside one of these. */
 const INTERACTIVE_SELECTOR = "input, textarea, select, button, a, dialog, [contenteditable]";
@@ -79,13 +78,10 @@ const TEXT_FIELD_SELECTOR = "input, textarea, select, [contenteditable]";
 /** Elements through which the canvas is visible; pointer input on them is passed to the scene. */
 const SCENE_SURFACE_SELECTOR =
   "canvas, main, .stop, .stop--entrance > .label, .entrance-foot, .plaques";
-/** Pointer travel between press and release above which the gesture is a drag, not a click. */
 const CLICK_TOLERANCE_PX = 4;
 /** Events only a user can cause, unlike scroll events, which scripts and layout cause too. */
 const USER_INPUT_EVENTS = ["wheel", "touchmove", "keydown", "pointerdown"] as const;
-/** Events with which the user can scroll the page while the tour rests at a stop. */
 const TOUR_INTERRUPT_EVENTS = ["wheel", "touchmove", "pointerdown"] as const;
-/** Scroll distance from the tour's resting position above which the user must have scrolled. */
 const TOUR_SCROLL_TOLERANCE_PX = 8;
 /** Seconds after sending at which the envelope animation reaches the letterbox. */
 const ENVELOPE_FLIGHT_S = 1.2;
@@ -175,7 +171,6 @@ export class GalleryComponent {
   readonly contributions = inject(ContributionsService);
   readonly glassTints = PANE_COLORS;
 
-  /** Films autoplay only without reduced motion and data saver. */
   private readonly filmsAllowed = !this.reducedMotion && !this.environment.prefersReducedData();
   /** The scene plays a single film: that of the first work that has one. */
   private readonly filmSlug = this.filmsAllowed
@@ -195,17 +190,13 @@ export class GalleryComponent {
   readonly isConstructionView = signal(false);
   readonly meter = new FrameMeter(this.document.defaultView);
   readonly activeIndex = signal(0);
-  /** True while the canvas is faded out for the reduced-motion cut between stops. */
   readonly isFading = signal(false);
   readonly isSlow = signal(false);
-  /** True once the user has scrolled past the entrance, which hides its text and buttons. */
   readonly hasLeftEntrance = signal(false);
   readonly isFilmPaused = signal(false);
-  /** Index of the stop whose exhibit is under the mouse, as reported by the scene. */
   readonly hoveredStop = signal<number | null>(null);
   private readonly isFilmUnavailable = signal(false);
-  /** Slug of the work whose label shows the film's play/pause button. */
-  readonly filmControlFor = computed(() => (this.isFilmUnavailable() ? undefined : this.filmSlug));
+  readonly filmControlSlug = computed(() => (this.isFilmUnavailable() ? undefined : this.filmSlug));
   readonly currentRoom = computed(() => this.stops[this.activeIndex()].room);
   readonly announcement = computed(() => {
     const { room, title } = this.stops[this.activeIndex()];
@@ -242,7 +233,6 @@ export class GalleryComponent {
     afterNextRender(() => this.initialise(destroyRef));
   }
 
-  /** Scrolls to a stop. With `focus`, the stop's heading also receives keyboard focus. */
   goTo(index: number, focus = false): void {
     this.tour.interrupt();
     this.initialStop = undefined;
@@ -514,7 +504,6 @@ export class GalleryComponent {
     this.tourScrollTop = undefined;
   }
 
-  /** Re-measures after label heights changed; the scene is resized only if its framing differs. */
   private onLayoutChange(): void {
     const previous = this.framing;
     this.measureLayout();
@@ -597,7 +586,6 @@ export class GalleryComponent {
     return this.isSceneSurface(this.document.elementFromPoint(x, y));
   }
 
-  /** Handles a click on an exhibit: scrolls to its stop, or acts on it when already there. */
   private selectStop(index: number): void {
     const stop = this.stops[index];
     if (this.isLightboxOpen() || !stop) return;
@@ -690,7 +678,6 @@ export class GalleryComponent {
     window?.history.replaceState(window.history.state, "", this.urlFor(index));
   }
 
-  /** Adds a history entry for an explicit jump, so Back returns to the stop the user left. */
   private pushHistoryEntry(index: number): void {
     const window = this.document.defaultView;
     if (!window || !this.stops[index] || index === this.activeIndex()) return;
@@ -769,7 +756,6 @@ export class GalleryComponent {
       });
   }
 
-  /** The scroll position at which the stop's label is centred, or pinned below the header. */
   private scrollTopFor(index: number): number | undefined {
     const window = this.document.defaultView;
     const span = this.labelSpans[index];
@@ -811,7 +797,6 @@ export class GalleryComponent {
     }
 
     const target = event.target instanceof Element ? event.target : null;
-    // On the tour control, Enter and Space press its buttons; every other key navigates.
     const isButtonKey = event.key === " " || event.key === "Enter";
     const navigatesFromTourControl = !!target?.closest(TOUR_CONTROL_SELECTOR) && !isButtonKey;
     if (target?.closest(INTERACTIVE_SELECTOR) && !navigatesFromTourControl) return;
@@ -862,7 +847,6 @@ export class GalleryComponent {
     }
   }
 
-  /** True when a label taller than the viewport has more content to scroll to in `direction`. */
   private hasMoreLabelToRead(index: number, direction: -1 | 1): boolean {
     const window = this.document.defaultView;
     const span = this.labelSpans[index];
@@ -881,7 +865,6 @@ export class GalleryComponent {
     return remaining * direction > 0;
   }
 
-  /** Scrolls to the stop whose label received focus, so tabbing moves through the gallery. */
   private onFocusIn(event: FocusEvent): void {
     const target = event.target instanceof Element ? event.target : null;
     if (target?.closest(TEXT_FIELD_SELECTOR)) this.tour.interrupt();

@@ -15,7 +15,6 @@ import { CaseStudyComponent } from "../../../shared/case-study/case-study.compon
 import { FramedImageComponent } from "../../../shared/framed-image/framed-image.component";
 import { WorkFilmComponent } from "../../../shared/work-film/work-film.component";
 
-/** Modal dialog with a work's case study, film and all of its images. */
 @Component({
   selector: "app-lightbox",
   changeDetection: ChangeDetectionStrategy.OnPush,

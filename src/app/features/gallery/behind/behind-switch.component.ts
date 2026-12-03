@@ -1,6 +1,5 @@
 import { booleanAttribute, ChangeDetectionStrategy, Component, input, output } from "@angular/core";
 
-/** Toggle for the "Behind the wall" view: the scene as wireframe plus render statistics. */
 @Component({
   selector: "app-behind-switch",
   changeDetection: ChangeDetectionStrategy.OnPush,
