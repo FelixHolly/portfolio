@@ -11,7 +11,7 @@ describe("dustLevel", () => {
     progress: 0,
     presence: 1,
     reducedMotion: false,
-    allowed: true,
+    allowsCostlyEffects: true,
   };
 
   it("rises with the statue's lights", () => {
@@ -43,9 +43,9 @@ describe("dustLevel", () => {
     expect(dustLevel({ ...lit, presence: 0.5, progress: 0.2 })).toBeCloseTo(0.25, 6);
   });
 
-  it("returns 0 with reduced motion or when not allowed", () => {
+  it("returns 0 with reduced motion or without costly effects", () => {
     expect(dustLevel({ ...lit, reducedMotion: true })).toBe(0);
-    expect(dustLevel({ ...lit, allowed: false })).toBe(0);
+    expect(dustLevel({ ...lit, allowsCostlyEffects: false })).toBe(0);
   });
 });
 
@@ -89,11 +89,11 @@ describe("Dust", () => {
     seconds: number,
     lionLevel: number,
     progress = 0,
-    allowed = true
+    allowsCostlyEffects = true
   ): boolean {
     let needsFrames = false;
     for (let passed = 0; passed < seconds - 1e-9; passed += FRAME)
-      needsFrames = dust.update(FRAME, progress, lionLevel, allowed);
+      needsFrames = dust.update(FRAME, progress, lionLevel, allowsCostlyEffects);
     return needsFrames;
   }
 
@@ -327,7 +327,7 @@ describe("Dust", () => {
     expect(() => dust.dispose()).not.toThrow();
   });
 
-  it("hides and requests no frames when not allowed", () => {
+  it("hides and requests no frames when costly effects are disabled", () => {
     const dust = drifting();
 
     expect(dust.update(FRAME, 0, 1, false)).toBeFalse();
@@ -335,7 +335,7 @@ describe("Dust", () => {
     expect(run(dust, 5, 1, 0, false)).toBeFalse();
   });
 
-  it("never starts when not allowed by the time the lights rise", () => {
+  it("never starts when costly effects are disabled before the lights rise", () => {
     const dust = new Dust(false);
     dust.update(FRAME, 0, DARK, false);
 

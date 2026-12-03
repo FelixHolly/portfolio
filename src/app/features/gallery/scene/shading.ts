@@ -23,6 +23,7 @@ import {
   WALL_HEIGHT,
   WALL_THICKNESS,
 } from "./layout";
+import { Point } from "./stonework";
 
 const VERTEX = /* glsl */ `
   #include <fog_pars_vertex>
@@ -50,8 +51,6 @@ const FRAGMENT = /* glsl */ `
     gl_FragColor = vec4(0.0, 0.0, 0.0, dark);
   }
 `;
-
-type Point = readonly [x: number, y: number, z: number];
 
 /** Heights of floor shade, below the hall's gilt inlay and the furniture's contact shadows. */
 const SHADE_HEIGHT = { corners: 0.002, contact: 0.003 } as const;

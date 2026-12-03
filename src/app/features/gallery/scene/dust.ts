@@ -17,11 +17,13 @@ export const DUST = {
   thinsBy: 0.4,
   /** Idle seconds before the dust settles. */
   idleAfter: 60,
-  /** Fade-out seconds when settling (`settles`), and fade-in seconds on activity (`wakes`). */
+  /** Fade-out time in seconds when the dust settles. */
   settles: 4,
+  /** Fade-in time in seconds when activity resumes. */
   wakes: 1.5,
-  /** Camera distances in metres over which a mote fades from invisible (`near`) to full. */
+  /** Camera distance in metres at which a mote is invisible. */
   near: 0.6,
+  /** Camera distance in metres from which a mote is fully visible. */
   clear: 2,
 } as const;
 /** Mote fall speed in metres per second, and the height of the loop it repeats around its spot. */
@@ -128,11 +130,11 @@ export interface DustConditions {
   rise: number;
   /** Camera position on the route, in stops. */
   progress: number;
-  /** How awake the dust is, 0 to 1: see `dustPresence`. */
+  /** Visibility factor from user activity (0 to 1); see `dustPresence`. */
   presence: number;
   reducedMotion: boolean;
   /** False on lower quality tiers. */
-  allowed: boolean;
+  allowsCostlyEffects: boolean;
 }
 
 /** Dust visibility (0 to 1): rises with the statue's lights and fades as the camera moves away. */
@@ -141,9 +143,9 @@ export function dustLevel({
   progress,
   presence,
   reducedMotion,
-  allowed,
+  allowsCostlyEffects,
 }: DustConditions): number {
-  if (reducedMotion || !allowed) return 0;
+  if (reducedMotion || !allowsCostlyEffects) return 0;
   const atEntrance = MathUtils.clamp(1 - progress / DUST.thinsBy, 0, 1);
   return MathUtils.clamp(rise, 0, 1) * atEntrance * MathUtils.clamp(presence, 0, 1);
 }
@@ -200,15 +202,24 @@ export class Dust {
   }
 
   /**
-   * `lionLevel` is the statue's light level; `allowed` is false on lower quality tiers. Returns
-   * true while the dust needs more frames.
+   * `lionLevel` is the statue's light level. Returns true while the dust needs more frames.
    */
-  update(seconds: number, progress: number, lionLevel: number, allowed: boolean): boolean {
+  update(
+    seconds: number,
+    progress: number,
+    lionLevel: number,
+    allowsCostlyEffects: boolean
+  ): boolean {
     const [points] = this.objects;
     if (!points) return false;
     const initial = (this.initialLionLevel ??= lionLevel);
     const rise = (lionLevel - initial) / Math.max(1 - initial, 0.0001);
-    const conditions = { rise, progress, reducedMotion: this.reducedMotion, allowed };
+    const conditions = {
+      rise,
+      progress,
+      reducedMotion: this.reducedMotion,
+      allowsCostlyEffects,
+    };
     // Out of range nothing advances, so idle time only counts near the entrance
     if (dustLevel({ ...conditions, presence: 1 }) <= 0) {
       points.visible = false;

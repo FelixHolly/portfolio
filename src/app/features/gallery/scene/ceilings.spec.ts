@@ -91,7 +91,7 @@ describe("buildCeilings", () => {
     overhead = new Mesh(plaster.geometry(), new MeshBasicMaterial());
   });
 
-  it("covers every room completely between the beam underside and the glass", () => {
+  it("covers every room overhead, with every hit between the beam underside and the glass", () => {
     for (const span of roomSpans()) {
       for (const along of [0.01, 0.2, 0.5, 0.77, 0.99]) {
         for (const across of [-0.98, -0.5, 0.03, 0.4, 0.98]) {

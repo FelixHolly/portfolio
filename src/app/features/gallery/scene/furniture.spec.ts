@@ -521,7 +521,7 @@ describe("catalogueStand", () => {
     expect(meshes(stand).some((mesh) => mesh.material instanceof MeshBasicMaterial)).toBeFalse();
   });
 
-  it("has no object named lamp", () => {
+  it("has no lamp of its own", () => {
     expect(stand.getObjectByName("lamp")).toBeUndefined();
   });
 

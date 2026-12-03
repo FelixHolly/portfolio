@@ -39,7 +39,7 @@ export function mirrorImageSize(width: number, height: number): [width: number, 
 
 /**
  * Turns the near plane of `projection` into `plane` (view space, facing away from the camera), so
- * nothing in front of it is drawn. Returns the scale that relates depth to distance from the plane.
+ * nothing between the camera and the plane is drawn. Returns the depth-to-distance scale.
  */
 export function obliqueNear(projection: Matrix4, plane: Vector4): number {
   const m = projection.elements;

@@ -62,7 +62,6 @@ const SHELF = {
 
 export const CASING_TOP = DOOR.height + DOOR_CASING.width + DOOR_CASING.frieze + DOOR_CASING.shelf;
 
-/** Returns the two values in ascending order. */
 function sorted(a: number, b: number): [number, number] {
   return [Math.min(a, b), Math.max(a, b)];
 }

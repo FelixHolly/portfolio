@@ -54,7 +54,7 @@ function applyGrain<Geometry extends BufferGeometry>(geometry: Geometry, axis: A
   return geometry;
 }
 
-/** A box centered at `x`, `y`, `z`. A `radius` of 0 keeps square edges where no light catches. */
+/** A box centered at `x`, `y`, `z`; a `radius` of 0 gives square edges, for unlit edges. */
 function board(
   width: number,
   height: number,
@@ -120,15 +120,15 @@ function legOnShoe(
   palette: Palette,
   x: number,
   z: number,
-  top: number,
-  foot: number,
+  topWidth: number,
+  footWidth: number,
   height: number,
   shoeHeight: number
 ): [leg: Mesh, shoe: Mesh] {
-  const leg = taperedLeg(top, foot + 0.004, height, palette.walnut);
+  const leg = taperedLeg(topWidth, footWidth + 0.004, height, palette.walnut);
   applyGrain(leg.geometry, "y");
   leg.position.set(x, shoeHeight, z);
-  const shoe = taperedLeg(foot + 0.012, foot, shoeHeight, palette.gold);
+  const shoe = taperedLeg(footWidth + 0.012, footWidth, shoeHeight, palette.gold);
   shoe.position.set(x, 0, z);
   return [leg, shoe];
 }
@@ -296,7 +296,14 @@ export function lectern(palette: Palette, towards: { x: number; z: number }): Gr
 }
 
 /** Desk legs: x and z offsets, top and foot width, block height under the top, and shoe height. */
-const DESK_LEG = { x: 0.69, z: 0.33, size: 0.06, foot: 0.034, block: 0.125, sabot: 0.07 } as const;
+const DESK_LEG = {
+  x: 0.69,
+  z: 0.33,
+  size: 0.06,
+  foot: 0.034,
+  block: 0.125,
+  shoeHeight: 0.07,
+} as const;
 /** Desk apron: height, thickness, and inset from the legs' outer faces. */
 const DESK_APRON = { height: 0.11, thickness: 0.022, inset: 0.006 } as const;
 const DESK_TOP_THICKNESS = 0.034;
@@ -371,13 +378,13 @@ function buildDeskAprons(palette: Palette): Mesh[] {
 
 /** The four legs, each with a block under the top, a collar below it and a gilt shoe. */
 function buildDeskLegs(palette: Palette): Mesh[] {
-  const { size, foot, block, sabot } = DESK_LEG;
-  const legHeight = DESK_UNDERSIDE - block - sabot;
+  const { size, foot, block, shoeHeight } = DESK_LEG;
+  const legHeight = DESK_UNDERSIDE - block - shoeHeight;
   const collar = size + 0.008;
   const parts: Mesh[] = [];
   for (const x of [-DESK_LEG.x, DESK_LEG.x]) {
     for (const z of [-DESK_LEG.z, DESK_LEG.z]) {
-      const [leg, shoe] = legOnShoe(palette, x, z, size, foot, legHeight, sabot);
+      const [leg, shoe] = legOnShoe(palette, x, z, size, foot, legHeight, shoeHeight);
       parts.push(
         plank(size, block, size, x, DESK_UNDERSIDE - block / 2, z, palette, "y", 0),
         plank(collar, 0.012, collar, x, DESK_UNDERSIDE - block - 0.004, z, palette, "x", 0),
@@ -547,7 +554,7 @@ const STAND_TABLE = {
   foot: 0.026,
   inset: 0.05,
   apron: 0.07,
-  sabot: 0.06,
+  shoeHeight: 0.06,
 } as const;
 /** Offset from the stack's center and rotation of each copy, so that their edges show. */
 const STACK: readonly (readonly [x: number, z: number, turn: number])[] = [
@@ -561,7 +568,7 @@ const STACK: readonly (readonly [x: number, z: number, turn: number])[] = [
 
 /** The small table: contact shadow, top, aprons and four legs on gilt shoes. */
 function buildStandTable(palette: Palette): Mesh[] {
-  const { depth, height, top, leg, foot, inset, apron, sabot } = STAND_TABLE;
+  const { depth, height, top, leg, foot, inset, apron, shoeHeight } = STAND_TABLE;
   const width = STAND.half * 2;
   const under = height - top;
   const [legX, legZ] = [width / 2 - inset, depth / 2 - inset];
@@ -578,7 +585,7 @@ function buildStandTable(palette: Palette): Mesh[] {
   }
   for (const x of [-legX, legX]) {
     for (const z of [-legZ, legZ]) {
-      parts.push(...legOnShoe(palette, x, z, leg, foot, under - sabot, sabot));
+      parts.push(...legOnShoe(palette, x, z, leg, foot, under - shoeHeight, shoeHeight));
     }
   }
   return parts;
@@ -594,7 +601,7 @@ function buildCatalogueStack(palette: Palette): Mesh[] {
   });
 }
 
-/** One catalogue propped up on a brass rest; the copy is named "cover". */
+/** One catalogue propped up on a brass rest. */
 function buildProppedCatalogue(palette: Palette): Group {
   const { width, height, thick } = CATALOGUE;
   const rest = new Group();
@@ -638,7 +645,7 @@ const LETTERBOX_FLAP = { rise: 0.066, length: 0.08, open: 0.45 } as const;
 /** Access door below the slot: center height, size, frame bar width, and projection. */
 const LETTERBOX_DOOR = { y: -0.215, width: 0.46, height: 0.3, bar: 0.03, proud: 0.012 } as const;
 
-/** The flap over the slot, held open like an awning so the envelope can pass underneath. */
+/** The flap over the slot, held open so that the envelope can pass underneath. */
 function buildLetterboxFlap(palette: Palette, face: number): Group {
   const flap = new Group();
   flap.position.set(0, LETTERBOX.slotRise + LETTERBOX_FLAP.rise, face + 0.014);

@@ -7,8 +7,8 @@ const FRAGMENT_PARS = /* glsl */ `
   uniform float giltSheen;
 `;
 
-// The scene has no environment map, so this fakes the reflection of a soft band of light towards
-// +x, the direction of the route. The highlight slides along frames as the camera passes.
+// The scene has no environment map, so this fakes the reflection of a soft band of light slightly
+// towards +x, the direction of the route. The highlight slides along frames as the camera passes.
 const SHEEN_FRAGMENT = /* glsl */ `
   if (giltSheen > 0.0) {
     vec3 reflected = inverseTransformDirection(

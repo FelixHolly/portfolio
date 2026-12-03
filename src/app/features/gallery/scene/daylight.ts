@@ -77,11 +77,11 @@ export const TOP_LIGHT = { wall: 0.12, floor: 0.14, door: 0.15, window: 0.16, ha
 /** How far a floor pool extends past the laylight above it. */
 const POOL_SPREAD = 1.3;
 /** Light through a door: extent before and past the door, and half width relative to the door. */
-const THROUGH_DOOR = { before: 3.4, past: 1, half: 1.24 } as const;
+const DOOR_POOL = { before: 3.4, past: 1, half: 1.24 } as const;
 /** Light in front of the end window: depth into the room, and half width. */
-const BEFORE_WINDOW = { reach: 3.6, half: END_WINDOW.width } as const;
+const WINDOW_POOL = { reach: 3.6, half: END_WINDOW.width } as const;
 /** Half size of the square pool under the dome's oculus. */
-const UNDER_DOME = 3;
+const DOME_POOL_HALF_SIZE = 3;
 
 /** Collects patches of painted light; `a`-`b` and `d`-`c` are a patch's two long edges. */
 class Wash {
@@ -199,20 +199,20 @@ export function buildTopLight(): Mesh<BufferGeometry, ShaderMaterial> {
       addFloorPool(wash, from, to, LAYLIGHT.halfWidth + POOL_SPREAD, TOP_LIGHT.floor, soft);
     }
     if (span.feature === "window") {
-      const { reach, half } = BEFORE_WINDOW;
+      const { reach, half } = WINDOW_POOL;
       addFloorPool(wash, span.to - reach, span.to, half, TOP_LIGHT.window, 0.5);
     }
   }
   // Light from the brighter next room falls on the floor in front of each door
   for (const x of DOOR_XS) {
-    const halfZ = (DOOR.width / 2) * THROUGH_DOOR.half;
-    addFloorPool(wash, x - THROUGH_DOOR.before, x + THROUGH_DOOR.past, halfZ, TOP_LIGHT.door, 0.5);
+    const halfZ = (DOOR.width / 2) * DOOR_POOL.half;
+    addFloorPool(wash, x - DOOR_POOL.before, x + DOOR_POOL.past, halfZ, TOP_LIGHT.door, 0.5);
   }
   addFloorPool(
     wash,
-    ROTUNDA.x - UNDER_DOME,
-    ROTUNDA.x + UNDER_DOME,
-    UNDER_DOME,
+    ROTUNDA.x - DOME_POOL_HALF_SIZE,
+    ROTUNDA.x + DOME_POOL_HALF_SIZE,
+    DOME_POOL_HALF_SIZE,
     TOP_LIGHT.hall,
     0.5
   );
