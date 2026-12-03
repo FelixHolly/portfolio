@@ -133,7 +133,6 @@ export interface DustConditions {
   /** Visibility factor from user activity (0 to 1); see `dustPresence`. */
   presence: number;
   reducedMotion: boolean;
-  /** False on lower quality tiers. */
   allowsCostlyEffects: boolean;
 }
 
@@ -168,7 +167,6 @@ export class Dust {
   private idle = 0;
   private presence = 1;
 
-  /** With `reducedMotion` no dust is created at all. */
   constructor(private readonly reducedMotion: boolean) {
     if (reducedMotion) return;
 
@@ -196,14 +194,12 @@ export class Dust {
     this.objects.push(points);
   }
 
-  /** Resets the idle time; call on pointer movement, scroll or key press. */
+  /** Call on pointer movement, scroll or key press. */
   resetIdle(): void {
     this.idle = 0;
   }
 
-  /**
-   * `lionLevel` is the statue's light level. Returns true while the dust needs more frames.
-   */
+  /** `lionLevel` is the statue's light level. Returns true while the dust needs more frames. */
   update(
     seconds: number,
     progress: number,

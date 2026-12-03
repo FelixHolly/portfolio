@@ -36,7 +36,7 @@ export class FilmScreen {
     if (this.video?.paused) this.video.play().catch(this.onPlayRejected);
   }
 
-  /** Pauses on the current frame, which stays visible. */
+  /** The current frame stays visible. */
   pause(): void {
     this.video?.pause();
   }

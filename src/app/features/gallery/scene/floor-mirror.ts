@@ -28,7 +28,6 @@ const UP = new Vector3(0, 1, 0);
 const FLIP_Y = new Matrix4().makeScale(1, -1, 1);
 const FLIP_X = new Matrix4().makeScale(-1, 1, 1);
 
-/** Mirror image size for a drawing buffer of `width` by `height` pixels. */
 export function mirrorImageSize(width: number, height: number): [width: number, height: number] {
   const rows = Math.max(
     Math.min(Math.round(height * MIRROR_RESOLUTION.share), MIRROR_RESOLUTION.rows),
