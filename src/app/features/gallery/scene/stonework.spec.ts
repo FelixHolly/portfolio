@@ -1,11 +1,11 @@
 import { Color, Vector3 } from "three";
-import { corners } from "./corners";
+import { vertices } from "./corners";
 import {
   blend,
   onRound,
+  ProfilePoint,
   ringSweep,
   scaled,
-  Step,
   Stonework,
   Tone,
   tone,
@@ -38,7 +38,7 @@ describe("Stonework", () => {
     const stone = new Stonework();
 
     stone.quad([0, 0, 0], [2, 0, 0], [2, 1, 0], [0, 1, 0], GREY);
-    const made = corners(stone.geometry());
+    const made = vertices(stone.geometry());
 
     expect(stone.triangles).toBe(2);
     expect(made.length).toBe(6);
@@ -49,7 +49,7 @@ describe("Stonework", () => {
     const stone = new Stonework();
 
     stone.quad([0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0], [GREY, GREY, DARK, DARK]);
-    const made = corners(stone.geometry());
+    const made = vertices(stone.geometry());
 
     for (const corner of made) expect(corner.tone[0]).toBeCloseTo(corner.at.y === 0 ? 0.5 : 0.1, 6);
   });
@@ -60,7 +60,7 @@ describe("Stonework", () => {
 
     stone.quad([0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0], GREY, [lean, lean, lean, lean]);
 
-    for (const corner of corners(stone.geometry()))
+    for (const corner of vertices(stone.geometry()))
       expect(corner.normal).toEqual(new Vector3(0.6, 0, 0.8));
   });
 
@@ -82,7 +82,7 @@ describe("Stonework", () => {
 
       stone.soffit(a, b, c, d, [ta, tb, tc, td]);
 
-      for (const corner of corners(stone.geometry())) {
+      for (const corner of vertices(stone.geometry())) {
         expect(corner.normal).toEqual(new Vector3(0, -1, 0));
         expect(corner.tone[0]).toBeCloseTo(corner.at.x === 0 ? 0.5 : 0.1, 6);
       }
@@ -126,7 +126,7 @@ describe("WallFace", () => {
       const stone = new Stonework();
       new WallFace(stone, 0, 0, out).rect(1, 2, 0, 3, 0.1, GREY);
 
-      for (const corner of corners(stone.geometry()))
+      for (const corner of vertices(stone.geometry()))
         expect(corner.normal).toEqual(new Vector3(out[0], 0, out[1]));
     }
   });
@@ -134,14 +134,14 @@ describe("WallFace", () => {
   it("sweeps a profile whose underside faces down, front faces out and top faces up", () => {
     for (const [out] of FACES) {
       const stone = new Stonework();
-      const ledge: Step[] = [
+      const ledge: ProfilePoint[] = [
         [0, 1],
         [0.2, 1],
         [0.2, 1.1],
         [0, 1.1],
       ];
       new WallFace(stone, 0, 0, out).sweep(0, 4, ledge, GREY);
-      const made = corners(stone.geometry());
+      const made = vertices(stone.geometry());
       const faces = [0, 6, 12].map((first) => made[first].normal);
 
       expect(stone.triangles).toBe(6);
@@ -163,7 +163,7 @@ describe("WallFace", () => {
       ],
       ([, low]) => (low === 0 ? GREY : [DARK, GREY])
     );
-    const made = corners(stone.geometry());
+    const made = vertices(stone.geometry());
 
     for (const corner of made.slice(0, 6)) expect(corner.tone).toEqual(GREY);
     for (const corner of made.slice(6))
@@ -176,7 +176,7 @@ describe("WallFace", () => {
       const face = new WallFace(stone, 0, 0, out);
       face.block(1, 2, 0.5, 1.5, 0, 0.3, GREY);
       const middle = new Vector3(...face.at(1.5, 0.15, 1));
-      const made = corners(stone.geometry());
+      const made = vertices(stone.geometry());
 
       expect(stone.triangles).toBe(10);
       for (const corner of made)
@@ -190,7 +190,7 @@ describe("WallFace", () => {
   it("recesses a panel with bevels on all sides and a field darker towards the top", () => {
     const stone = new Stonework();
     new WallFace(stone, 0, 0, [0, 1]).panel(0, 2, 0, 1, 0.03, { depth: 0.02, slope: 0.05 }, GREY);
-    const made = corners(stone.geometry());
+    const made = vertices(stone.geometry());
     const field = made.filter((corner) => corner.normal.z === 1);
     const slopes = made.filter((corner) => corner.normal.z !== 1);
 
@@ -231,7 +231,7 @@ describe("ringSweep", () => {
       ],
       GREY
     );
-    const made = corners(stone.geometry());
+    const made = vertices(stone.geometry());
 
     expect(stone.triangles).toBe(16);
     for (const corner of made) {
@@ -253,7 +253,7 @@ describe("ringSweep", () => {
       ],
       GREY
     );
-    const [a, b, c] = corners(stone.geometry());
+    const [a, b, c] = vertices(stone.geometry());
     const wound = b.at.clone().sub(a.at).cross(c.at.clone().sub(a.at));
 
     expect(wound.dot(new Vector3(round.x - a.at.x, 0, -a.at.z))).toBeGreaterThan(0);
@@ -272,7 +272,7 @@ describe("ringSweep", () => {
       ],
       GREY
     );
-    const made = corners(stone.geometry());
+    const made = vertices(stone.geometry());
     const under = made.filter((corner) => corner.at.y === 2 && corner.normal.y !== 0);
     const front = made.filter((corner) => corner.normal.y === 0);
 
@@ -293,7 +293,7 @@ describe("ringSweep", () => {
       () => [DARK, GREY]
     );
 
-    for (const corner of corners(stone.geometry()))
+    for (const corner of vertices(stone.geometry()))
       expect(corner.tone[0]).toBeCloseTo(corner.at.y === 0 ? 0.1 : 0.5, 6);
   });
 });

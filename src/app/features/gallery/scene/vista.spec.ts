@@ -1,4 +1,4 @@
-import { FIRST_WORK_STOP } from "./film";
+import { FIRST_WORK_STOP } from "./layout";
 import { exitStop, hallProgress, vistaLevel } from "./vista";
 
 describe("closing view", () => {

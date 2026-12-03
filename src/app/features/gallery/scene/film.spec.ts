@@ -1,4 +1,5 @@
-import { FILM_REACH, filmPlacement, filmShouldPlay, FIRST_WORK_STOP } from "./film";
+import { FILM_REACH, filmPlacement, filmShouldPlay } from "./film";
+import { FIRST_WORK_STOP } from "./layout";
 import { SceneWork } from "./gallery-view";
 
 const work = (slug: string, film?: string): SceneWork => ({

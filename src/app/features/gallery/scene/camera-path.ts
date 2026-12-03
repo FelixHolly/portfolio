@@ -1,5 +1,4 @@
 import { CatmullRomCurve3, MathUtils, PerspectiveCamera, Vector3 } from "three";
-import { FIRST_WORK_STOP } from "./film";
 import { PageFraming } from "./gallery-view";
 import {
   DESK,
@@ -7,6 +6,7 @@ import {
   DOOR_XS,
   EYE,
   fieldOfView,
+  FIRST_WORK_STOP,
   HANG_Z,
   EXIT_X,
   LECTERN,

@@ -197,7 +197,7 @@ export class Dust {
   }
 
   /** Resets the idle time; call on pointer movement, scroll or key press. */
-  stir(): void {
+  resetIdle(): void {
     this.idle = 0;
   }
 

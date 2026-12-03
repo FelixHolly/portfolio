@@ -1,9 +1,9 @@
 import { Box3, Ray, Vector3 } from "three";
-import { FIRST_WORK_STOP } from "./film";
 import {
   DESK,
   DOOR,
   DOOR_XS,
+  FIRST_WORK_STOP,
   HALF_DEPTH,
   HANG_Z,
   LECTERN,
@@ -24,12 +24,12 @@ export interface PieceTarget {
   stop: number;
   box: Box3;
   /** Tested as the ellipsoid inscribed in the box instead of the box itself. */
-  round?: boolean;
+  isRound?: boolean;
   /**
    * Viewed from further along the building rather than from across the room, so its highlight
    * goes on its +X side.
    */
-  endOn?: boolean;
+  isViewedEndOn?: boolean;
 }
 
 /** A rectangle on the hanging wall, by its centre and size. */
@@ -105,7 +105,7 @@ export function pieceTargets(
   const stand = floorBox(STAND.x, STAND.z, STAND_BOX.halfDepth, STAND.half, STAND_BOX.height);
 
   return [
-    { stop: 0, box: statue, round: true },
+    { stop: 0, box: statue, isRound: true },
     { stop: 1, box: wallBox(PORTRAIT, FRAME_MARGIN) },
     ...plaques,
     ...frames,
@@ -113,7 +113,7 @@ export function pieceTargets(
     ...(nameBoard ? [{ stop: visitorsBook, box: wallBox(nameBoard) }] : []),
     { stop: visitorsBook + 1, box: desk },
     { stop: visitorsBook + 1, box: wallBox(LETTERBOX) },
-    ...(hasStand ? [{ stop: visitorsBook + 2, box: stand, endOn: true }] : []),
+    ...(hasStand ? [{ stop: visitorsBook + 2, box: stand, isViewedEndOn: true }] : []),
   ];
 }
 
@@ -164,7 +164,7 @@ export function stopHit(
   let nearest = Infinity;
   let stop: number | null = null;
   for (const target of targets) {
-    const distance = target.round
+    const distance = target.isRound
       ? distanceToEllipsoid(ray, target.box)
       : distanceToBox(ray, target.box);
     if (distance < nearest) {
@@ -180,7 +180,7 @@ export function stopHit(
 const HIGHLIGHT_FADE_S = 0.15;
 
 /** Highlight level per stop, 0 to 1. Only the pointed stop rises; the others fade out. */
-export class PointedLevels {
+export class HighlightLevels {
   private readonly levels = new Map<number, number>();
   private pointed: number | null = null;
 

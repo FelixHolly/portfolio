@@ -1,9 +1,9 @@
 import {
-  casing,
+  buildCasing,
+  buildDoorReveal,
   doorOpening,
-  doorReveal,
   Fabric,
-  GILT,
+  GILT_PLACEHOLDER,
   Opening,
   ROOM_WALLS,
   STONE,
@@ -20,7 +20,7 @@ import {
   roomSpans,
   WALL_HEIGHT,
 } from "./layout";
-import { lifted, scaled, Sinking, Step, Tone, WallFace } from "./stonework";
+import { corniceTone, PanelRecess, ProfilePoint, scaled, Tone, WallFace } from "./stonework";
 
 /** Interior depth of the enfilade along z. */
 const ROOM_DEPTH = HALF_DEPTH * 2;
@@ -38,7 +38,7 @@ const WAINSCOT = {
   maxPanelRatio: 6.5,
   maxTallPanelRatio: 1.25,
 } as const;
-const SUNK_PANEL: Sinking = { depth: 0.018, slope: 0.026 };
+const SUNK_PANEL: PanelRecess = { depth: 0.018, slope: 0.026 };
 /** Gilded picture rail below the cornice on the two long walls: height, thickness, projection. */
 const PICTURE_RAIL = { y: 4.5, height: 0.03, proud: 0.022 } as const;
 /** End window: its pane columns and rows while it has plain glass, and the sill's thickness. */
@@ -110,7 +110,7 @@ function wainscot(face: WallFace, from: number, to: number, wall: Tone, height: 
 }
 
 /** Cornice profile as (projection, height) steps from the wall up to the ceiling. */
-function corniceOutline(): Step[] {
+function corniceOutline(): ProfilePoint[] {
   const foot = WALL_HEIGHT - CORNICE.drop;
   return [
     [0, foot],
@@ -146,8 +146,8 @@ function piercedWall(
   face.rect(left, right, opening.height, WALL_HEIGHT, 0, wall);
   wainscot(face, 0, left - DOOR_CASING.width, wall, dado);
   wainscot(face, right + DOOR_CASING.width, ROOM_DEPTH, wall, dado);
-  face.sweep(0, ROOM_DEPTH, corniceOutline(), lifted(wall, CORNICE_LIFT));
-  casing(face, gilt, opening);
+  face.sweep(0, ROOM_DEPTH, corniceOutline(), corniceTone(wall, CORNICE_LIFT));
+  buildCasing(face, gilt, opening);
 }
 
 /**
@@ -230,7 +230,7 @@ function buildRoom({ masonry, plaster, gilt }: Fabric, span: RoomSpan, index: nu
     const face = new WallFace(masonry, x, z, normal);
     face.rect(0, length, 0, WALL_HEIGHT, 0, wall);
     wainscot(face, 0, length, wall, dado);
-    face.sweep(0, length, corniceOutline(), lifted(wall, CORNICE_LIFT));
+    face.sweep(0, length, corniceOutline(), corniceTone(wall, CORNICE_LIFT));
     const { y, height, proud } = PICTURE_RAIL;
     new WallFace(gilt, x, z, normal).block(
       0,
@@ -239,7 +239,7 @@ function buildRoom({ masonry, plaster, gilt }: Fabric, span: RoomSpan, index: nu
       y + height / 2,
       0,
       proud,
-      GILT
+      GILT_PLACEHOLDER
     );
   }
 
@@ -264,5 +264,5 @@ function buildRoom({ masonry, plaster, gilt }: Fabric, span: RoomSpan, index: nu
 
 export function buildRooms(fabric: Fabric): void {
   roomSpans().forEach((span, index) => buildRoom(fabric, span, index));
-  for (const x of DOOR_XS) doorReveal(fabric.masonry, x);
+  for (const x of DOOR_XS) buildDoorReveal(fabric.masonry, x);
 }

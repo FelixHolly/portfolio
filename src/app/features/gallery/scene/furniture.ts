@@ -17,8 +17,8 @@ import {
   Vector2,
 } from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { glow } from "./atmosphere";
-import { Palette, slab } from "./building";
+import { glowMaterial } from "./atmosphere";
+import { boxMesh, Palette } from "./building";
 import { DESK, HANG_Z, LECTERN, LETTERBOX, STAND } from "./layout";
 import { lampshadeTexture } from "./textures";
 
@@ -168,7 +168,7 @@ function prism(
 
 /** A soft shadow painted on the floor, where a real one would need a shadow map for every lamp. */
 function contactShadow(width: number, depth: number, strength: number): Mesh {
-  const material = glow("pool", strength);
+  const material = glowMaterial("pool", strength);
   material.blending = NormalBlending;
   material.uniforms["tint"].value.set(0x000000);
   const shadow = new Mesh(new PlaneGeometry(width, depth), material);
@@ -247,8 +247,8 @@ function buildOpenBook(palette: Palette): Group {
     book.add(pages, written);
   }
 
-  const ribbon = slab(0.009, 0.002, depth + 0.05, 0, pageRise(0) + 0.002, 0.025, palette.gold);
-  book.add(slab(page * 2 + 0.036, 0.014, depth + 0.024, 0, -0.007, 0, palette.dark), ribbon);
+  const ribbon = boxMesh(0.009, 0.002, depth + 0.05, 0, pageRise(0) + 0.002, 0.025, palette.gold);
+  book.add(boxMesh(page * 2 + 0.036, 0.014, depth + 0.024, 0, -0.007, 0, palette.dark), ribbon);
   return book;
 }
 
@@ -278,7 +278,7 @@ function buildLecternTop(palette: Palette): Group {
   return top;
 }
 
-export function lectern(palette: Palette, towards: { x: number; z: number }): Group {
+export function buildLectern(palette: Palette, towards: { x: number; z: number }): Group {
   const group = groupFacing(LECTERN, towards);
   const column = buildLecternColumn(palette);
   const top = buildLecternTop(palette);
@@ -347,14 +347,14 @@ function buildDeskTop(palette: Palette): Mesh[] {
   const blotter = { width: 1.04, depth: 0.5, rule: 0.03 };
   const parts = [
     top,
-    slab(blotter.width, 0.0012, blotter.depth, 0, DESK_TOP + 0.0002, 0.02, leather),
+    boxMesh(blotter.width, 0.0012, blotter.depth, 0, DESK_TOP + 0.0002, 0.02, leather),
   ];
   for (const side of [-1, 1]) {
     const across = blotter.width - blotter.rule * 2;
     const down = blotter.depth - blotter.rule * 2;
     parts.push(
-      slab(across, 0.0004, 0.004, 0, DESK_TOP + 0.001, 0.02 + (side * down) / 2, palette.gold),
-      slab(0.004, 0.0004, down, (side * across) / 2, DESK_TOP + 0.001, 0.02, palette.gold)
+      boxMesh(across, 0.0004, 0.004, 0, DESK_TOP + 0.001, 0.02 + (side * down) / 2, palette.gold),
+      boxMesh(0.004, 0.0004, down, (side * across) / 2, DESK_TOP + 0.001, 0.02, palette.gold)
     );
   }
   return parts;
@@ -405,7 +405,7 @@ function buildDeskDrawer(palette: Palette): Mesh[] {
   const recessHeight = DESK_APRON.height - 0.016;
   const panelHeight = DESK_APRON.height - 0.032;
   return [
-    slab(0.596, recessHeight, 0.004, 0, DESK_APRON_Y, front - 0.001, palette.dark),
+    boxMesh(0.596, recessHeight, 0.004, 0, DESK_APRON_Y, front - 0.001, palette.dark),
     plank(0.58, panelHeight, 0.014, 0, DESK_APRON_Y, front + 0.003, palette, "x", 0.004),
     pull,
   ];
@@ -444,7 +444,7 @@ function buildDeskItems(palette: Palette): Object3D[] {
   return [inkwell, pen, lamp];
 }
 
-export function writingDesk(palette: Palette, towards: { x: number; z: number }): Group {
+export function buildWritingDesk(palette: Palette, towards: { x: number; z: number }): Group {
   const group = groupFacing(DESK, towards);
   group.add(
     contactShadow(2.4, 1.7, 0.5),
@@ -524,7 +524,7 @@ function buildDeskLamp(palette: Palette): Group {
   const finial = new Mesh(new SphereGeometry(0.011, 8, 6), palette.gold);
   finial.position.y = foot + height + 0.022;
 
-  const pool = new Mesh(new PlaneGeometry(1.1, 0.8), glow("pool", 0.5));
+  const pool = new Mesh(new PlaneGeometry(1.1, 0.8), glowMaterial("pool", 0.5));
   pool.rotation.x = -Math.PI / 2;
   pool.position.set(0.22, 0.008, 0.14);
 
@@ -613,11 +613,11 @@ function buildProppedCatalogue(palette: Palette): Group {
   cover.name = "cover";
   propped.add(
     cover,
-    slab(0.13, height * 0.8, 0.005, 0, height * 0.42, -thick / 2 - 0.0025, palette.brass)
+    boxMesh(0.13, height * 0.8, 0.005, 0, height * 0.42, -thick / 2 - 0.0025, palette.brass)
   );
   rest.add(
-    slab(width + 0.03, 0.008, 0.13, 0, 0.004, -0.01, palette.brass),
-    slab(width + 0.03, 0.022, 0.008, 0, 0.015, 0.045, palette.gold),
+    boxMesh(width + 0.03, 0.008, 0.13, 0, 0.004, -0.01, palette.brass),
+    boxMesh(width + 0.03, 0.022, 0.008, 0, 0.015, 0.045, palette.gold),
     propped
   );
   return rest;
@@ -627,7 +627,7 @@ function buildProppedCatalogue(palette: Palette): Group {
  * The table by the exit with a stack of catalogues and one copy propped up on a brass rest. The
  * propped copy is named "cover" so that its lettering can be added once the fonts are loaded.
  */
-export function catalogueStand(palette: Palette): Group {
+export function buildCatalogueStand(palette: Palette): Group {
   const group = new Group();
   group.position.set(STAND.x, 0, STAND.z);
   // Front faces +x, towards the camera looking back from the end of the room
@@ -673,15 +673,15 @@ function buildLetterboxDoor(palette: Palette, face: number): Mesh[] {
   const innerHeight = door.height - door.bar * 2 + 0.004;
   const stileHeight = door.height - door.bar * 2;
   const parts = [
-    slab(door.width + 0.012, door.height + 0.012, 0.002, 0, door.y, face + 0.001, palette.dark),
-    slab(innerWidth, innerHeight, 0.003, 0, door.y, face + 0.0015, palette.brass),
+    boxMesh(door.width + 0.012, door.height + 0.012, 0.002, 0, door.y, face + 0.001, palette.dark),
+    boxMesh(innerWidth, innerHeight, 0.003, 0, door.y, face + 0.0015, palette.brass),
     board(door.width, door.bar, door.proud, 0, door.y + railY, proud, palette.gold, 0.004),
     board(door.width, door.bar, door.proud, 0, door.y - railY, proud, palette.gold, 0.004),
     board(door.bar, stileHeight, door.proud, -stileX, door.y, proud, palette.gold, 0.004),
     board(door.bar, stileHeight, door.proud, stileX, door.y, proud, palette.gold, 0.004),
     escutcheon,
     keyhole,
-    slab(0.004, 0.014, 0.002, 0.13, door.y - 0.006, face + 0.0065, palette.dark),
+    boxMesh(0.004, 0.014, 0.002, 0.13, door.y - 0.006, face + 0.0065, palette.dark),
   ];
 
   for (const y of [door.y + 0.085, door.y - 0.085]) {
@@ -693,7 +693,7 @@ function buildLetterboxDoor(palette: Palette, face: number): Mesh[] {
 }
 
 /** A brass letterbox on the wall above the writing desk; its lettering is added later. */
-export function letterbox(palette: Palette): Group {
+export function buildLetterbox(palette: Palette): Group {
   const { width, height, depth, slotRise } = LETTERBOX;
   const face = depth / 2;
   const group = new Group();
@@ -709,13 +709,13 @@ export function letterbox(palette: Palette): Group {
   roof.position.set(0, height / 2 + 0.028, 0.03);
 
   group.add(
-    slab(width + 0.05, height + 0.05, 0.012, 0, 0, -face + 0.006, palette.gold),
+    boxMesh(width + 0.05, height + 0.05, 0.012, 0, 0, -face + 0.006, palette.gold),
     board(width, height, depth, 0, 0, 0, palette.brass, 0.014, 2),
     board(width + 0.07, 0.03, depth + 0.05, 0, height / 2 + 0.014, 0.025, palette.gold, 0.008),
     roof,
     board(width + 0.04, 0.026, depth + 0.03, 0, -height / 2 - 0.012, 0.015, palette.gold, 0.008),
     board(0.5, 0.12, 0.01, 0, slotRise + 0.018, face + 0.004, palette.gold, 0.004),
-    slab(0.42, 0.03, 0.004, 0, slotRise, face + 0.0085, palette.dark),
+    boxMesh(0.42, 0.03, 0.004, 0, slotRise, face + 0.0085, palette.dark),
     buildLetterboxFlap(palette, face),
     ...buildLetterboxDoor(palette, face)
   );

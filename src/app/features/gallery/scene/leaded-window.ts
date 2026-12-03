@@ -160,7 +160,7 @@ export class LeadedWindow {
     this.objects = [this.glass, this.light];
   }
 
-  glaze(year: ContributionYear): void {
+  setYear(year: ContributionYear): void {
     // Only once: the texture size is fixed on first upload, and another year may have more weeks
     if (this.isGlazed) return;
     const tints = panes(year).map((week) =>

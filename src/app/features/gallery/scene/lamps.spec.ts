@@ -14,8 +14,7 @@ import {
 import { createPalette, Palette } from "./building";
 import { buildPoses, buildWaypoints, CameraPath, Pose } from "./camera-path";
 import { framedPicture, letteredBoard, pictureLight } from "./exhibits";
-import { FIRST_WORK_STOP } from "./film";
-import { writingDesk } from "./furniture";
+import { buildWritingDesk } from "./furniture";
 import { MID_LINE, OPEN_BAND, SceneWork } from "./gallery-view";
 import {
   LAMP_OFF_LEVEL,
@@ -32,6 +31,7 @@ import {
   DESK,
   DOOR_XS,
   END_WALL_X,
+  FIRST_WORK_STOP,
   HANG_Z,
   LECTERN,
   pieceSlots,
@@ -549,7 +549,7 @@ describe("Lamps", () => {
       scene.add(group);
       return fitting;
     });
-    desk = writingDesk(palette, { x: DESK.x + 1.2, z: 0.4 });
+    desk = buildWritingDesk(palette, { x: DESK.x + 1.2, z: 0.4 });
     scene.add(desk);
 
     lamps = new Lamps(plan, lit);

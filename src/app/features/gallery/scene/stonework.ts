@@ -6,14 +6,16 @@ export type Tone = readonly [r: number, g: number, b: number];
 /** One tone for a whole quad, or one per vertex. */
 export type Tones = Tone | readonly [Tone, Tone, Tone, Tone];
 /** A vertex of a moulding profile: distance out from the wall, and height. */
-export type Step = readonly [off: number, y: number];
+export type ProfilePoint = readonly [off: number, y: number];
 /** A point on a wall face: distance along it, distance out from it, and height. */
 export type WallPoint = readonly [run: number, off: number, y: number];
 /**
  * Color of a swept moulding: one tone, or a function of each profile segment that returns one
  * tone or a tone for each of its two edges.
  */
-export type Paint = Tone | ((low: Step, high: Step) => Tone | readonly [low: Tone, high: Tone]);
+export type Paint =
+  | Tone
+  | ((low: ProfilePoint, high: ProfilePoint) => Tone | readonly [low: Tone, high: Tone]);
 
 export function tone(hex: number, scale = 1): Tone {
   const { r, g, b } = new Color(hex);
@@ -40,14 +42,18 @@ function isTone(tones: Tone | readonly Tone[]): tones is Tone {
  * Cornice paint that brightens segments facing down and out by `lift`. They only receive bounce
  * light from the floor and would otherwise render as one black band.
  */
-export function lifted(base: Tone, lift: number): Paint {
+export function corniceTone(base: Tone, lift: number): Paint {
   return ([lowOff, lowY], [highOff, highY]) => {
     const facesDownAndOut = highOff > lowOff && highY > lowY;
     return scaled(base, facesDownAndOut ? lift : 1);
   };
 }
 
-function edgeTones(paint: Paint, low: Step, high: Step): readonly [low: Tone, high: Tone] {
+function edgeTones(
+  paint: Paint,
+  low: ProfilePoint,
+  high: ProfilePoint
+): readonly [low: Tone, high: Tone] {
   const tones = typeof paint === "function" ? paint(low, high) : paint;
   return isTone(tones) ? [tones, tones] : tones;
 }
@@ -115,7 +121,7 @@ export class Stonework {
 }
 
 /** A recessed panel: depth behind the surrounding face, and width of the bevel down to it. */
-export interface Sinking {
+export interface PanelRecess {
   depth: number;
   slope: number;
 }
@@ -165,7 +171,7 @@ export class WallFace {
    * Extrudes a moulding profile along the wall. The profile runs from its foot outward, up and
    * back to the wall, so that every segment faces the room.
    */
-  sweep(from: number, to: number, outline: readonly Step[], paint: Paint): void {
+  sweep(from: number, to: number, outline: readonly ProfilePoint[], paint: Paint): void {
     for (let step = 0; step < outline.length - 1; step++) {
       const [low, high] = [outline[step], outline[step + 1]];
       const [lowTone, highTone] = edgeTones(paint, low, high);
@@ -234,7 +240,7 @@ export class WallFace {
     bottom: number,
     top: number,
     off: number,
-    { depth, slope }: Sinking,
+    { depth, slope }: PanelRecess,
     tint: Tone
   ): void {
     const [left, right, low, high, back] = [
@@ -301,7 +307,7 @@ export function ringSweep(
   stone: Stonework,
   round: Round,
   turns: readonly number[],
-  outline: readonly Step[],
+  outline: readonly ProfilePoint[],
   paint: Paint
 ): void {
   for (let step = 0; step < outline.length - 1; step++) {

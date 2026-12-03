@@ -30,7 +30,13 @@ import { FramedPicture, framedPicture, hang, letteredBoard, pictureLight } from 
 import { filmPlacement, FilmPlacement, filmShouldPlay } from "./film";
 import { FilmScreen } from "./film-screen";
 import { FloorMirror } from "./floor-mirror";
-import { CATALOGUE, catalogueStand, lectern, letterbox, writingDesk } from "./furniture";
+import {
+  buildCatalogueStand,
+  buildLectern,
+  buildLetterbox,
+  buildWritingDesk,
+  CATALOGUE,
+} from "./furniture";
 import {
   GalleryView,
   GalleryViewOptions,
@@ -62,7 +68,7 @@ import { partitionWalls, pieceTargets, PieceTarget, stopHit, WallRect } from "./
 import { hangPortrait, portraitMaterial } from "./portrait";
 import { QUALITY_LADDER, QualityController, QualityTier } from "../../../shared/scene/quality";
 import { ShaderWarmup } from "./shader-warmup";
-import { Post } from "./post";
+import { EnvelopeFlight } from "./envelope-flight";
 import {
   catalogueCoverTexture,
   coverFit,
@@ -172,7 +178,7 @@ export class GalleryScene implements GalleryView {
   private readonly filmPlacement?: FilmPlacement;
 
   private path!: CameraPath;
-  private envelopeFlight!: Post;
+  private envelopeFlight!: EnvelopeFlight;
   private film?: FilmScreen;
   private targets: PieceTarget[] = [];
   private pointedLight!: PointedLight;
@@ -255,7 +261,7 @@ export class GalleryScene implements GalleryView {
 
     this.lights.setStatueShadow(this.quality.tier.statueShadow);
     this.mirror.enabled = this.quality.allowsCostlyEffects;
-    this.palette.gold.glints = this.quality.allowsCostlyEffects;
+    this.palette.gold.sheenEnabled = this.quality.allowsCostlyEffects;
     this.resize({ labelShare: 0, statueBand: OPEN_BAND, vistaLine: MID_LINE });
     // A blocking first render would freeze the page for most of a second while shaders compile
     this.renderer.compileAsync(this.scene, this.camera).finally(() => {
@@ -267,7 +273,7 @@ export class GalleryScene implements GalleryView {
   setProgress(progress: number, destination = progress): void {
     this.target = progress;
     this.destination = destination;
-    this.dust.stir();
+    this.dust.resetIdle();
     this.loadPictures();
     this.invalidate();
   }
@@ -285,7 +291,7 @@ export class GalleryScene implements GalleryView {
   setPointer(x: number, y: number): void {
     if (this.options.reducedMotion) return;
     this.lookTarget.set(x, y);
-    this.dust.stir();
+    this.dust.resetIdle();
     this.invalidate();
   }
 
@@ -348,7 +354,7 @@ export class GalleryScene implements GalleryView {
     // A frame takes several render calls; with autoReset on, info would count only the last one
     this.renderer.info.autoReset = !report;
     // The floor reflection is off while the wireframe is shown, to keep the frame cost down
-    this.mirror.resting = !!report;
+    this.mirror.paused = !!report;
     this.quality.skipNextFrames();
     this.invalidate();
   }
@@ -605,7 +611,7 @@ export class GalleryScene implements GalleryView {
   private applyQuality(tier: QualityTier): void {
     sessionQualityTier = tier;
     this.mirror.enabled = tier.reflections;
-    this.palette.gold.glints = tier.reflections;
+    this.palette.gold.sheenEnabled = tier.reflections;
     const [width, height] = this.canvasSize();
     const ratio = this.targetPixelRatio(width, height);
     if (ratio !== this.renderer.getPixelRatio()) {
@@ -705,17 +711,17 @@ export class GalleryScene implements GalleryView {
     const visitorsBookView = poses[this.exit - 2].position;
     const deskView = poses[this.exit - 1].position;
 
-    const desk = writingDesk(this.palette, deskView);
-    this.envelopeFlight = new Post(this.palette, desk);
+    const desk = buildWritingDesk(this.palette, deskView);
+    this.envelopeFlight = new EnvelopeFlight(this.palette, desk);
     this.portrait.group.add(pictureLight(this.portrait.slot, this.palette));
     this.scene.add(
       this.portrait.group,
-      lectern(this.palette, visitorsBookView),
+      buildLectern(this.palette, visitorsBookView),
       desk,
-      letterbox(this.palette),
+      buildLetterbox(this.palette),
       this.envelopeFlight.envelope
     );
-    if (hasStand) this.scene.add(catalogueStand(this.palette));
+    if (hasStand) this.scene.add(buildCatalogueStand(this.palette));
   }
 
   private hangWorks(): void {
@@ -865,7 +871,7 @@ export class GalleryScene implements GalleryView {
   private async glazeEndWindow(lettering: Promise<void>): Promise<void> {
     const year = await this.options.contributions;
     if (this.isDisposed || !year) return;
-    this.endWindow.glaze(year);
+    this.endWindow.setYear(year);
     this.invalidate();
 
     // If lettering failed, the window is left without its plaque

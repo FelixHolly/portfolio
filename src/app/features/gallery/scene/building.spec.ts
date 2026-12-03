@@ -1,5 +1,5 @@
 import { BufferGeometry, Intersection, Mesh, Raycaster, Vector3 } from "three";
-import { Corner, corners, luminance } from "./corners";
+import { luminance, Vertex, vertices } from "./corners";
 import { buildArchitecture, createPalette, Palette } from "./building";
 import { STONE } from "./fabric";
 import {
@@ -35,8 +35,8 @@ describe("buildArchitecture", () => {
   let masonry: Part[];
   let plaster: Part[];
   let gilt: Part;
-  let stone: Corner[];
-  let painted: Corner[];
+  let stone: Vertex[];
+  let painted: Vertex[];
   let meshes: number;
 
   beforeAll(() => {
@@ -46,8 +46,8 @@ describe("buildArchitecture", () => {
     masonry = [named("hall-masonry"), named("rooms-masonry")];
     plaster = [named("hall-plaster"), named("rooms-plaster")];
     gilt = named("gilt");
-    stone = masonry.flatMap((part) => corners(part.geometry));
-    painted = plaster.flatMap((part) => corners(part.geometry));
+    stone = masonry.flatMap((part) => vertices(part.geometry));
+    painted = plaster.flatMap((part) => vertices(part.geometry));
     meshes = 0;
     building.traverse((object) => {
       if ((object as Mesh).isMesh) meshes += 1;
@@ -254,7 +254,7 @@ describe("buildArchitecture", () => {
   });
 
   describe("the hall", () => {
-    const inHall = (corner: Corner) =>
+    const inHall = (corner: Vertex) =>
       corner.at.x < ROTUNDA.x + ROTUNDA.radius - 0.01 ||
       Math.hypot(corner.at.x - ROTUNDA.x, corner.at.z) < ROTUNDA.radius - 1;
     const fromAxis = (at: Vector3) => Math.hypot(at.x - ROTUNDA.x, at.z);
@@ -351,7 +351,7 @@ describe("buildArchitecture", () => {
 
   describe("the gilt", () => {
     it("runs a gilt line below the cornice along both long walls of every room", () => {
-      const lines = corners(gilt.geometry).filter(({ at }) => at.y > DOOR.height + 1);
+      const lines = vertices(gilt.geometry).filter(({ at }) => at.y > DOOR.height + 1);
 
       for (const span of roomSpans()) {
         for (const side of [-1, 1]) {
@@ -366,7 +366,7 @@ describe("buildArchitecture", () => {
     });
 
     it("adds a gilt fillet close to the opening on both faces of every door", () => {
-      const fillets = corners(gilt.geometry).filter(({ at }) => at.y < DOOR.height + 0.1);
+      const fillets = vertices(gilt.geometry).filter(({ at }) => at.y < DOOR.height + 0.1);
 
       for (const x of DOOR_XS) {
         for (const face of [-1, 1]) {

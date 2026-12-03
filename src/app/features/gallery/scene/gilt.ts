@@ -34,11 +34,11 @@ export class Gilt extends MeshStandardMaterial {
   }
 
   /** Enables the sheen; turned off on lower quality tiers. */
-  set glints(enabled: boolean) {
+  set sheenEnabled(enabled: boolean) {
     this.sheen.value = enabled ? SHEEN : 0;
   }
 
-  get glints(): boolean {
+  get sheenEnabled(): boolean {
     return this.sheen.value > 0;
   }
 

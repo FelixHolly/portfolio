@@ -1,4 +1,4 @@
-import { GlideOutcome, GlideInterruptFilter, ScrollGlide } from "./scroll-glide";
+import { GlideInterruptFilter, GlideOutcome, ScrollGlide } from "./scroll-glide";
 
 interface RunningGlide {
   target: () => number;
@@ -57,7 +57,7 @@ export class FakeScrollGlide implements Pick<ScrollGlide, "active" | "to" | "can
     await Promise.resolve();
   }
 
-  /** Returns the running glide's GlideInterruptFilter result for `event`, or false without a callback. */
+  /** Applies the running glide's GlideInterruptFilter to `event`; false when it has none. */
   isExempt(event: Event): boolean {
     return this.runningGlide().isExempt?.(event) ?? false;
   }

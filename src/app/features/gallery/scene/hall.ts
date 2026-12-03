@@ -1,23 +1,23 @@
-import { casing, doorOpening, Fabric, STONE } from "./fabric";
+import { buildCasing, doorOpening, Fabric, STONE } from "./fabric";
 import {
   DOME,
   DOOR,
   DOOR_CASING,
   DOOR_XS,
   HALF_DEPTH,
-  HALL_DOOR_TURN,
+  HALL_DOOR_HALF_ANGLE,
   HALL_FACES,
-  hallTurn,
+  hallWallAngle,
   ROTUNDA,
   WALL_THICKNESS,
 } from "./layout";
 import {
   blend,
-  lifted,
+  corniceTone,
+  ProfilePoint,
   ringSweep,
   Round,
   scaled,
-  Step,
   Stonework,
   Tone,
   tone,
@@ -29,7 +29,7 @@ const HALL: Round = { x: ROTUNDA.x, radius: ROTUNDA.radius };
 const PORTAL_PROUD = 0.2;
 /** Number of facets in the wall section above the door. */
 const OVER_DOOR_FACETS = 4;
-const SKIRTING: readonly Step[] = [
+const SKIRTING: readonly ProfilePoint[] = [
   [0.05, 0],
   [0.05, 0.2],
   [0, 0.26],
@@ -77,11 +77,11 @@ function wallTone(y: number): Tone {
 
 /** Facet angles of the drum wall, and of the wall section above the door. */
 function drumAngles(): { wall: number[]; door: number[] } {
-  const wall = Array.from({ length: HALL_FACES + 1 }, (_, face) => hallTurn(face));
+  const wall = Array.from({ length: HALL_FACES + 1 }, (_, face) => hallWallAngle(face));
   const end = wall[HALL_FACES];
   const door = Array.from(
     { length: OVER_DOOR_FACETS + 1 },
-    (_, step) => end + (step / OVER_DOOR_FACETS) * HALL_DOOR_TURN * 2
+    (_, step) => end + (step / OVER_DOOR_FACETS) * HALL_DOOR_HALF_ANGLE * 2
   );
   return { wall, door };
 }
@@ -93,7 +93,7 @@ function buildDrum(masonry: Stonework): void {
   const courses = [0, DOOR.height, head * 0.55, head * 0.8, head];
 
   for (let course = 0; course < courses.length - 1; course++) {
-    const band: Step[] = [
+    const band: ProfilePoint[] = [
       [0, courses[course]],
       [0, courses[course + 1]],
     ];
@@ -103,11 +103,12 @@ function buildDrum(masonry: Stonework): void {
   }
 
   // The skirting stops at the portal's plinth blocks so that its ends do not show in the doorway
-  const beside = Math.asin((DOOR.width / 2 + DOOR_CASING.width) / ROTUNDA.radius) - HALL_DOOR_TURN;
+  const beside =
+    Math.asin((DOOR.width / 2 + DOOR_CASING.width) / ROTUNDA.radius) - HALL_DOOR_HALF_ANGLE;
   const skirted = [wall[0] + beside, ...wall.slice(1, -1), wall[HALL_FACES] - beside];
   ringSweep(masonry, HALL, skirted, SKIRTING, scaled(STONE.wall, 0.5));
 
-  const outline: Step[] = [
+  const outline: ProfilePoint[] = [
     [0, head],
     [0.07, head],
     [0.07, head + 0.14],
@@ -120,7 +121,7 @@ function buildDrum(masonry: Stonework): void {
     [0, DOME_FOOT],
   ];
   // Based on the darkest wall tone so that the cornice stays dark behind the title
-  ringSweep(masonry, HALL, [...wall, ...door.slice(1)], outline, lifted(wallTone(head), 2));
+  ringSweep(masonry, HALL, [...wall, ...door.slice(1)], outline, corniceTone(wallTone(head), 2));
 }
 
 function buildDome(plaster: Stonework): void {
@@ -130,11 +131,11 @@ function buildDome(plaster: Stonework): void {
   );
   const crown = Math.acos(DOME.oculus / ROTUNDA.radius);
   const rise = (ROTUNDA.height - DOME_FOOT) / Math.sin(crown);
-  const rings: Step[] = Array.from({ length: DOME_FACES.rings + 1 }, (_, ring) => {
+  const rings: ProfilePoint[] = Array.from({ length: DOME_FACES.rings + 1 }, (_, ring) => {
     const lean = (ring / DOME_FACES.rings) * crown;
     return [ROTUNDA.radius * (1 - Math.cos(lean)), DOME_FOOT + rise * Math.sin(lean)];
   });
-  const share = ([, y]: Step) => Math.asin(Math.min((y - DOME_FOOT) / rise, 1)) / crown;
+  const share = ([, y]: ProfilePoint) => Math.asin(Math.min((y - DOME_FOOT) / rise, 1)) / crown;
   ringSweep(plaster, HALL, turns, rings, (low, high) => [
     domeTone(share(low)),
     domeTone(share(high)),
@@ -142,7 +143,7 @@ function buildDome(plaster: Stonework): void {
 
   const [reach, top] = [DOME.oculus + 0.1, ROTUNDA.height + NECK.height];
   const oculus = { x: ROTUNDA.x, radius: DOME.oculus };
-  const neck: Step[] = [
+  const neck: ProfilePoint[] = [
     [0, ROTUNDA.height],
     [0, top],
   ];
@@ -163,7 +164,7 @@ export function buildHall({ masonry, plaster, gilt }: Fabric): void {
   const face = DOOR_XS[0] - WALL_THICKNESS / 2;
   // Wall stone rather than trim stone: a lighter casing would stand out behind the statue
   const opening = doorOpening(PORTAL_PROUD, scaled(STONE.wall, 1.12));
-  casing(
+  buildCasing(
     new WallFace(masonry, face, -HALF_DEPTH, [-1, 0]),
     new WallFace(gilt, face, -HALF_DEPTH, [-1, 0]),
     opening

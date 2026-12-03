@@ -1,6 +1,6 @@
 import { BufferGeometry, Vector3 } from "three";
 
-export interface Corner {
+export interface Vertex {
   at: Vector3;
   normal: Vector3;
   /** Linear RGB; black when the geometry has no color attribute. */
@@ -13,7 +13,7 @@ export function luminance([r, g, b]: readonly [number, number, number]): number 
 }
 
 /** Every vertex of a non-indexed geometry, rounded to five decimals to absorb float32 error. */
-export function corners(geometry: BufferGeometry): Corner[] {
+export function vertices(geometry: BufferGeometry): Vertex[] {
   const position = geometry.getAttribute("position");
   const normal = geometry.getAttribute("normal");
   const color = geometry.getAttribute("color");

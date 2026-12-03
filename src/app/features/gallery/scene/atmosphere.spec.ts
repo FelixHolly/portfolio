@@ -1,11 +1,11 @@
 import { AdditiveBlending, Box3, Mesh, PlaneGeometry, ShaderMaterial, Vector3 } from "three";
-import { glow, PointedLight, RotundaAtmosphere } from "./atmosphere";
+import { glowMaterial, PointedLight, RotundaAtmosphere } from "./atmosphere";
 import { DOOR_XS, HANG_Z, ROTUNDA } from "./layout";
 import { PieceTarget } from "./picking";
 
-describe("glow", () => {
+describe("glowMaterial", () => {
   it("blends additively without depth writes", () => {
-    const material = glow("pool", 0.5);
+    const material = glowMaterial("pool", 0.5);
 
     expect(material.blending).toBe(AdditiveBlending);
     expect(material.transparent).toBeTrue();
@@ -14,24 +14,24 @@ describe("glow", () => {
   });
 
   it("defaults to zero strength", () => {
-    expect(glow("pool").uniforms["strength"].value).toBe(0);
+    expect(glowMaterial("pool").uniforms["strength"].value).toBe(0);
   });
 
   it("computes the falloff in the shader without a texture uniform", () => {
-    const material = glow("pool");
+    const material = glowMaterial("pool");
 
     expect(Object.keys(material.uniforms).sort()).toEqual(["rising", "strength", "tint"]);
     expect(material.fragmentShader).toContain("colorspace_fragment");
   });
 
   it("sets the rising uniform from the shape", () => {
-    expect(glow("pool").uniforms["rising"].value).toBe(0);
-    expect(glow("rising").uniforms["rising"].value).toBe(1);
+    expect(glowMaterial("pool").uniforms["rising"].value).toBe(0);
+    expect(glowMaterial("rising").uniforms["rising"].value).toBe(1);
   });
 
   it("gives each material its own strength uniform", () => {
-    const first = glow("pool", 0.2);
-    const second = glow("pool", 0.9);
+    const first = glowMaterial("pool", 0.2);
+    const second = glowMaterial("pool", 0.9);
 
     first.uniforms["strength"].value = 0;
 
@@ -112,7 +112,7 @@ describe("PointedLight", () => {
   });
   const statue: PieceTarget = {
     stop: 0,
-    round: true,
+    isRound: true,
     box: new Box3(new Vector3(-3.5, 1, -1), new Vector3(-1.5, 3.7, 1)),
   };
   let light: PointedLight;
@@ -192,7 +192,7 @@ describe("PointedLight for an end-on piece", () => {
   type Glow = Mesh<PlaneGeometry, ShaderMaterial>;
   const stand: PieceTarget = {
     stop: 9,
-    endOn: true,
+    isViewedEndOn: true,
     box: new Box3(new Vector3(56.3, 0, 1.6), new Vector3(56.8, 1.2, 2.2)),
   };
   const desk: PieceTarget = {

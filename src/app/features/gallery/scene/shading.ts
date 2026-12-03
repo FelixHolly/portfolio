@@ -14,9 +14,9 @@ import {
   DOOR_XS,
   END_WALL_X,
   HALF_DEPTH,
-  HALL_DOOR_TURN,
+  HALL_DOOR_HALF_ANGLE,
   HALL_FACES,
-  hallTurn,
+  hallWallAngle,
   LECTERN,
   PEDESTAL_RADIUS,
   ROTUNDA,
@@ -195,16 +195,16 @@ function addGroundShadow(shade: Shade, shadow: GroundShadow): void {
 /** Ring of shade where the round hall meets the floor, left open at the door to Room I. */
 function addHallCornerShade(shade: Shade): void {
   const { x, radius } = ROTUNDA;
-  const door = HALL_DOOR_TURN;
+  const door = HALL_DOOR_HALF_ANGLE;
   const sweep = Math.PI * 2 - door * 2;
   // 0 at the door jamb, rising to 1 one door width further round
   const doorFade = (face: number) =>
     Math.min(((Math.min(face, HALL_FACES - face) / HALL_FACES) * sweep) / (door * 2), 1);
   // Follows the wall's facets: a smoother circle would dip behind the flat faces and show stripes
   const at = (face: number, r: number, y: number): Point => [
-    x + Math.sin(hallTurn(face)) * r,
+    x + Math.sin(hallWallAngle(face)) * r,
     y,
-    Math.cos(hallTurn(face)) * r,
+    Math.cos(hallWallAngle(face)) * r,
   ];
   const { floor, foot } = CORNER_SHADE;
   const wall = radius - WALL_OFFSET;

@@ -39,11 +39,15 @@ export const END_WALL_X = 64.4;
 /** Number of flat faces in the hall's round wall, from one jamb of the Room I door to the other. */
 export const HALL_FACES = 72;
 /** Half the angle, in radians, that the Room I doorway takes out of the hall's round wall. */
-export const HALL_DOOR_TURN = Math.asin(DOOR.width / 2 / ROTUNDA.radius);
+export const HALL_DOOR_HALF_ANGLE = Math.asin(DOOR.width / 2 / ROTUNDA.radius);
 
 /** Angle of the `face`-th vertex of the hall wall, from +Z towards +X, jamb to jamb. */
-export function hallTurn(face: number): number {
-  return Math.PI / 2 + HALL_DOOR_TURN + (face / HALL_FACES) * (Math.PI * 2 - HALL_DOOR_TURN * 2);
+export function hallWallAngle(face: number): number {
+  return (
+    Math.PI / 2 +
+    HALL_DOOR_HALF_ANGLE +
+    (face / HALL_FACES) * (Math.PI * 2 - HALL_DOOR_HALF_ANGLE * 2)
+  );
 }
 
 /** Hall dome: height where it springs from the cornice, and the radius of the oculus at its top. */
@@ -137,6 +141,8 @@ export const BENCH = { x: 31.8, z: 3.45 } as const;
 export const STAND = { x: DOOR_XS[3] + WALL_THICKNESS / 2 + 0.34, z: 1.9, half: 0.31 } as const;
 /** X of the last stop: on the axis, 1 m in front of the end wall, looking back along the route. */
 export const EXIT_X = END_WALL_X - WALL_THICKNESS / 2 - 1;
+/** Index of the first work's stop, after the entrance, portrait, skills and works overview. */
+export const FIRST_WORK_STOP = 4;
 
 export interface FrameSlot {
   x: number;

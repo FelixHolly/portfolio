@@ -31,18 +31,18 @@ describe("Gilt", () => {
     expect(gilt.metalness).toBeCloseTo(0.65, 6);
   });
 
-  it("toggles the sheen uniform through the glints property", () => {
+  it("toggles the sheen uniform through the sheenEnabled property", () => {
     const gilt = new Gilt();
     const { uniforms } = compiled(gilt);
 
-    expect(gilt.glints).toBeTrue();
+    expect(gilt.sheenEnabled).toBeTrue();
     expect(uniforms["giltSheen"].value).toBe(SHEEN);
 
-    gilt.glints = false;
-    expect(gilt.glints).toBeFalse();
+    gilt.sheenEnabled = false;
+    expect(gilt.sheenEnabled).toBeFalse();
     expect(uniforms["giltSheen"].value).toBe(0);
 
-    gilt.glints = true;
+    gilt.sheenEnabled = true;
     expect(uniforms["giltSheen"].value).toBe(SHEEN);
   });
 

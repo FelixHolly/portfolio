@@ -13,7 +13,7 @@ const AT_REST = { x: 0.34, y: DESK_TOP + 0.005, z: 0.16, turn: 0.3 } as const;
 const SLOT_APPROACH = 0.14;
 
 /** The envelope on the writing desk, and its flight into the letterbox when a letter is sent. */
-export class Post {
+export class EnvelopeFlight {
   readonly envelope: Group;
   private readonly restPosition: Vector3;
   private readonly restYaw: number;

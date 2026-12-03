@@ -127,7 +127,7 @@ describe("LeadedWindow", () => {
     });
 
     it("paints one row per week with each day in the color of its level", () => {
-      leaded.glaze(YEAR);
+      leaded.setYear(YEAR);
       const canvas = glassOf(leaded).material.map?.image as HTMLCanvasElement;
 
       expect(canvas.width).toBe(7 * LEADED.across);
@@ -139,18 +139,18 @@ describe("LeadedWindow", () => {
     });
 
     it("shows the glass after glazing on any quality tier", () => {
-      leaded.glaze(YEAR);
+      leaded.setYear(YEAR);
       leaded.update(false);
 
       expect(glassOf(leaded).visible).toBeTrue();
     });
 
-    it("ignores a second glaze call", () => {
-      leaded.glaze(YEAR);
+    it("ignores a second setYear call", () => {
+      leaded.setYear(YEAR);
       const picture = glassOf(leaded).material.map!;
       const version = picture.version;
 
-      leaded.glaze({ ...YEAR, weeks: [...YEAR.weeks, [0, 0, 0, 0, 0, 0, 0]] });
+      leaded.setYear({ ...YEAR, weeks: [...YEAR.weeks, [0, 0, 0, 0, 0, 0, 0]] });
 
       expect((picture.image as HTMLCanvasElement).height).toBe(3 * LEADED.down);
       expect(picture.version).toBe(version);
@@ -163,7 +163,7 @@ describe("LeadedWindow", () => {
 
   describe("the floor light", () => {
     it("is visible only while costly effects are allowed", () => {
-      leaded.glaze(YEAR);
+      leaded.setYear(YEAR);
 
       leaded.update(true);
       expect(lightOf(leaded).visible).toBeTrue();

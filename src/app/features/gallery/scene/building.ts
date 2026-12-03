@@ -75,7 +75,7 @@ export function createPalette(): Palette {
 }
 
 /** A box mesh of the given size, centered at `x`, `y`, `z`. */
-export function slab(
+export function boxMesh(
   width: number,
   height: number,
   depth: number,
@@ -141,9 +141,9 @@ function buildRoomsFloor(palette: Palette): Mesh {
 
 function buildBench(palette: Palette): Mesh[] {
   return [
-    slab(2.4, 0.08, 0.6, BENCH.x, 0.45, BENCH.z, palette.wood),
-    slab(0.08, 0.42, 0.5, BENCH.x - 1, 0.21, BENCH.z, palette.wood),
-    slab(0.08, 0.42, 0.5, BENCH.x + 1, 0.21, BENCH.z, palette.wood),
+    boxMesh(2.4, 0.08, 0.6, BENCH.x, 0.45, BENCH.z, palette.wood),
+    boxMesh(0.08, 0.42, 0.5, BENCH.x - 1, 0.21, BENCH.z, palette.wood),
+    boxMesh(0.08, 0.42, 0.5, BENCH.x + 1, 0.21, BENCH.z, palette.wood),
   ];
 }
 

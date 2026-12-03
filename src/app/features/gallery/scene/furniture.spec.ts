@@ -1,6 +1,13 @@
 import { Box3, Group, Mesh, MeshBasicMaterial, Object3D, ShaderMaterial, Vector3 } from "three";
 import { createPalette, Palette } from "./building";
-import { CATALOGUE, catalogueStand, DESK_TOP, lectern, letterbox, writingDesk } from "./furniture";
+import {
+  buildCatalogueStand,
+  buildLectern,
+  buildLetterbox,
+  buildWritingDesk,
+  CATALOGUE,
+  DESK_TOP,
+} from "./furniture";
 import {
   DESK,
   DOOR,
@@ -14,7 +21,7 @@ import {
   WALL_THICKNESS,
 } from "./layout";
 import { pieceTargets } from "./picking";
-import { Post } from "./post";
+import { EnvelopeFlight } from "./envelope-flight";
 
 /** Half the envelope's width, thickness (seal included) and depth, as `exhibits.ts` builds it. */
 const ENVELOPE = new Vector3(0.115, 0.007, 0.08);
@@ -69,7 +76,7 @@ describe("furniture", () => {
     let piece: Group;
 
     beforeEach(() => {
-      piece = lectern(palette, reader);
+      piece = buildLectern(palette, reader);
     });
 
     it("stands on the floor at its layout position, inside Room III and clear of the walls", () => {
@@ -127,7 +134,7 @@ describe("furniture", () => {
     const top = () => piece.getObjectByName("desk-top") as Mesh;
 
     beforeEach(() => {
-      piece = writingDesk(palette, writer);
+      piece = buildWritingDesk(palette, writer);
     });
 
     it("stands on the floor at its layout position, inside Room IV and clear of the walls", () => {
@@ -161,9 +168,9 @@ describe("furniture", () => {
     });
 
     it("rests the envelope on its top without intersecting or floating", () => {
-      const post = new Post(palette, piece);
-      const rest = piece.worldToLocal(post.envelope.position.clone());
-      const underside = post.envelope.position.y - 0.003;
+      const flight = new EnvelopeFlight(palette, piece);
+      const rest = piece.worldToLocal(flight.envelope.position.clone());
+      const underside = flight.envelope.position.y - 0.003;
 
       expect(underside).toBeGreaterThanOrEqual(DESK_TOP);
       expect(underside).toBeLessThan(DESK_TOP + 0.004);
@@ -175,13 +182,13 @@ describe("furniture", () => {
       const standing = meshes(piece).filter(
         (mesh) => !painted(mesh) && box(mesh).max.y > DESK_TOP + 0.03
       );
-      const post = new Post(palette, piece);
-      post.send(0, false);
+      const flight = new EnvelopeFlight(palette, piece);
+      flight.send(0, false);
 
       expect(standing.length).toBeGreaterThan(5);
-      for (let now = 0; post.update(now); now += 25) {
+      for (let now = 0; flight.update(now); now += 25) {
         const envelope = new Box3().setFromCenterAndSize(
-          post.envelope.position,
+          flight.envelope.position,
           ENVELOPE.clone().multiplyScalar(2)
         );
         for (const mesh of standing)
@@ -251,7 +258,7 @@ describe("furniture", () => {
     const flap = () => piece.children.find((child) => child instanceof Group) as Group;
 
     beforeEach(() => {
-      piece = letterbox(palette);
+      piece = buildLetterbox(palette);
     });
 
     it("hangs on the wall above the desk with the body size from the layout", () => {
@@ -300,17 +307,17 @@ describe("furniture", () => {
     });
 
     it("lets the envelope fly from the desk into the slot without touching the flap", () => {
-      const desk = writingDesk(palette, writer);
-      const post = new Post(palette, desk);
+      const desk = buildWritingDesk(palette, writer);
+      const flight = new EnvelopeFlight(palette, desk);
       const opening = box(slot());
       const awning = box(flap());
       let entered = false;
-      post.send(0, false);
+      flight.send(0, false);
 
-      for (let now = 0; post.update(now); now += 10) {
-        const { x, y, z } = post.envelope.position;
+      for (let now = 0; flight.update(now); now += 10) {
+        const { x, y, z } = flight.envelope.position;
         const envelope = new Box3().setFromCenterAndSize(
-          post.envelope.position,
+          flight.envelope.position,
           ENVELOPE.clone().multiplyScalar(2)
         );
         expect(envelope.intersectsBox(awning)).withContext(`at ${now} ms`).toBeFalse();
@@ -323,7 +330,7 @@ describe("furniture", () => {
         }
       }
       expect(entered).toBeTrue();
-      expect(post.envelope.visible).toBeFalse();
+      expect(flight.envelope.visible).toBeFalse();
     });
 
     it("keeps the lettering band flat and empty", () => {
@@ -359,9 +366,9 @@ describe("furniture", () => {
 
   it("stays within its triangle budget and contains only meshes and groups", () => {
     const pieces = {
-      lectern: lectern(palette, reader),
-      desk: writingDesk(palette, writer),
-      letterbox: letterbox(palette),
+      lectern: buildLectern(palette, reader),
+      desk: buildWritingDesk(palette, writer),
+      letterbox: buildLetterbox(palette),
     };
     const counts = {
       lectern: triangles(pieces.lectern),
@@ -381,7 +388,7 @@ describe("furniture", () => {
   });
 });
 
-describe("catalogueStand", () => {
+describe("buildCatalogueStand", () => {
   let palette: Palette;
   let stand: Group;
   const wallFace = DOOR_XS[3] + WALL_THICKNESS / 2;
@@ -391,7 +398,7 @@ describe("catalogueStand", () => {
 
   beforeEach(() => {
     palette = createPalette();
-    stand = catalogueStand(palette);
+    stand = buildCatalogueStand(palette);
     stand.updateMatrixWorld(true);
   });
 
@@ -418,7 +425,7 @@ describe("catalogueStand", () => {
 
   it("stays inside its pointer target box", () => {
     const pointed = pieceTargets([], undefined, true)
-      .find((target) => target.endOn)!
+      .find((target) => target.isViewedEndOn)!
       .box.clone()
       .expandByScalar(0.005);
     const { min, max } = solidBounds(stand);

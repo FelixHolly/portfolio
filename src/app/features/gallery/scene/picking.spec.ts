@@ -1,12 +1,12 @@
 import { Box3, Ray, Vector3 } from "three";
 import { buildPoses } from "./camera-path";
-import { FIRST_WORK_STOP } from "./film";
 import { MID_LINE, OPEN_BAND, SceneWork } from "./gallery-view";
 import {
   DESK,
   DOOR,
   DOOR_XS,
   EYE,
+  FIRST_WORK_STOP,
   HANG_Z,
   LECTERN,
   LETTERBOX,
@@ -17,7 +17,7 @@ import {
   STAND,
   WALL_THICKNESS,
 } from "./layout";
-import { partitionWalls, pieceTargets, PieceTarget, PointedLevels, stopHit } from "./picking";
+import { HighlightLevels, partitionWalls, pieceTargets, PieceTarget, stopHit } from "./picking";
 
 const WORKS: SceneWork[] = [
   {
@@ -67,7 +67,7 @@ describe("piece picking", () => {
 
   it("creates one target per frame, plaque and furniture piece, plus a round statue", () => {
     expect(targets.length).toBe(1 + 1 + 4 + 5 + 2 + 2);
-    expect(targets.filter((target) => target.round).map((target) => target.stop)).toEqual([0]);
+    expect(targets.filter((target) => target.isRound).map((target) => target.stop)).toEqual([0]);
   });
 
   it("omits the name board when there are no names", () => {
@@ -176,13 +176,13 @@ describe("partitionWalls", () => {
   });
 });
 
-describe("PointedLevels", () => {
-  let levels: PointedLevels;
+describe("HighlightLevels", () => {
+  let levels: HighlightLevels;
   let seen: Record<number, number>;
   const step = (seconds: number) => levels.update(seconds, (stop, level) => (seen[stop] = level));
 
   beforeEach(() => {
-    levels = new PointedLevels();
+    levels = new HighlightLevels();
     seen = {};
   });
 
@@ -275,9 +275,9 @@ describe("catalogue stand picking", () => {
   });
 
   it("is the only end-on target and is tested as a box", () => {
-    expect(stand[0].endOn).toBeTrue();
-    expect(stand[0].round).toBeFalsy();
-    expect(targets.filter((target) => target.endOn).length).toBe(1);
+    expect(stand[0].isViewedEndOn).toBeTrue();
+    expect(stand[0].isRound).toBeFalsy();
+    expect(targets.filter((target) => target.isViewedEndOn).length).toBe(1);
   });
 
   it("matches the stand's bounds, against the wall and clear of the doorway", () => {

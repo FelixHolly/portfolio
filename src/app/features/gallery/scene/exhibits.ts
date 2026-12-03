@@ -13,8 +13,8 @@ import {
   TubeGeometry,
   Vector3,
 } from "three";
-import { Palette, slab } from "./building";
-import { glow } from "./atmosphere";
+import { boxMesh, Palette } from "./building";
+import { glowMaterial } from "./atmosphere";
 import { FrameSlot, HANG_Z } from "./layout";
 
 /** Colour of a picture surface before its texture has loaded. */
@@ -53,10 +53,10 @@ function frameBars(
   const barX = width / 2 + bar / 2;
   const barY = height / 2 + bar / 2;
   return [
-    slab(outerWidth, bar, depth, 0, barY, 0, material),
-    slab(outerWidth, bar, depth, 0, -barY, 0, material),
-    slab(bar, height, depth, -barX, 0, 0, material),
-    slab(bar, height, depth, barX, 0, 0, material),
+    boxMesh(outerWidth, bar, depth, 0, barY, 0, material),
+    boxMesh(outerWidth, bar, depth, 0, -barY, 0, material),
+    boxMesh(bar, height, depth, -barX, 0, 0, material),
+    boxMesh(bar, height, depth, barX, 0, 0, material),
   ];
 }
 
@@ -187,11 +187,14 @@ export function pictureLight(slot: FrameSlot, palette: Palette): Group {
     ]);
     fitting.add(
       new Mesh(new TubeGeometry(armCurve, 10, 0.006, 6), palette.gold),
-      slab(0.05, 0.014, 0.03, x, top + 0.007, -depth / 2 + 0.015, palette.gold)
+      boxMesh(0.05, 0.014, 0.03, x, top + 0.007, -depth / 2 + 0.015, palette.gold)
     );
   }
 
-  const wash = new Mesh(new PlaneGeometry(innerWidth, innerHeight), glow("pool", WASH.strength));
+  const wash = new Mesh(
+    new PlaneGeometry(innerWidth, innerHeight),
+    glowMaterial("pool", WASH.strength)
+  );
   const uv = wash.geometry.getAttribute("uv");
   // The glow fades from its UV centre; these UVs move that centre to the top edge of the mat
   for (let index = 0; index < uv.count; index++) {
@@ -243,8 +246,8 @@ export function envelope(palette: Palette): Group {
   const seal = new Mesh(new CylinderGeometry(0.016, 0.016, 0.004, 18), palette.gold);
   seal.position.y = 0.005;
   group.add(
-    slab(0.23, 0.006, 0.16, 0, 0, 0, palette.bone),
-    slab(0.23, 0.001, 0.002, 0, 0.0036, -0.02, palette.dark),
+    boxMesh(0.23, 0.006, 0.16, 0, 0, 0, palette.bone),
+    boxMesh(0.23, 0.001, 0.002, 0, 0.0036, -0.02, palette.dark),
     seal
   );
   return group;

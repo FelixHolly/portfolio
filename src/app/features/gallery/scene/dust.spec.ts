@@ -290,7 +290,7 @@ describe("Dust", () => {
     const dust = drifting();
     for (let minute = 0; minute < 5; minute++) {
       run(dust, 50, 1);
-      dust.stir();
+      dust.resetIdle();
     }
 
     expect(run(dust, 50, 1)).toBeTrue();
@@ -300,7 +300,7 @@ describe("Dust", () => {
   it("fades back in over about 1.5 seconds when activity resumes", () => {
     const dust = drifting();
     run(dust, 70, 1);
-    dust.stir();
+    dust.resetIdle();
 
     expect(dust.update(FRAME, 0, 1, true)).toBeTrue();
     expect(level(dust)).toBeLessThan(0.2);
@@ -323,7 +323,7 @@ describe("Dust", () => {
 
     expect(dust.objects).toEqual([]);
     expect(run(dust, 1, 1)).toBeFalse();
-    expect(() => dust.stir()).not.toThrow();
+    expect(() => dust.resetIdle()).not.toThrow();
     expect(() => dust.dispose()).not.toThrow();
   });
 

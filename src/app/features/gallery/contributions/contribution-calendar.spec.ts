@@ -1,10 +1,10 @@
 import {
-  isLogin,
   extractGitHubLogin,
-  QUERY,
   formatFailureReason,
-  serialise,
+  isLogin,
   parseSnapshot,
+  QUERY,
+  serialise,
 } from "../../../../../scripts/contribution-calendar.mjs";
 import { CORRESPONDENCE } from "../../../core/content/correspondence.content";
 import { readContributionYear } from "./contribution-year";

@@ -1,7 +1,6 @@
 import { SceneWork } from "./gallery-view";
+import { FIRST_WORK_STOP } from "./layout";
 
-/** Index of the first work's stop, after the entrance, portrait, skills and works overview. */
-export const FIRST_WORK_STOP = 4;
 /** Distance from its stop, in stops, within which a film keeps playing. */
 export const FILM_REACH = 0.25;
 

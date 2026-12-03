@@ -11,7 +11,7 @@ import {
   Vector3,
 } from "three";
 import { DOOR, DOOR_XS, ROTUNDA } from "./layout";
-import { PieceTarget, PointedLevels } from "./picking";
+import { HighlightLevels, PieceTarget } from "./picking";
 
 const GLOW_COLOR = 0xffc480;
 const HALO_SIZE = 9.5;
@@ -41,7 +41,7 @@ const FRAGMENT = /* glsl */ `
  * Additive warm glow on a plane: "pool" fades out radially, "rising" fades from the bottom up.
  * The falloff is computed per pixel because a gradient texture shows color banding up close.
  */
-export function glow(shape: "pool" | "rising", strength = 0): ShaderMaterial {
+export function glowMaterial(shape: "pool" | "rising", strength = 0): ShaderMaterial {
   return new ShaderMaterial({
     uniforms: {
       tint: { value: new Color(GLOW_COLOR) },
@@ -63,9 +63,9 @@ export function glow(shape: "pool" | "rising", strength = 0): ShaderMaterial {
  */
 export class RotundaAtmosphere {
   readonly objects: Object3D[] = [];
-  private readonly halo = glow("pool");
-  private readonly doorway = glow("rising");
-  private readonly spill = glow("pool");
+  private readonly halo = glowMaterial("pool");
+  private readonly doorway = glowMaterial("rising");
+  private readonly spill = glowMaterial("pool");
 
   constructor() {
     // On the hall's axis behind the statue, far enough from the curved wall not to intersect it
@@ -106,7 +106,7 @@ const POINTED_GLOW = { strength: 0.18, spread: 1.5, clear: 0.02 } as const;
 export class PointedLight {
   readonly objects: Object3D[] = [];
   private readonly pools = new Map<number, Mesh<PlaneGeometry, ShaderMaterial>>();
-  private readonly levels = new PointedLevels();
+  private readonly levels = new HighlightLevels();
 
   constructor(targets: readonly PieceTarget[]) {
     const boundsByStop = new Map<number, { box: Box3; round: boolean; endOn: boolean }>();
@@ -118,8 +118,8 @@ export class PointedLight {
       }
       boundsByStop.set(target.stop, {
         box: target.box.clone(),
-        round: !!target.round,
-        endOn: !!target.endOn,
+        round: !!target.isRound,
+        endOn: !!target.isViewedEndOn,
       });
     }
 
@@ -127,7 +127,10 @@ export class PointedLight {
       const size = box.getSize(new Vector3());
       const centre = box.getCenter(new Vector3());
       const width = (round || endOn ? size.z : size.x) * POINTED_GLOW.spread;
-      const pool = new Mesh(new PlaneGeometry(width, size.y * POINTED_GLOW.spread), glow("pool"));
+      const pool = new Mesh(
+        new PlaneGeometry(width, size.y * POINTED_GLOW.spread),
+        glowMaterial("pool")
+      );
       // Wall pieces get a glow facing the room. Round pieces face -x, towards the approaching
       // camera; end-on pieces face +x, towards the camera at the exit.
       if (round) {

@@ -21,7 +21,7 @@ export const STONE = {
 } as const;
 
 /** Placeholder tone for gilt faces: the gilt material ignores vertex colors. */
-export const GILT: Tone = [1, 1, 1];
+export const GILT_PLACEHOLDER: Tone = [1, 1, 1];
 
 /** Wall tone of each room, varying slightly from cool to warm. */
 export const ROOM_WALLS: readonly Tone[] = [
@@ -70,7 +70,7 @@ function sorted(a: number, b: number): [number, number] {
  * A stone door casing: a two-band architrave on plinth blocks, a frieze, a shelf, and a gilt
  * fillet beside the opening. `gilt` is the same face as `face`, built into the gilt mesh.
  */
-export function casing(
+export function buildCasing(
   face: WallFace,
   gilt: WallFace,
   { middle, width, height, proud, stone: trim }: Opening
@@ -104,7 +104,7 @@ export function casing(
       height + FILLET.off,
       inner,
       inner + FILLET.proud,
-      GILT
+      GILT_PLACEHOLDER
     );
   }
   face.block(left - INNER.width, right + INNER.width, height, height + INNER.width, 0, inner, trim);
@@ -118,7 +118,7 @@ export function casing(
     height + corner,
     inner,
     inner + FILLET.proud,
-    GILT
+    GILT_PLACEHOLDER
   );
 
   face.block(left - band, right + band, head, frieze, 0, proud - SHELF.friezeBack, trim);
@@ -146,7 +146,7 @@ export function casing(
  * Lines the doorway through the wall at `x`, between the casings on its two faces. The lining is
  * lighter towards +x to suggest light falling in from the next room.
  */
-export function doorReveal(masonry: Stonework, x: number): void {
+export function buildDoorReveal(masonry: Stonework, x: number): void {
   const [west, east] = [x - WALL_THICKNESS / 2, x + WALL_THICKNESS / 2];
   const [half, height, depth] = [DOOR.width / 2, DOOR.height, east - west];
   const [dim, lit] = [scaled(STONE.wall, 0.75), scaled(STONE.wall, 1.2)];

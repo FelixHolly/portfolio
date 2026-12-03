@@ -71,8 +71,8 @@ export class FloorMirror {
   private pendingPrograms: Program[] = [];
   private compiledChildCount = -1;
   private hasRendered = false;
-  /** Mirror strength when the mirror was put to rest; undefined while it is not resting. */
-  private strengthBeforeRest?: number;
+  /** Mirror strength when the mirror was paused; undefined while it is not paused. */
+  private strengthBeforePause?: number;
 
   constructor(private readonly floor: StoneFloor) {
     this.mirrorCamera.matrixAutoUpdate = false;
@@ -89,23 +89,23 @@ export class FloorMirror {
     if (!enabled) this.release();
   }
 
-  get resting(): boolean {
-    return this.strengthBeforeRest !== undefined;
+  get paused(): boolean {
+    return this.strengthBeforePause !== undefined;
   }
 
   /**
-   * While resting it renders nothing and the floor shows no reflection. The render target is kept,
+   * While paused it renders nothing and the floor shows no reflection. The render target is kept,
    * so the reflection is back unchanged on the next frame.
    */
-  set resting(resting: boolean) {
-    if (resting === this.resting) return;
+  set paused(paused: boolean) {
+    if (paused === this.paused) return;
     const { mirrorStrength } = this.floor.mirror;
-    if (resting) {
-      this.strengthBeforeRest = mirrorStrength.value;
+    if (paused) {
+      this.strengthBeforePause = mirrorStrength.value;
       mirrorStrength.value = 0;
     } else {
-      mirrorStrength.value = this.strengthBeforeRest ?? 0;
-      this.strengthBeforeRest = undefined;
+      mirrorStrength.value = this.strengthBeforePause ?? 0;
+      this.strengthBeforePause = undefined;
     }
   }
 
@@ -119,7 +119,7 @@ export class FloorMirror {
     camera: PerspectiveCamera,
     seconds: number
   ): boolean {
-    if (!this.isEnabled || this.resting) return false;
+    if (!this.isEnabled || this.paused) return false;
     if (!renderer.extensions.has("EXT_color_buffer_float")) {
       this.enabled = false;
       return false;
@@ -250,6 +250,6 @@ export class FloorMirror {
     this.pendingPrograms = [];
     this.compiledChildCount = -1;
     this.hasRendered = false;
-    if (this.resting) this.strengthBeforeRest = 0;
+    if (this.paused) this.strengthBeforePause = 0;
   }
 }

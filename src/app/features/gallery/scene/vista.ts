@@ -1,5 +1,5 @@
 import { MathUtils } from "three";
-import { FIRST_WORK_STOP } from "./film";
+import { FIRST_WORK_STOP } from "./layout";
 
 /** Index of the last stop, after the visitors' book and the desk: the view back along the axis. */
 export function exitStop(workCount: number): number {

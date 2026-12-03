@@ -31,7 +31,7 @@ import { ArrowOutIconComponent } from "../../shared/icons/arrow-out.icon";
 import { DownloadIconComponent } from "../../shared/icons/download.icon";
 import { LetterComponent } from "../../shared/letter/letter.component";
 import { RoomLabelComponent } from "../../shared/room-label/room-label.component";
-import { GlideOutcome, GlideInterruptFilter, ScrollGlide } from "../../shared/scroll/scroll-glide";
+import { GlideInterruptFilter, GlideOutcome, ScrollGlide } from "../../shared/scroll/scroll-glide";
 import { ViewSwitchComponent } from "../../shared/view-switch/view-switch.component";
 import { WallLabelComponent } from "../../shared/wall-label/wall-label.component";
 import { BehindPanelComponent } from "./behind/behind-panel.component";

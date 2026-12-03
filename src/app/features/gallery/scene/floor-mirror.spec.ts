@@ -444,7 +444,7 @@ describe("FloorMirror", () => {
     });
   });
 
-  describe("when resting", () => {
+  describe("when paused", () => {
     beforeEach(async () => {
       mirror.enabled = true;
       await settle();
@@ -454,9 +454,9 @@ describe("FloorMirror", () => {
     it("hides the reflection and stops rendering but keeps its textures", () => {
       const holding = held();
 
-      mirror.resting = true;
+      mirror.paused = true;
 
-      expect(mirror.resting).toBeTrue();
+      expect(mirror.paused).toBeTrue();
       expect(mirror.enabled).toBeTrue();
       expect(floor.mirror.mirrorStrength.value).toBe(0);
       expect(mirror.render(renderer, scene, camera, 1 / 60)).toBeFalse();
@@ -466,9 +466,9 @@ describe("FloorMirror", () => {
 
     it("restores the reflection on the next frame without fading in again", () => {
       const image = floor.mirror.mirrorMap.value;
-      mirror.resting = true;
+      mirror.paused = true;
 
-      mirror.resting = false;
+      mirror.paused = false;
 
       expect(floor.mirror.mirrorStrength.value).toBe(MIRROR_STRENGTH);
       expect(mirror.render(renderer, scene, camera, 1 / 60)).toBeFalse();
@@ -488,29 +488,29 @@ describe("FloorMirror", () => {
       expect(reached).toBeGreaterThan(0);
       expect(reached).toBeLessThan(MIRROR_STRENGTH);
 
-      mirror.resting = true;
-      mirror.resting = false;
+      mirror.paused = true;
+      mirror.paused = false;
 
       expect(floor.mirror.mirrorStrength.value).toBe(reached);
       expect(mirror.render(renderer, scene, camera, 1 / 60)).toBeTrue();
     });
 
-    it("restores nothing when it was disabled while resting", () => {
-      mirror.resting = true;
+    it("restores nothing when it was disabled while paused", () => {
+      mirror.paused = true;
       mirror.enabled = false;
 
-      mirror.resting = false;
+      mirror.paused = false;
 
       expect(floor.mirror.mirrorStrength.value).toBe(0);
       expect(floor.mirror.mirrorMap.value).toBeNull();
       expect(mirror.render(renderer, scene, camera, 1 / 60)).toBeFalse();
     });
 
-    it("ignores repeated resting values", () => {
-      mirror.resting = true;
-      mirror.resting = true;
-      mirror.resting = false;
-      mirror.resting = false;
+    it("ignores repeated paused values", () => {
+      mirror.paused = true;
+      mirror.paused = true;
+      mirror.paused = false;
+      mirror.paused = false;
 
       expect(floor.mirror.mirrorStrength.value).toBe(MIRROR_STRENGTH);
     });

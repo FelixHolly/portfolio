@@ -1,26 +1,26 @@
-import { Corner, corners, luminance } from "./corners";
-import { casing, CASING_TOP, doorOpening, doorReveal, ROOM_WALLS, STONE } from "./fabric";
+import { luminance, Vertex, vertices } from "./corners";
+import { buildCasing, buildDoorReveal, CASING_TOP, doorOpening, ROOM_WALLS, STONE } from "./fabric";
 import { DOOR, DOOR_CASING, HALF_DEPTH, WALL_THICKNESS } from "./layout";
 import { Stonework, Tone, WallFace } from "./stonework";
 
 /** Jamb positions of a door on a wall that starts at the origin and faces +Z. */
 const [LEFT, RIGHT] = [HALF_DEPTH - DOOR.width / 2, HALF_DEPTH + DOOR.width / 2];
 
-function buildCasing(
+function casingVertices(
   proud: number = DOOR_CASING.proud,
   stone: Tone = STONE.trim
-): { stone: Corner[]; gold: Corner[] } {
+): { stone: Vertex[]; gold: Vertex[] } {
   const [masonry, gilt] = [new Stonework(), new Stonework()];
-  casing(
+  buildCasing(
     new WallFace(masonry, 0, 0, [0, 1]),
     new WallFace(gilt, 0, 0, [0, 1]),
     doorOpening(proud, stone)
   );
-  return { stone: corners(masonry.geometry()), gold: corners(gilt.geometry()) };
+  return { stone: vertices(masonry.geometry()), gold: vertices(gilt.geometry()) };
 }
 
 /** Front faces of the architrave bands above the door head. */
-function overHead(stone: Corner[]): Corner[] {
+function overHead(stone: Vertex[]): Vertex[] {
   return stone.filter(
     ({ at, normal }) =>
       normal.z === 1 && at.y > DOOR.height - 1e-6 && at.y < DOOR.height + DOOR_CASING.width + 1e-6
@@ -44,9 +44,9 @@ describe("STONE and ROOM_WALLS", () => {
   });
 });
 
-describe("casing", () => {
+describe("buildCasing", () => {
   it("frames the opening on three sides and leaves it clear", () => {
-    const inOpening = buildCasing().stone.filter(
+    const inOpening = casingVertices().stone.filter(
       ({ at }) => at.x > LEFT + 1e-6 && at.x < RIGHT - 1e-6 && at.y < DOOR.height - 1e-6
     );
 
@@ -54,7 +54,7 @@ describe("casing", () => {
   });
 
   it("spans from the floor to CASING_TOP", () => {
-    const ys = buildCasing().stone.map(({ at }) => at.y);
+    const ys = casingVertices().stone.map(({ at }) => at.y);
 
     expect(Math.min(...ys)).toBe(0);
     expect(Math.max(...ys)).toBeCloseTo(CASING_TOP, 5);
@@ -63,7 +63,7 @@ describe("casing", () => {
 
   it("projects by the given amount, the shelf 0.1 further, and never behind the wall", () => {
     for (const proud of [DOOR_CASING.proud, 0.2]) {
-      const { stone } = buildCasing(proud);
+      const { stone } = casingVertices(proud);
 
       expect(Math.max(...overHead(stone).map(({ at }) => at.z))).toBeCloseTo(proud, 5);
       expect(Math.max(...stone.map(({ at }) => at.z))).toBeCloseTo(proud + 0.1, 5);
@@ -73,7 +73,7 @@ describe("casing", () => {
   });
 
   it("uses the layout's architrave width on slightly wider plinth blocks", () => {
-    const { stone } = buildCasing();
+    const { stone } = casingVertices();
     const bands = overHead(stone);
     const plinths = stone.filter(({ at }) => at.y < 0.2);
 
@@ -86,14 +86,14 @@ describe("casing", () => {
   it("uses the given stone tone", () => {
     const grey: Tone = [0.2, 0.2, 0.2];
 
-    for (const { tone } of buildCasing(DOOR_CASING.proud, grey).stone) {
+    for (const { tone } of casingVertices(DOOR_CASING.proud, grey).stone) {
       expect(tone[0]).toBeGreaterThan(0.17);
       expect(tone[0]).toBeLessThanOrEqual(0.2 + 1e-6);
     }
   });
 
   it("adds a thin gilt fillet just outside the opening, in front of the inner band", () => {
-    const { gold, stone } = buildCasing();
+    const { gold, stone } = casingVertices();
     // Front of the inner band, excluding the frieze, which is set back further
     const inner = Math.min(
       ...overHead(stone)
@@ -101,7 +101,7 @@ describe("casing", () => {
         .map(({ at }) => at.z)
     );
 
-    const outer = (corner: Corner) => Math.max(LEFT - corner.at.x, corner.at.x - RIGHT);
+    const outer = (corner: Vertex) => Math.max(LEFT - corner.at.x, corner.at.x - RIGHT);
     const uprights = gold.filter(({ at }) => at.y < DOOR.height);
     const over = gold.filter(({ at }) => at.y > DOOR.height + 0.02);
 
@@ -118,14 +118,14 @@ describe("casing", () => {
   });
 });
 
-describe("doorReveal", () => {
+describe("buildDoorReveal", () => {
   const x = 20;
-  let lining: Corner[];
+  let lining: Vertex[];
 
   beforeEach(() => {
     const masonry = new Stonework();
-    doorReveal(masonry, x);
-    lining = corners(masonry.geometry());
+    buildDoorReveal(masonry, x);
+    lining = vertices(masonry.geometry());
   });
 
   it("lines the doorway across the wall thickness, between the jambs and up to the head", () => {

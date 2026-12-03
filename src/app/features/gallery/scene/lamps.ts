@@ -10,10 +10,10 @@ import {
   SpotLight,
   Vector3,
 } from "three";
-import { FIRST_WORK_STOP } from "./film";
 import {
   DESK,
   DOOR_XS,
+  FIRST_WORK_STOP,
   HANG_Z,
   LECTERN,
   PieceSlot,

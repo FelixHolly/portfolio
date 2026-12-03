@@ -1,7 +1,7 @@
 import { HemisphereLight, MathUtils, Object3D, SpotLight } from "three";
-import { FIRST_WORK_STOP } from "./film";
 import {
   DESK,
+  FIRST_WORK_STOP,
   HANG_Z,
   LECTERN,
   PieceSlot,

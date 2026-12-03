@@ -14,9 +14,9 @@ import {
   EYE,
   fieldOfView,
   HALF_DEPTH,
-  HALL_DOOR_TURN,
+  HALL_DOOR_HALF_ANGLE,
   HALL_FACES,
-  hallTurn,
+  hallWallAngle,
   LECTERN,
   LETTERBOX,
   PEDESTAL_RADIUS,
@@ -318,14 +318,17 @@ describe("room spans and architectural details", () => {
       ROTUNDA.x + Math.sin(turn) * ROTUNDA.radius,
       Math.cos(turn) * ROTUNDA.radius,
     ];
-    const [fromX, fromZ] = at(hallTurn(0));
-    const [toX, toZ] = at(hallTurn(HALL_FACES));
+    const [fromX, fromZ] = at(hallWallAngle(0));
+    const [toX, toZ] = at(hallWallAngle(HALL_FACES));
 
     expect(fromZ).toBeCloseTo(-DOOR.width / 2, 6);
     expect(toZ).toBeCloseTo(DOOR.width / 2, 6);
     expect(fromX).toBeCloseTo(toX, 6);
     expect(fromX).toBeGreaterThan(ROTUNDA.x + ROTUNDA.radius - 0.2);
-    expect(hallTurn(HALL_FACES) - hallTurn(0)).toBeCloseTo(Math.PI * 2 - HALL_DOOR_TURN * 2, 6);
+    expect(hallWallAngle(HALL_FACES) - hallWallAngle(0)).toBeCloseTo(
+      Math.PI * 2 - HALL_DOOR_HALF_ANGLE * 2,
+      6
+    );
   });
 
   it("keeps the dado below the lowest hanging piece", () => {
