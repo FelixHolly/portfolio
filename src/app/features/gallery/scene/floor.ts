@@ -7,65 +7,60 @@ import {
   Vector2,
   WebGLProgramParametersWithUniforms,
 } from "three";
+import { seededRandom } from "./textures";
 
-/** How much of what it mirrors the floor gives back where the visitor looks along it; looking down it gives back less. */
+/** Floor reflection strength at grazing view angles; it is lower when looking straight down. */
 export const MIRROR_STRENGTH = 0.18;
 
 /**
- * How high above the floor the thing mirrored at a spot `reach` metres into the view stands, from the mirror image's
- * `depth` there, the camera's height and the `scale` `obliqueNear` returned. The floor's shader works out the same.
+ * Height above the floor of the reflected point `reach` metres into the view, from the mirror
+ * depth there and the `scale` returned by `obliqueNear`. Matches the floor shader's calculation.
  */
-export function mirroredHeight(depth: number, reach: number, eyeHeight: number, scale: number): number {
+export function mirroredHeight(
+  depth: number,
+  reach: number,
+  eyeHeight: number,
+  scale: number
+): number {
   const rise = (2 * depth * reach) / scale;
   return rise / Math.max(1 - rise / eyeHeight, 0.02);
 }
 
-const STONE = { size: 256, clouds: 90, veins: 9 } as const;
+const STONE_TEXTURE = { size: 256, clouds: 90, veins: 9 } as const;
 
-/** Numbers from 0 to 1 that come out the same on every visit. */
-function seeded(seed: number): () => number {
-  let state = seed;
-  return () => {
-    state = (state + 0x6d2b79f5) | 0;
-    let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
-    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
-    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-/** Clouds and a few veins in grey around the middle, to lighten and darken the stone's own colour. It tiles. */
+/** Grey clouds and a few light veins around mid grey that modulate the stone color. Tiles. */
 export function stoneTexture(): CanvasTexture {
-  const { size } = STONE;
+  const { size } = STONE_TEXTURE;
   const canvas = document.createElement("canvas");
   canvas.width = size;
   canvas.height = size;
 
   const context = canvas.getContext("2d");
   if (context) {
-    const random = seeded(67);
+    const random = seededRandom(67);
     context.fillStyle = "#808080";
     context.fillRect(0, 0, size, size);
-    // Everything is drawn again one tile over on every side, so what crosses an edge comes back in at the other
-    const wraps = [-size, 0, size];
+    // Every shape is also drawn one tile over in each direction, so the texture tiles seamlessly
+    const tileOffsets = [-size, 0, size];
 
-    for (let cloud = 0; cloud < STONE.clouds; cloud++) {
+    for (let cloud = 0; cloud < STONE_TEXTURE.clouds; cloud++) {
       const x = random() * size;
       const y = random() * size;
       const radius = 18 + random() * 62;
-      const tone = random() < 0.5 ? "255, 255, 255" : "0, 0, 0";
+      const rgb = random() < 0.5 ? "255, 255, 255" : "0, 0, 0";
       const strength = 0.05 + random() * 0.09;
-      for (const dx of wraps) {
-        for (const dy of wraps) {
-          const blot = context.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, radius);
-          blot.addColorStop(0, `rgba(${tone}, ${strength})`);
-          blot.addColorStop(1, `rgba(${tone}, 0)`);
-          context.fillStyle = blot;
+      for (const dx of tileOffsets) {
+        for (const dy of tileOffsets) {
+          const gradient = context.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, radius);
+          gradient.addColorStop(0, `rgba(${rgb}, ${strength})`);
+          gradient.addColorStop(1, `rgba(${rgb}, 0)`);
+          context.fillStyle = gradient;
           context.fillRect(x + dx - radius, y + dy - radius, radius * 2, radius * 2);
         }
       }
     }
 
-    for (let vein = 0; vein < STONE.veins; vein++) {
+    for (let vein = 0; vein < STONE_TEXTURE.veins; vein++) {
       const fromX = random() * size;
       const fromY = random() * size;
       const heading = random() * Math.PI * 2;
@@ -74,14 +69,14 @@ export function stoneTexture(): CanvasTexture {
       const phase = random() * Math.PI * 2;
       context.strokeStyle = `rgba(255, 255, 255, ${0.05 + random() * 0.07})`;
       context.lineWidth = 0.8 + random() * 1.4;
-      for (const dx of wraps) {
-        for (const dy of wraps) {
+      for (const dx of tileOffsets) {
+        for (const dy of tileOffsets) {
           context.beginPath();
           for (let along = 0; along <= length; along += 6) {
             const aside = Math.sin(along / 23 + phase) * sway;
             context.lineTo(
               fromX + dx + Math.cos(heading) * along - Math.sin(heading) * aside,
-              fromY + dy + Math.sin(heading) * along + Math.cos(heading) * aside,
+              fromY + dy + Math.sin(heading) * along + Math.cos(heading) * aside
             );
           }
           context.stroke();
@@ -117,8 +112,8 @@ const FRAGMENT_PARS = /* glsl */ `
   varying vec3 vFloorWorld;
 `;
 
-// Laid out in the building's metres, not on each slab's own corners, so the hall's disc and the rooms' strip
-// are one stone. Two sizes of the same clouds, one turned against the other, never line up twice the same way.
+// Sampled in world xz, so the hall's disc and the rooms' strip share one continuous pattern. Two
+// scales of the texture, one of them rotated, hide its repetition.
 const STONE_FRAGMENT = /* glsl */ `
   float broad = texture2D(map, vFloorWorld.xz * 0.047).r;
   float fine = texture2D(map, mat2(0.8, -0.6, 0.6, 0.8) * vFloorWorld.xz * 0.21 + 0.37).r;
@@ -130,8 +125,8 @@ const POLISH_FRAGMENT = /* glsl */ `
   roughnessFactor = clamp(roughnessFactor - stone * 0.16, 0.2, 1.0);
 `;
 
-// The image is taken from below the floor and turned left to right. What stands high above the floor is
-// mirrored fainter and blurred wider, and drawn out towards the visitor, as worn stone smears what it shows.
+// Samples the mirror image, which is rendered from below the floor and flipped horizontally.
+// Reflections of taller objects are fainter, wider blurred and stretched towards the camera.
 const MIRROR_FRAGMENT = /* glsl */ `
   if (mirrorStrength > 0.0) {
     vec2 at = vec2(1.0 - gl_FragCoord.x / mirrorSize.x, gl_FragCoord.y / mirrorSize.y);
@@ -139,37 +134,45 @@ const MIRROR_FRAGMENT = /* glsl */ `
     float rise = 2.0 * texture2D(mirrorDepth, at).r * reach / mirrorScale;
     float height = rise / max(1.0 - rise / cameraPosition.y, 0.02);
     float beyond = reach * (1.0 + height / cameraPosition.y);
-    vec2 blur = clamp(mirrorLens * (0.02 + 0.13 * height) / beyond, vec2(mirrorTexel), vec2(0.06));
-    // Each sample is itself blurred to the gaps between the samples, or the twelve would show as twelve images
+    vec2 blur = clamp(
+      mirrorLens * (0.02 + 0.13 * height) / beyond,
+      vec2(mirrorTexel),
+      vec2(0.06)
+    );
+    // Read from a mip level that matches the tap spacing, or the 12 taps show as separate images
     float coarse = max(log2(blur.x / mirrorTexel), 0.0);
 
     vec3 mirrored = vec3(0.0);
     for (int tap = 0; tap < 12; tap++) {
       float turn = float(tap) * 2.39996;
       float spread = sqrt((float(tap) + 0.5) / 12.0);
-      mirrored += textureLod(mirrorMap, at + vec2(cos(turn), sin(turn) * 2.2) * spread * blur, coarse).rgb;
+      vec2 offset = vec2(cos(turn), sin(turn) * 2.2) * spread * blur;
+      mirrored += textureLod(mirrorMap, at + offset, coarse).rgb;
     }
     float grazing = pow(1.0 - saturate(dot(normalize(vViewPosition), normal)), 3.0);
-    float given = mirrorStrength * mix(0.55, 1.0, grazing) * (1.0 + stone * 0.6) / (1.0 + 0.22 * height);
+    float given = mirrorStrength
+      * mix(0.55, 1.0, grazing)
+      * (1.0 + stone * 0.6)
+      / (1.0 + 0.22 * height);
     outgoingLight += mirrored / 12.0 * given;
   }
 `;
 
 /**
- * Dark polished stone: clouded and veined, and able to show a dim, blurred mirror image of the room,
- * which `FloorMirror` draws and hands over. Without one it is plain stone.
+ * Dark polished stone with procedural clouds and veins, plus an optional faint, blurred reflection
+ * rendered by `FloorMirror`. Without a reflection it renders as plain stone.
  */
 export class StoneFloor extends MeshStandardMaterial {
   readonly mirror = {
     mirrorMap: { value: null as Texture | null },
     mirrorDepth: { value: null as Texture | null },
     mirrorStrength: { value: 0 },
-    /** The size in pixels of the picture the floor itself is drawn into. */
+    /** Drawing buffer size in pixels. */
     mirrorSize: { value: new Vector2(1, 1) },
-    /** Half the lens's scale across and up: a metre one metre off covers this much of the mirror image. */
+    /** Half the camera's projection scale on x and y, to convert blur in metres to image space. */
     mirrorLens: { value: new Vector2(1, 1) },
     mirrorScale: { value: 1 },
-    /** The least blur, in the mirror image's own pixels, that keeps its coarse grid from showing. */
+    /** Minimum blur in UV units, so that the mirror image's low-resolution grid does not show. */
     mirrorTexel: { value: 0 },
   };
 
@@ -185,7 +188,10 @@ export class StoneFloor extends MeshStandardMaterial {
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", `#include <common>\n${FRAGMENT_PARS}`)
       .replace("#include <map_fragment>", STONE_FRAGMENT)
-      .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>\n${POLISH_FRAGMENT}`)
+      .replace(
+        "#include <roughnessmap_fragment>",
+        `#include <roughnessmap_fragment>\n${POLISH_FRAGMENT}`
+      )
       .replace("#include <opaque_fragment>", `${MIRROR_FRAGMENT}\n#include <opaque_fragment>`);
   }
 

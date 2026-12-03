@@ -1,4 +1,12 @@
-import { BufferGeometry, DoubleSide, Float32BufferAttribute, Mesh, ShaderMaterial, UniformsLib, UniformsUtils } from "three";
+import {
+  BufferGeometry,
+  DoubleSide,
+  Float32BufferAttribute,
+  Mesh,
+  ShaderMaterial,
+  UniformsLib,
+  UniformsUtils,
+} from "three";
 import {
   BENCH,
   DOOR,
@@ -15,6 +23,7 @@ import {
   WALL_HEIGHT,
   WALL_THICKNESS,
 } from "./layout";
+import { Point } from "./stonework";
 
 const VERTEX = /* glsl */ `
   #include <fog_pars_vertex>
@@ -28,8 +37,8 @@ const VERTEX = /* glsl */ `
   }
 `;
 
-// Black laid over what is there, which darkens it the way a shadow does. It thins out with the fog, or far
-// off it would darken the fog itself. The falloff is worked out per pixel, as the painted light's is.
+// Alpha-blended black. It fades out with the fog so that distant shade does not darken the fog,
+// and the falloff is computed per pixel instead of sampled from a gradient texture.
 const FRAGMENT = /* glsl */ `
   #include <fog_pars_fragment>
   varying vec2 vShade;
@@ -43,61 +52,71 @@ const FRAGMENT = /* glsl */ `
   }
 `;
 
-type Point = readonly [x: number, y: number, z: number];
+/** Heights of floor shade, below the hall's gilt inlay and the furniture's contact shadows. */
+const SHADE_HEIGHT = { corners: 0.002, contact: 0.003 } as const;
+/** Distance of wall shade in front of the wall surface. */
+const WALL_OFFSET = 0.004;
 
-/** Heights above the floor at which painted shade lies, under the hall's inlay and the furniture's own shadows. */
-const ON_FLOOR = { corners: 0.002, contact: 0.003 } as const;
-/** How far a painted shade stands off a wall. */
-const OFF_WALL = 0.004;
-
-/** A soft shadow on the floor around something standing on it: full at its `foot`, gone `spread` beyond it. */
+/** A soft floor shadow around an object: full strength at its `foot`, zero `spread` beyond. */
 export interface GroundShadow {
   x: number;
   z: number;
-  /** Half the width and depth of what stands there; a round foot has `radius` instead. */
+  /** Half width and half depth of the footprint, or `radius` for a round one. */
   foot: { halfWidth: number; halfDepth: number } | { radius: number };
-  /** How far past the foot the shadow spreads. */
+  /** Distance past the footprint over which the shadow fades out. */
   spread: number;
   strength: number;
 }
 
 /**
- * What the building itself grounds: the statue's drum, the lectern's foot and the bench. The lectern's and the
- * desk's wide, faint shadows are the furniture's own; this adds the dark close under the lectern's foot.
+ * Contact shadows of the statue's pedestal, the lectern and the bench. The furniture adds its own
+ * wider, fainter shadows; the lectern entry darkens only the area right under its foot.
  */
 export function groundShadows(): GroundShadow[] {
   return [
     { x: ROTUNDA.x, z: 0, foot: { radius: PEDESTAL_RADIUS + 0.2 }, spread: 1.35, strength: 0.62 },
     { x: LECTERN.x, z: LECTERN.z, foot: { radius: 0.27 }, spread: 0.3, strength: 0.5 },
-    { x: BENCH.x, z: BENCH.z, foot: { halfWidth: 1.2, halfDepth: 0.3 }, spread: 0.4, strength: 0.5 },
+    {
+      x: BENCH.x,
+      z: BENCH.z,
+      foot: { halfWidth: 1.2, halfDepth: 0.3 },
+      spread: 0.4,
+      strength: 0.5,
+    },
   ];
 }
 
-/** Where the walls meet the floor and the ceiling: how far the shade reaches from the corner, and how dark it is in it. */
-export const CORNERS = {
+/**
+ * Shade where walls meet the floor (`floor`: on the floor, `foot`: up the wall) and the ceiling
+ * (`head`): how far it reaches from the corner, and its strength in the corner.
+ */
+export const CORNER_SHADE = {
   floor: { reach: 1.15, strength: 0.42 },
   foot: { reach: 0.95, strength: 0.34 },
   head: { reach: 1.3, strength: 0.5 },
 } as const;
 
-/** Collects flat patches of shade; each corner carries how dark the patch is there and how far out from its dark edge. */
+/**
+ * Collects flat shade patches. Each vertex stores the patch strength and whether it lies on the
+ * dark edge (0) or the faded edge (1).
+ */
 class Shade {
   private readonly positions: number[] = [];
   private readonly shades: number[] = [];
 
-  /** A four-cornered patch: `a` to `b` is its dark edge, `d` and `c` lie out from them where it has gone. */
+  /** A quad fading from its dark edge `a`-`b` to zero at `d`-`c`. */
   quad(a: Point, b: Point, c: Point, d: Point, strengthA: number, strengthB = strengthA): void {
-    this.corner(a, strengthA, 0);
-    this.corner(b, strengthB, 0);
-    this.corner(c, strengthB, 1);
-    this.corner(a, strengthA, 0);
-    this.corner(c, strengthB, 1);
-    this.corner(d, strengthA, 1);
+    this.addVertex(a, strengthA, 0);
+    this.addVertex(b, strengthB, 0);
+    this.addVertex(c, strengthB, 1);
+    this.addVertex(a, strengthA, 0);
+    this.addVertex(c, strengthB, 1);
+    this.addVertex(d, strengthA, 1);
   }
 
-  /** A patch of even darkness, for under a thing's foot. */
+  /** A triangle of uniform strength, for the area under a footprint. */
   fill(a: Point, b: Point, c: Point, strength: number): void {
-    for (const point of [a, b, c]) this.corner(point, strength, 0);
+    for (const point of [a, b, c]) this.addVertex(point, strength, 0);
   }
 
   geometry(): BufferGeometry {
@@ -107,143 +126,192 @@ class Shade {
     return geometry;
   }
 
-  private corner(point: Point, strength: number, out: number): void {
+  private addVertex(point: Point, strength: number, out: number): void {
     this.positions.push(...point);
     this.shades.push(strength, out);
   }
 }
 
-const ROUND_STEPS = 48;
+const CIRCLE_SEGMENTS = 48;
 
-function around(shade: Shade, shadow: GroundShadow): void {
+function addGroundShadow(shade: Shade, shadow: GroundShadow): void {
   const { x, z, foot, spread, strength } = shadow;
-  const on = (dx: number, dz: number): Point => [x + dx, ON_FLOOR.contact, z + dz];
+  const floorPoint = (dx: number, dz: number): Point => [x + dx, SHADE_HEIGHT.contact, z + dz];
 
   if ("radius" in foot) {
-    const at = (angle: number, radius: number) => on(Math.cos(angle) * radius, Math.sin(angle) * radius);
-    for (let step = 0; step < ROUND_STEPS; step++) {
-      const [from, to] = [step, step + 1].map((each) => (each / ROUND_STEPS) * Math.PI * 2);
-      shade.quad(at(from, foot.radius), at(to, foot.radius), at(to, foot.radius + spread), at(from, foot.radius + spread), strength);
+    const circlePoint = (angle: number, radius: number) =>
+      floorPoint(Math.cos(angle) * radius, Math.sin(angle) * radius);
+    for (let step = 0; step < CIRCLE_SEGMENTS; step++) {
+      const [from, to] = [step, step + 1].map((each) => (each / CIRCLE_SEGMENTS) * Math.PI * 2);
+      shade.quad(
+        circlePoint(from, foot.radius),
+        circlePoint(to, foot.radius),
+        circlePoint(to, foot.radius + spread),
+        circlePoint(from, foot.radius + spread),
+        strength
+      );
     }
     return;
   }
 
   const { halfWidth: w, halfDepth: d } = foot;
-  shade.fill(on(w, d), on(-w, -d), on(-w, d), strength);
-  shade.fill(on(w, d), on(w, -d), on(-w, -d), strength);
+  shade.fill(floorPoint(w, d), floorPoint(-w, -d), floorPoint(-w, d), strength);
+  shade.fill(floorPoint(w, d), floorPoint(w, -d), floorPoint(-w, -d), strength);
   for (const side of [-1, 1]) {
-    shade.quad(on(-w, side * d), on(w, side * d), on(w, side * (d + spread)), on(-w, side * (d + spread)), strength);
-    shade.quad(on(side * w, -d), on(side * w, d), on(side * (w + spread), d), on(side * (w + spread), -d), strength);
+    shade.quad(
+      floorPoint(-w, side * d),
+      floorPoint(w, side * d),
+      floorPoint(w, side * (d + spread)),
+      floorPoint(-w, side * (d + spread)),
+      strength
+    );
+    shade.quad(
+      floorPoint(side * w, -d),
+      floorPoint(side * w, d),
+      floorPoint(side * (w + spread), d),
+      floorPoint(side * (w + spread), -d),
+      strength
+    );
   }
-  // A quarter turn round each corner, fanned out from the corner itself
-  const steps = ROUND_STEPS / 4;
-  for (const [sx, sz] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) {
+  // Rounded corners: a quarter-circle fan around each corner of the footprint
+  const steps = CIRCLE_SEGMENTS / 4;
+  for (const [sx, sz] of [
+    [1, 1],
+    [-1, 1],
+    [-1, -1],
+    [1, -1],
+  ]) {
     const rim = (step: number) => {
       const angle = (step / steps) * (Math.PI / 2);
-      return on(sx * (w + Math.cos(angle) * spread), sz * (d + Math.sin(angle) * spread));
+      return floorPoint(sx * (w + Math.cos(angle) * spread), sz * (d + Math.sin(angle) * spread));
     };
     for (let step = 0; step < steps; step++) {
-      shade.quad(on(sx * w, sz * d), on(sx * w, sz * d), rim(step + 1), rim(step), strength);
+      const corner = floorPoint(sx * w, sz * d);
+      shade.quad(corner, corner, rim(step + 1), rim(step), strength);
     }
   }
 }
 
-/** The hall is round: its corner with the floor is a ring, left open where the door to Room I stands. */
-function hallCorners(shade: Shade): void {
+/** Ring of shade where the round hall meets the floor, left open at the door to Room I. */
+function addHallCornerShade(shade: Shade): void {
   const { x, radius } = ROTUNDA;
   const door = HALL_DOOR_TURN;
   const sweep = Math.PI * 2 - door * 2;
-  // Gone at the door's jamb, and back in full a door's width further round
-  const beside = (face: number) => Math.min((Math.min(face, HALL_FACES - face) / HALL_FACES) * sweep / (door * 2), 1);
-  // Face for face with the wall: a rounder ring would dip behind the wall's flat faces and show through in stripes
-  const at = (face: number, r: number, y: number): Point => [x + Math.sin(hallTurn(face)) * r, y, Math.cos(hallTurn(face)) * r];
-  const { floor, foot } = CORNERS;
-  const wall = radius - OFF_WALL;
+  // 0 at the door jamb, rising to 1 one door width further round
+  const doorFade = (face: number) =>
+    Math.min(((Math.min(face, HALL_FACES - face) / HALL_FACES) * sweep) / (door * 2), 1);
+  // Follows the wall's facets: a smoother circle would dip behind the flat faces and show stripes
+  const at = (face: number, r: number, y: number): Point => [
+    x + Math.sin(hallTurn(face)) * r,
+    y,
+    Math.cos(hallTurn(face)) * r,
+  ];
+  const { floor, foot } = CORNER_SHADE;
+  const wall = radius - WALL_OFFSET;
+  const floorY = SHADE_HEIGHT.corners;
 
   for (let face = 0; face < HALL_FACES; face++) {
     const next = face + 1;
     shade.quad(
-      at(face, radius, ON_FLOOR.corners),
-      at(next, radius, ON_FLOOR.corners),
-      at(next, radius - floor.reach, ON_FLOOR.corners),
-      at(face, radius - floor.reach, ON_FLOOR.corners),
-      floor.strength * beside(face),
-      floor.strength * beside(next),
+      at(face, radius, floorY),
+      at(next, radius, floorY),
+      at(next, radius - floor.reach, floorY),
+      at(face, radius - floor.reach, floorY),
+      floor.strength * doorFade(face),
+      floor.strength * doorFade(next)
     );
     shade.quad(
       at(face, wall, 0),
       at(next, wall, 0),
       at(next, wall, foot.reach),
       at(face, wall, foot.reach),
-      foot.strength * beside(face),
-      foot.strength * beside(next),
+      foot.strength * doorFade(face),
+      foot.strength * doorFade(next)
     );
   }
 }
 
-/** A room's walls are shaded where they meet floor and ceiling only: their panelled base stands where a shade at their foot would lie. */
-type Corner = "floor" | "head";
+/** Room walls get floor and ceiling shade only; the wainscot occupies the foot of the wall. */
+type RoomCorner = "floor" | "head";
 
 /**
- * One corner of a straight wall that runs `along` an axis at `wallAt` and faces `faces` (+1 or -1) across it, between
- * `from` and `to`. `fromShare` and `toShare` thin the shade out towards an end, where a door stands.
+ * Shade along one corner of a straight wall that runs along `along` at `wallAt`, facing `faces`
+ * (+1 or -1), from `from` to `to`. `fromShare` and `toShare` scale it down at an end near a door.
  */
-function wallCorner(
+function addWallCornerShade(
   shade: Shade,
-  corner: Corner,
+  corner: RoomCorner,
   along: "x" | "z",
   wallAt: number,
   faces: number,
   [from, to]: readonly [number, number],
-  [fromShare, toShare]: readonly [number, number] = [1, 1],
+  [fromShare, toShare]: readonly [number, number] = [1, 1]
 ): void {
-  const { reach, strength } = CORNERS[corner];
+  const { reach, strength } = CORNER_SHADE[corner];
   const point = (run: number, y: number, off: number): Point =>
     along === "x" ? [run, y, wallAt + faces * off] : [wallAt + faces * off, y, run];
-  const [dark, gone] =
-    corner === "floor"
-      ? [(run: number) => point(run, ON_FLOOR.corners, 0), (run: number) => point(run, ON_FLOOR.corners, reach)]
-      : [(run: number) => point(run, WALL_HEIGHT, OFF_WALL), (run: number) => point(run, WALL_HEIGHT - reach, OFF_WALL)];
+  const onFloor = corner === "floor";
+  const darkEdge = (run: number) =>
+    onFloor ? point(run, SHADE_HEIGHT.corners, 0) : point(run, WALL_HEIGHT, WALL_OFFSET);
+  const fadedEdge = (run: number) =>
+    onFloor
+      ? point(run, SHADE_HEIGHT.corners, reach)
+      : point(run, WALL_HEIGHT - reach, WALL_OFFSET);
 
-  shade.quad(dark(from), dark(to), gone(to), gone(from), strength * fromShare, strength * toShare);
+  shade.quad(
+    darkEdge(from),
+    darkEdge(to),
+    fadedEdge(to),
+    fadedEdge(from),
+    strength * fromShare,
+    strength * toShare
+  );
 }
 
-/** Half the opening a door leaves in a wall's foot, its casing included, and where the floor's shade beside it is back in full. */
-const BESIDE_DOOR = { jamb: DOOR.width / 2 + DOOR_CASING.width, full: DOOR.width / 2 + 1.1 } as const;
+/**
+ * Half width of a door opening including its casing (`jamb`), and the distance from the door's
+ * axis at which floor shade is back to full strength (`full`).
+ */
+const DOOR_FADE = {
+  jamb: DOOR.width / 2 + DOOR_CASING.width,
+  full: DOOR.width / 2 + 1.1,
+} as const;
 
-function roomCorners(shade: Shade): void {
+function addRoomCornerShade(shade: Shade): void {
   const first = DOOR_XS[0] + WALL_THICKNESS / 2;
   const last = END_WALL_X - WALL_THICKNESS / 2;
   const across = [-HALF_DEPTH, HALF_DEPTH] as const;
 
   for (const side of [-1, 1]) {
     for (const corner of ["floor", "head"] as const) {
-      wallCorner(shade, corner, "x", side * HALF_DEPTH, -side, [first, last]);
+      addWallCornerShade(shade, corner, "x", side * HALF_DEPTH, -side, [first, last]);
     }
   }
-  for (const corner of ["floor", "head"] as const) wallCorner(shade, corner, "z", last, -1, across);
+  for (const corner of ["floor", "head"] as const) {
+    addWallCornerShade(shade, corner, "z", last, -1, across);
+  }
 
-  const { jamb, full } = BESIDE_DOOR;
+  const { jamb, full } = DOOR_FADE;
   DOOR_XS.forEach((x, index) => {
     for (const faces of [-1, 1]) {
-      // The first door's other face is the hall's, which is round and shaded as a ring
+      // The hall side of the first door is covered by the hall's ring of shade
       if (index === 0 && faces < 0) continue;
       const face = x + (faces * WALL_THICKNESS) / 2;
-      wallCorner(shade, "head", "z", face, faces, across);
+      addWallCornerShade(shade, "head", "z", face, faces, across);
       for (const side of [-1, 1]) {
-        wallCorner(shade, "floor", "z", face, faces, [side * full, side * HALF_DEPTH]);
-        wallCorner(shade, "floor", "z", face, faces, [side * jamb, side * full], [0, 1]);
+        addWallCornerShade(shade, "floor", "z", face, faces, [side * full, side * HALF_DEPTH]);
+        addWallCornerShade(shade, "floor", "z", face, faces, [side * jamb, side * full], [0, 1]);
       }
     }
   });
 }
 
-/** Every painted shadow the building has, as one mesh: the corners of its rooms and the ground under what stands in them. */
+/** All painted shade in the building as one mesh: wall corners and contact shadows. */
 export function buildShading(): Mesh<BufferGeometry, ShaderMaterial> {
   const shade = new Shade();
-  hallCorners(shade);
-  roomCorners(shade);
-  for (const shadow of groundShadows()) around(shade, shadow);
+  addHallCornerShade(shade);
+  addRoomCornerShade(shade);
+  for (const shadow of groundShadows()) addGroundShadow(shade, shadow);
 
   const material = new ShaderMaterial({
     uniforms: UniformsUtils.clone(UniformsLib.fog),
@@ -255,7 +323,7 @@ export function buildShading(): Mesh<BufferGeometry, ShaderMaterial> {
     fog: true,
   });
   const mesh = new Mesh(shade.geometry(), material);
-  // Before the painted light and the lettering, which lie over a shadow and not under it
+  // Drawn before the painted light and lettering, which belong on top of the shade
   mesh.renderOrder = -1;
   mesh.name = "shading";
   return mesh;
