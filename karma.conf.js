@@ -33,6 +33,9 @@ module.exports = function (config) {
           "--use-angle=swiftshader",
           "--enable-unsafe-swiftshader",
           "--no-sandbox",
+          // Chrome ignores history.pushState and replaceState calls beyond 200 in 10 seconds. The
+          // gallery specs exceed that, and a dropped call leaves a URL hash behind for later specs.
+          "--disable-ipc-flooding-protection",
         ],
       },
     },
