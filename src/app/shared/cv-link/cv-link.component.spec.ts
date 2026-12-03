@@ -7,7 +7,7 @@ describe("CvLinkComponent", () => {
   let fixture: ComponentFixture<CvLinkComponent>;
   let element: HTMLElement;
 
-  function mount(spelledOut = false): HTMLAnchorElement | null {
+  function render(spelledOut = false): HTMLAnchorElement | null {
     fixture = TestBed.createComponent(CvLinkComponent);
     element = fixture.nativeElement;
     fixture.componentRef.setInput("spelledOut", spelledOut);
@@ -21,38 +21,38 @@ describe("CvLinkComponent", () => {
     element.remove();
   });
 
-  it("has a CV to hand out: the public PDF the letter also offers", () => {
-    expect(mount()?.getAttribute("href")).toMatch(/\.pdf$/);
+  it("links to the CV PDF", () => {
+    expect(render()?.getAttribute("href")).toMatch(/\.pdf$/);
   });
 
-  describe("in a header", () => {
-    it("is two letters that name the whole of what they do to a screen reader", () => {
-      const link = mount()!;
+  describe("compact", () => {
+    it("shows CV with a full aria-label that contains the visible text", () => {
+      const link = render()!;
 
       expect(link.textContent).toBe("CV");
       expect(link.getAttribute("aria-label")).toBe("Download my CV (PDF)");
       expect(link.getAttribute("aria-label"))
-        .withContext("the name holds what is shown, for voice control")
+        .withContext("accessible name contains the visible label, for voice control")
         .toContain(link.textContent!);
     });
 
-    it("is a real link that downloads the CV, as the one under the letter does", () => {
-      const link = mount()!;
+    it("downloads the CV in the same tab", () => {
+      const link = render()!;
 
       expect(link.getAttribute("href")).toBe(cvHref);
       expect(link.hasAttribute("download")).toBeTrue();
       expect(link.hasAttribute("target")).toBeFalse();
     });
 
-    it("gives its two letters a target of at least 24 by 24 pixels", () => {
-      const box = mount()!.getBoundingClientRect();
+    it("has a target of at least 24 by 24 px", () => {
+      const box = render()!.getBoundingClientRect();
 
       expect(box.width).toBeGreaterThanOrEqual(24);
       expect(box.height).toBeGreaterThanOrEqual(24);
     });
 
-    it("grows to the target a taller header asks for", () => {
-      const link = mount()!;
+    it("grows to the height set by --cv-target", () => {
+      const link = render()!;
       const before = link.getBoundingClientRect().height;
 
       element.style.setProperty("--cv-target", "2.75rem");
@@ -61,34 +61,34 @@ describe("CvLinkComponent", () => {
       expect(before).toBeLessThan(44);
     });
 
-    it("keeps to one line, so it cannot make a header taller", () => {
-      expect(getComputedStyle(mount()!).whiteSpace).toBe("nowrap");
+    it("does not wrap", () => {
+      expect(getComputedStyle(render()!).whiteSpace).toBe("nowrap");
     });
   });
 
-  describe("spelled out, as a row of a menu", () => {
-    it("says what it does in its own text and needs no other name", () => {
-      const link = mount(true)!;
+  describe("spelled out", () => {
+    it("shows the full label and has no aria-label", () => {
+      const link = render(true)!;
 
       expect(link.textContent?.trim()).toBe("Download my CV (PDF)");
       expect(link.hasAttribute("aria-label")).toBeFalse();
     });
 
     it("downloads the same file", () => {
-      const link = mount(true)!;
+      const link = render(true)!;
 
       expect(link.getAttribute("href")).toBe(cvHref);
       expect(link.hasAttribute("download")).toBeTrue();
     });
 
-    it("draws its arrow as an icon hidden from assistive technology", () => {
-      expect(mount(true)!.querySelector("app-icon-download svg")?.getAttribute("aria-hidden")).toBe(
-        "true"
-      );
+    it("renders an icon hidden from assistive technology", () => {
+      expect(
+        render(true)!.querySelector("app-icon-download svg")?.getAttribute("aria-hidden")
+      ).toBe("true");
     });
 
-    it("is a row a finger can find: as wide as it is given and at least 44 pixels high", () => {
-      const link = mount(true)!;
+    it("fills the available width and is at least 44 px high", () => {
+      const link = render(true)!;
       element.style.width = "300px";
       const box = link.getBoundingClientRect();
 
@@ -98,10 +98,10 @@ describe("CvLinkComponent", () => {
   });
 
   for (const spelledOut of [false, true]) {
-    it(`renders nothing and takes no room ${spelledOut ? "in a menu" : "in a header"} while there is no CV`, () => {
+    it(`renders nothing in the ${spelledOut ? "spelled-out" : "compact"} form without a CV`, () => {
       CORRESPONDENCE.cvHref = null;
 
-      expect(mount(spelledOut)).toBeNull();
+      expect(render(spelledOut)).toBeNull();
       expect(element.textContent?.trim()).toBe("");
       expect(element.classList.contains("hidden")).toBeTrue();
     });

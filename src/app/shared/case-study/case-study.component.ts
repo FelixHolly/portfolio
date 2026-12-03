@@ -9,6 +9,6 @@ import { CaseStudySection } from "../../core/content/work.model";
 })
 export class CaseStudyComponent {
   readonly sections = input.required<readonly CaseStudySection[]>();
-  /** One below the heading the account sits under, so the page's outline stays whole. */
+  /** Heading level for section titles: one below the surrounding heading. */
   readonly headingLevel = input<3 | 4>(3);
 }

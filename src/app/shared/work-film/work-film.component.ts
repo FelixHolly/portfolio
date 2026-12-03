@@ -8,16 +8,22 @@ import {
 } from "@angular/core";
 import { WorkFilm } from "../../core/content/work.model";
 
-/** What a browser is asked about a film, by the ending of its address. */
-const FORMATS: Readonly<Record<string, string | undefined>> = {
+/** MIME type per file extension, for canPlayType(). */
+const VIDEO_TYPES: Readonly<Record<string, string | undefined>> = {
   webm: "video/webm",
   mp4: "video/mp4",
 };
 
+/** File extension of a URL, ignoring any query string or fragment. */
+function fileExtension(url: string): string {
+  const path = url.split(/[?#]/)[0];
+  return path.split(".").pop() ?? "";
+}
+
 @Component({
   selector: "app-work-film",
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: "block", "[class.hidden]": "unplayable()" },
+  host: { class: "block", "[class.hidden]": "isUnplayable()" },
   template: `
     <figure>
       <video
@@ -41,9 +47,9 @@ export class WorkFilmComponent {
   readonly film = input.required<WorkFilm>();
   readonly poster = input.required<string>();
 
-  /** Where the browser cannot play the film's format, a player that does nothing is left out. */
-  protected readonly unplayable = computed(() => {
-    const format = FORMATS[this.film().src.split(/[?#]/)[0].split(".").pop() ?? ""];
-    return format !== undefined && this.probe.canPlayType(format) === "";
+  /** True when the browser reports it cannot play the film's format; the component then hides. */
+  protected readonly isUnplayable = computed(() => {
+    const type = VIDEO_TYPES[fileExtension(this.film().src)];
+    return type !== undefined && this.probe.canPlayType(type) === "";
   });
 }

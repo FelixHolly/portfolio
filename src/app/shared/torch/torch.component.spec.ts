@@ -12,7 +12,7 @@ describe("TorchComponent", () => {
 
   beforeEach(() => {
     frames = [];
-    // Angular's own scheduler also uses animation frames; only the torch's are held back here.
+    // Angular's scheduler also uses animation frames; only the torch's are queued here.
     const realFrame = window.requestAnimationFrame.bind(window);
     spyOn(window, "requestAnimationFrame").and.callFake((callback) =>
       callback.name === "follow" ? frames.push(callback) : realFrame(callback)
@@ -25,12 +25,12 @@ describe("TorchComponent", () => {
 
   afterEach(() => fixture.destroy());
 
-  it("asks for no frames while the mouse is still", () => {
+  it("requests no frames before the mouse moves", () => {
     expect(frames.length).toBe(0);
     expect(glow.style.opacity).toBe("");
   });
 
-  it("lights up at the cursor on the first movement", () => {
+  it("appears at the cursor on the first mouse move", () => {
     move(200, 120);
     runFrame();
 
@@ -38,7 +38,7 @@ describe("TorchComponent", () => {
     expect(glow.style.transform).toContain("translate3d(200px, 120px, 0px)");
   });
 
-  it("trails the cursor, then stops asking for frames once it has caught up", () => {
+  it("trails the cursor and stops requesting frames once it catches up", () => {
     move(0, 0);
     runFrame();
     move(400, 0);
@@ -55,7 +55,7 @@ describe("TorchComponent", () => {
     expect(glow.style.transform).toMatch(/translate3d\(399\.\d+px|translate3d\(400px/);
   });
 
-  it("never queues more than one frame however fast the mouse moves", () => {
+  it("queues at most one frame however often the mouse moves", () => {
     move(10, 10);
     move(20, 20);
     move(30, 30);
@@ -63,7 +63,7 @@ describe("TorchComponent", () => {
     expect(frames.length).toBe(1);
   });
 
-  it("starts again when the mouse moves after resting", () => {
+  it("resumes when the mouse moves again", () => {
     move(0, 0);
     while (frames.length) runFrame();
 

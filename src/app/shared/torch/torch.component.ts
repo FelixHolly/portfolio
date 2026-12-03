@@ -6,13 +6,14 @@ import {
   viewChild,
 } from "@angular/core";
 
+/** Fraction of the remaining distance to the cursor that the glow covers each frame. */
+const FOLLOW_FACTOR = 0.1;
+/** Distance to the cursor below which the glow counts as caught up and stops animating. */
+const CAUGHT_UP_PX = 0.5;
+
 /**
- * The visitor's torch: a faint warm glow that follows the cursor across
- * the gallery walls, like carrying a light through a dark museum.
- *
- * Desktop only (hidden for coarse pointers in CSS). The glow trails the
- * cursor with a slight lag; under prefers-reduced-motion it follows
- * immediately. Invisible until the first mouse movement.
+ * Faint warm glow that trails the mouse cursor, or follows it directly under reduced motion.
+ * Hidden on coarse pointers via CSS and invisible until the first mouse move.
  */
 @Component({
   selector: "app-torch",
@@ -28,19 +29,19 @@ export class TorchComponent implements OnDestroy {
   private targetY = 0;
   private x = 0;
   private y = 0;
-  private lit = false;
+  private isVisible = false;
   private rafId = 0;
-  private readonly ease =
+  private readonly followFactor =
     typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches
       ? 1
-      : 0.1;
+      : FOLLOW_FACTOR;
 
   onMouseMove(event: MouseEvent): void {
     this.targetX = event.clientX;
     this.targetY = event.clientY;
 
-    if (!this.lit) {
-      this.lit = true;
+    if (!this.isVisible) {
+      this.isVisible = true;
       this.x = this.targetX;
       this.y = this.targetY;
       this.glow().nativeElement.style.opacity = "1";
@@ -52,13 +53,16 @@ export class TorchComponent implements OnDestroy {
     cancelAnimationFrame(this.rafId);
   }
 
-  /** Runs only while the glow still trails the cursor, so a resting mouse costs no frames. */
+  /** Requests frames only until the glow reaches the cursor, so a resting mouse costs nothing. */
   private readonly follow = (): void => {
-    this.x += (this.targetX - this.x) * this.ease;
-    this.y += (this.targetY - this.y) * this.ease;
-    this.glow().nativeElement.style.transform = `translate3d(${this.x}px, ${this.y}px, 0) translate(-50%, -50%)`;
+    this.x += (this.targetX - this.x) * this.followFactor;
+    this.y += (this.targetY - this.y) * this.followFactor;
+    const { style } = this.glow().nativeElement;
+    style.transform = `translate3d(${this.x}px, ${this.y}px, 0) translate(-50%, -50%)`;
 
-    const settled = Math.abs(this.targetX - this.x) < 0.5 && Math.abs(this.targetY - this.y) < 0.5;
-    this.rafId = settled ? 0 : requestAnimationFrame(this.follow);
+    const hasCaughtUp =
+      Math.abs(this.targetX - this.x) < CAUGHT_UP_PX &&
+      Math.abs(this.targetY - this.y) < CAUGHT_UP_PX;
+    this.rafId = hasCaughtUp ? 0 : requestAnimationFrame(this.follow);
   };
 }

@@ -1,7 +1,7 @@
 import { NgOptimizedImage } from "@angular/common";
 import { ChangeDetectionStrategy, Component, input } from "@angular/core";
 
-/** The front of a letter that has gone: stamped, postmarked and addressed to the room it was written in. */
+/** Decorative envelope shown after a message is sent, addressed to the given name and room. */
 @Component({
   selector: "app-letter-envelope",
   changeDetection: ChangeDetectionStrategy.OnPush,

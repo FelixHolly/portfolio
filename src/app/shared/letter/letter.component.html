@@ -1,7 +1,7 @@
 <h2 class="title">Write to me</h2>
 @if (repliesTo(); as address) {
   <app-letter-envelope [name]="content.addressee" [room]="content.room" />
-  <div #sent class="sent" role="status" tabindex="-1" aria-labelledby="letter-sent">
+  <div #sentStatus class="sent" role="status" tabindex="-1" aria-labelledby="letter-sent">
     <p id="letter-sent" class="sent-title">Your letter is on its way.</p>
     <p>
       I will write back to <span class="break-all">{{ address }}</span

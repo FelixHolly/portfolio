@@ -48,7 +48,7 @@ describe("WallLabelComponent", () => {
     element = fixture.nativeElement;
   }
 
-  it("labels a commission with its outcome and both links opening safely in a new tab", () => {
+  it("renders a commission with its outcome and both links in a new tab", () => {
     render(COMMISSION);
 
     expect(element.querySelector(".room-number")?.textContent).toContain("Commission");
@@ -77,7 +77,7 @@ describe("WallLabelComponent", () => {
     expect(empty.length).toBe(0);
   });
 
-  it("labels a self-portrait as one, with its outcome and a link to its code alone", () => {
+  it("renders a self-portrait with its outcome and only a code link", () => {
     render({ ...COMMISSION, kind: "self-portrait", href: undefined });
 
     expect(element.querySelector(".room-number")?.textContent?.trim()).toBe("Self-portrait");
@@ -88,7 +88,7 @@ describe("WallLabelComponent", () => {
     expect(element.querySelector("a")?.textContent).toContain("View the code");
   });
 
-  it("names the kind afresh when another work is shown in the same label", () => {
+  it("updates the kind when the work input changes", () => {
     render(BARE_STUDY);
     fixture.componentRef.setInput("work", COMMISSION);
     fixture.detectChanges();
@@ -117,13 +117,13 @@ describe("WallLabelComponent", () => {
     expect(element.querySelector("a")?.textContent).toContain("Visit the live site");
   });
 
-  describe("on the gallery's wall, with no options set", () => {
-    const WALL_LINK =
+  describe("wall placement (default)", () => {
+    const WALL_LINK_CLASSES =
       "inline-flex items-center gap-2 min-h-6 text-gold hover:text-bone transition-colors";
 
     beforeEach(() => render(COMMISSION));
 
-    it("keeps its one arrangement: kind, title, year and materials, the four entries, then the links", () => {
+    it("renders kind, title, meta line, four entries and links in order", () => {
       expect(Array.from(element.children).map((child) => child.tagName)).toEqual([
         "P",
         "H3",
@@ -142,7 +142,7 @@ describe("WallLabelComponent", () => {
       ).toEqual(["A problem.", "A thing.", "Sole developer.", "It shipped."]);
     });
 
-    it("carries none of the page's classes, so nothing on the wall changes size", () => {
+    it("applies none of the page layout classes", () => {
       expect(element.className).toBe("block");
       expect(
         element.querySelector(".lead, .meta, .actions, .role, .plaque, .quiet-action")
@@ -160,10 +160,10 @@ describe("WallLabelComponent", () => {
       }
     });
 
-    it("keeps both links as small text links", () => {
+    it("renders both links as small text links", () => {
       const links = Array.from(element.querySelectorAll("a"));
 
-      const expected = WALL_LINK.split(" ").sort();
+      const expected = WALL_LINK_CLASSES.split(" ").sort();
 
       for (const link of links) expect(Array.from(link.classList).sort()).toEqual(expected);
       expect(links.length).toBe(2);
@@ -171,7 +171,7 @@ describe("WallLabelComponent", () => {
     });
   });
 
-  describe("on a page", () => {
+  describe("page placement", () => {
     function renderOnPage(work: Work, options: { lead?: boolean; compact?: boolean } = {}): void {
       fixture = TestBed.createComponent(WallLabelComponent);
       fixture.componentRef.setInput("work", work);
@@ -182,7 +182,7 @@ describe("WallLabelComponent", () => {
       element = fixture.nativeElement;
     }
 
-    it("makes the live site a filled button with the code as its outlined neighbour, each named in full", () => {
+    it("renders the live link as a plaque and the code link as an outlined button", () => {
       renderOnPage(COMMISSION);
       const [live, code] = Array.from(element.querySelectorAll("a"));
 
@@ -197,7 +197,7 @@ describe("WallLabelComponent", () => {
       expect(parseFloat(getComputedStyle(code).minHeight)).toBeGreaterThanOrEqual(44);
     });
 
-    it("sets its entry headings no smaller than 12px", () => {
+    it("uses entry headings of at least 12px", () => {
       renderOnPage(COMMISSION);
 
       for (const term of Array.from(element.querySelectorAll("dt"))) {
@@ -205,7 +205,7 @@ describe("WallLabelComponent", () => {
       }
     });
 
-    it("opens with what was built when asked to lead with it, and does not say it twice", () => {
+    it("shows the built text once, as the lead, when lead is set", () => {
       renderOnPage(COMMISSION, { lead: true });
 
       expect(element.querySelector("h3 + .lead")?.textContent).toBe("A thing.");
@@ -217,14 +217,14 @@ describe("WallLabelComponent", () => {
       expect(element.textContent?.split("A thing.").length).toBe(2);
     });
 
-    it("lists what was built with the other entries when it does not lead", () => {
+    it("lists the built text with the other entries without lead", () => {
       renderOnPage(COMMISSION);
 
       expect(element.querySelector(".lead")).toBeNull();
       expect(element.textContent).toContain("What I built");
     });
 
-    it("marks the role as the entry a compact label folds away", () => {
+    it("marks the role entry for the compact layout to hide", () => {
       renderOnPage(BARE_STUDY, { compact: true });
 
       expect(element.classList).toContain("wall-label--compact");
@@ -245,8 +245,8 @@ class PictureHostComponent {
   readonly work = COMMISSION;
 }
 
-describe("WallLabelComponent with a picture projected into it", () => {
-  it("places the picture after the title and before the rest of the label", () => {
+describe("WallLabelComponent content projection", () => {
+  it("projects content after the title and before the meta line", () => {
     const fixture = TestBed.createComponent(PictureHostComponent);
     fixture.detectChanges();
     const label: HTMLElement = fixture.nativeElement.querySelector("app-wall-label");

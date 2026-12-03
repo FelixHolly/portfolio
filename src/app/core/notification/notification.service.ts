@@ -8,7 +8,7 @@ export interface Notification {
   type: NotificationType;
 }
 
-/** Errors stay longer because they usually ask the user to act. */
+/** Errors stay longer because users usually need to act on them. */
 const DISMISS_AFTER_MS = { error: 7000, other: 5000 } as const;
 
 /** App-wide toast state. One notification shows at a time; a new one replaces the current one. */

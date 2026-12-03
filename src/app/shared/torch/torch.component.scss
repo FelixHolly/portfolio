@@ -8,7 +8,7 @@
   z-index: 9997;
   opacity: 0;
   transition: opacity 1.2s ease;
-  /* Warm key-light color, screened onto the wall at whisper strength */
+  /* Very faint warm light, blended with screen. */
   background: radial-gradient(
     circle closest-side,
     rgba(255, 217, 160, 0.055),
@@ -18,7 +18,7 @@
   mix-blend-mode: screen;
 }
 
-/* No cursor, no torch: touch devices never see it */
+/* Touch devices have no cursor to follow. */
 @media (pointer: coarse) {
   .torch {
     display: none;

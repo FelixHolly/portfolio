@@ -29,7 +29,7 @@ $envelope: #dcd7ca;
   color: var(--pen);
 }
 
-/* A postage stamp: the notches along its edge are dots of the envelope's own colour */
+/* Perforated stamp edge: dots in the envelope colour over the stamp background. */
 .stamp {
   position: absolute;
   top: 22px;
@@ -62,7 +62,7 @@ $envelope: #dcd7ca;
   rotate: -7deg;
 }
 
-/* A narrow envelope takes smaller postage, which leaves the address its room */
+/* Smaller stamp and postmark on narrow envelopes, so they stay clear of the address. */
 @container (max-width: 26rem) {
   .stamp {
     top: 14px;

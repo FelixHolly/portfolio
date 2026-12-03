@@ -6,7 +6,7 @@
 <ng-content />
 <p
   class="mt-3 font-mono text-xs uppercase tracking-[0.2em] text-stone leading-relaxed"
-  [class.meta]="onPage()"
+  [class.meta]="isPageLayout()"
 >
   <span class="whitespace-nowrap">{{ work().year }}</span>
   @for (material of work().materials; track material) {
@@ -37,7 +37,7 @@
   }
 </dl>
 @if (work().href || work().repo) {
-  <p class="mt-4 flex flex-wrap gap-x-6 gap-y-2 font-mono text-sm" [class.actions]="onPage()">
+  <p class="mt-4 flex flex-wrap gap-x-6 gap-y-2 font-mono text-sm" [class.actions]="isPageLayout()">
     @if (work().href; as href) {
       <a [class]="liveClass()" [href]="href" target="_blank" rel="noopener noreferrer">
         Visit the live site<span class="sr-only"> of {{ work().title }} (opens in a new tab)</span>

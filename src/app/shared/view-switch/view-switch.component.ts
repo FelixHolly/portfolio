@@ -30,7 +30,7 @@ import { ViewModeService } from "../../core/view-mode/view-mode.service";
 export class ViewSwitchComponent {
   protected readonly viewMode = inject(ViewModeService);
 
-  /** Shortens the label to one word on narrow screens, for tight spots like the gallery header. */
+  /** Shows only the view name on small screens; the aria-label keeps the full text. */
   readonly compact = input(false, { transform: booleanAttribute });
 
   protected readonly target = computed(() =>

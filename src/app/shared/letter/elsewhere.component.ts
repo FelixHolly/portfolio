@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, input } from "@angular/core";
 import { CorrespondenceLink } from "../../core/content/correspondence.content";
 
-/** The other ways to reach the owner, as one plain sentence beside the letter. */
+/** One sentence with the CV download and external profile links, shown below the letter. */
 @Component({
   selector: "app-letter-elsewhere",
   changeDetection: ChangeDetectionStrategy.OnPush,

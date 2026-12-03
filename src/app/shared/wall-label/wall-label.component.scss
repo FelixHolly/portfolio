@@ -1,5 +1,5 @@
-/* The text keeps to a centred reading column; whatever is projected sits in the same three-column grid
-   and is placed by its owner, so pictures can run wider than the text. */
+/* Text sits in the centre column of a three-column grid. Projected content is placed by the
+   parent, so images can span wider than the text. */
 :host(.wall-label--page) {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, var(--measure)) minmax(0, 1fr);

@@ -1,148 +1,164 @@
 import { DestroyRef, DOCUMENT, inject, Injectable } from "@angular/core";
 
 export type GlideOutcome = "arrived" | "interrupted";
-/** Says of an input that it is no takeover: it works a control that steers the glide itself. */
+/** Returns true for events that must not interrupt the glide, e.g. input on its own controls. */
 export type GlideSpare = (event: Event) => boolean;
 
-/** Desktop Chrome times its own smooth scroll by the square root of the distance; the glide keeps that pace in every browser. */
-const MS_PER_ROOT_PIXEL = 16.7;
-/** A hop of a few pixels must still read as a movement, and Chrome lets no scroll, however long, run past a second and a half. */
-const SHORTEST_MS = 250;
-const LONGEST_MS = 1500;
-/** Chrome's curve as a CSS cubic-bezier, fitted to within 2% of what it was measured to do: a short run-up, a long settling. */
-const PACE = [0.4, 0, 0, 1] as const;
-/** Where a visitor's own scroll begins: each takes the page back from a glide at once, but for a mouse pressed on a control. */
-const TAKEOVER = ["wheel", "touchstart", "touchmove", "pointerdown"] as const;
+/** Desktop Chrome scales its smooth-scroll duration with the square root of the distance. */
+const MS_PER_SQRT_PX = 16.7;
+/** Short scrolls still need a visible animation; Chrome caps smooth scrolls at 1.5 s. */
+const MIN_DURATION_MS = 250;
+const MAX_DURATION_MS = 1500;
+/** Chrome's smooth-scroll easing as cubic-bezier control points, fitted to within 2%. */
+const EASING = [0.4, 0, 0, 1] as const;
+const EASING_BISECTION_STEPS = 24;
+/** User input that interrupts a glide; a mouse press on a link or button is exempt. */
+const INTERRUPT_EVENTS = ["wheel", "touchstart", "touchmove", "pointerdown"] as const;
 
+/** Glide duration in milliseconds for a scroll distance in pixels, in either direction. */
 export function glideDuration(pixels: number): number {
-  return Math.min(
-    Math.max(MS_PER_ROOT_PIXEL * Math.sqrt(Math.abs(pixels)), SHORTEST_MS),
-    LONGEST_MS
-  );
+  const duration = MS_PER_SQRT_PX * Math.sqrt(Math.abs(pixels));
+  return Math.min(Math.max(duration, MIN_DURATION_MS), MAX_DURATION_MS);
 }
 
-/** The share of the way covered after a share of the time, both 0 to 1. */
-export function glideEase(share: number): number {
-  const [x1, y1, x2, y2] = PACE;
-  const along = (a: number, b: number, s: number) =>
-    3 * a * s * (1 - s) ** 2 + 3 * b * s * s * (1 - s) + s ** 3;
-  // The curve gives time and way for a parameter of its own, found by halving: time only ever grows with it
+/** Eased progress for a time progress, both from 0 to 1. */
+export function glideEase(progress: number): number {
+  const [x1, y1, x2, y2] = EASING;
+  // The curve is parametric, so x(t) = progress is solved for t by bisection; x grows with t.
   let low = 0;
   let high = 1;
-  for (let pass = 0; pass < 24; pass++) {
+  for (let iteration = 0; iteration < EASING_BISECTION_STEPS; iteration++) {
     const middle = (low + high) / 2;
-    if (along(x1, x2, middle) < share) low = middle;
+    if (cubicBezier(x1, x2, middle) < progress) low = middle;
     else high = middle;
   }
-  return along(y1, y2, (low + high) / 2);
+  return cubicBezier(y1, y2, (low + high) / 2);
+}
+
+/** One coordinate of a cubic bezier from 0 to 1 with control values `p1` and `p2`, at `t`. */
+function cubicBezier(p1: number, p2: number, t: number): number {
+  return 3 * p1 * t * (1 - t) ** 2 + 3 * p2 * t * t * (1 - t) + t ** 3;
 }
 
 /**
- * Moves the window's scroll position to a target over a set time, frame by frame, so every browser shows
- * the same movement: Mobile Safari ends its own smooth scroll in a third of a second whatever the distance.
+ * Scroll position for a step. Positions before the end are rounded to whole pixels towards the
+ * start, so the browser's own rounding of scrollY never reports a step backwards.
+ */
+function stepPosition(startTop: number, targetTop: number, progress: number): number {
+  if (progress === 1) return targetTop;
+  const position = startTop + (targetTop - startTop) * glideEase(progress);
+  if (targetTop > startTop) return Math.max(Math.floor(position), startTop);
+  return Math.min(Math.ceil(position), startTop);
+}
+
+/**
+ * Largest scrollY of the document. innerHeight and clientHeight can differ by a scrollbar or a
+ * mobile toolbar; using the smaller one never ends the range too early.
+ */
+function maxScrollTop(window: Window): number {
+  const root = window.document.documentElement;
+  return root.scrollHeight - Math.min(window.innerHeight, root.clientHeight);
+}
+
+/** A mouse press on a link or button operates that control rather than starting a scroll. */
+function isControlPress(event: Event): boolean {
+  if (!(event instanceof PointerEvent) || event.pointerType !== "mouse") return false;
+  return event.target instanceof Element && event.target.closest("a, button") !== null;
+}
+
+/**
+ * Animates the window's scroll position frame by frame with the same duration and easing in every
+ * browser; Mobile Safari ends its native smooth scroll after about 0.3 s whatever the distance.
  */
 @Injectable({ providedIn: "root" })
 export class ScrollGlide {
   private readonly window = inject(DOCUMENT).defaultView;
-  private end?: (outcome: GlideOutcome) => void;
+  private finishCurrent?: (outcome: GlideOutcome) => void;
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.cancel());
   }
 
-  /** True from the call that begins a glide until it has arrived or been interrupted. */
+  /** True from the call to `to()` until the glide arrives or is interrupted. */
   get active(): boolean {
-    return this.end !== undefined;
+    return this.finishCurrent !== undefined;
   }
 
   /**
-   * Glides to wherever `target` points, asked again every frame; replaces a glide under way. `onStep` is told each position as it
-   * is set. A key handler below the window that begins a glide must prevent the key's default, or that key ends it as a takeover.
+   * Glides to `target()`, re-read every frame, and replaces any running glide. A keydown handler
+   * that starts a glide must call preventDefault(), or the same keydown interrupts it.
    */
   to(
     target: () => number,
     onStep?: (top: number) => void,
-    spared?: GlideSpare
+    isSpared?: GlideSpare
   ): Promise<GlideOutcome> {
     const window = this.window;
-    const from = window?.scrollY ?? 0;
+    const startTop = window?.scrollY ?? 0;
     this.cancel();
     if (!window) return Promise.resolve("interrupted");
 
     return new Promise((resolve) => {
       const root = window.document.documentElement;
-      const snapping = root.style.scrollSnapType;
-      // A snap point would pull every step taken near it back to itself
+      const previousSnapType = root.style.scrollSnapType;
+      // Scroll snapping would fight the animation, so it is off while the glide runs.
       root.style.scrollSnapType = "none";
 
-      // Past the page's end the browser would stop the glide short, at full speed. The window's two heights
-      // can differ, by a scrollbar or a phone's toolbar; the smaller never puts that end too early
-      const aim = () => {
-        const reach = root.scrollHeight - Math.min(window.innerHeight, root.clientHeight);
-        return Math.max(Math.min(target(), reach), 0);
-      };
-      let began: number | undefined;
+      let startTime: number | undefined;
       let duration = 0;
-      let frame = 0;
+      let frameId = 0;
 
-      const end = (outcome: GlideOutcome) => {
-        this.end = undefined;
-        window.cancelAnimationFrame(frame);
-        for (const type of TAKEOVER) window.removeEventListener(type, interrupt, true);
-        window.removeEventListener("keydown", onKey);
-        root.style.scrollSnapType = snapping;
+      const finish = (outcome: GlideOutcome) => {
+        this.finishCurrent = undefined;
+        window.cancelAnimationFrame(frameId);
+        for (const type of INTERRUPT_EVENTS) window.removeEventListener(type, onInterrupt, true);
+        window.removeEventListener("keydown", onKeydown);
+        root.style.scrollSnapType = previousSnapType;
         resolve(outcome);
       };
-      // A mouse pressed on a link or a button is working that control; any other press, and every touch, may begin a scroll
-      const interrupt = (event: Event) => {
-        if (spared?.(event)) return;
-        const pressed =
-          event instanceof PointerEvent && event.pointerType === "mouse" ? event.target : null;
-        if (!(pressed instanceof Element && pressed.closest("a, button"))) end("interrupted");
+      const onInterrupt = (event: Event) => {
+        if (!isSpared?.(event) && !isControlPress(event)) finish("interrupted");
       };
-      // A key the page handled itself is no takeover: one held down, or pressed again, would halt the very walk it asks for
-      const onKey = (event: Event) => {
-        if (!event.defaultPrevented && !spared?.(event)) end("interrupted");
+      // A key whose default the app prevented is app navigation, e.g. a held arrow key repeating
+      // the move that started this glide, so it does not interrupt.
+      const onKeydown = (event: Event) => {
+        if (!event.defaultPrevented && !isSpared?.(event)) finish("interrupted");
       };
       const step = (now: number) => {
-        let share = 1;
+        let progress = 1;
         try {
-          const to = aim();
-          began ??= now;
-          duration ||= glideDuration(to - from);
-          share = Math.min((now - began) / duration, 1);
-          const way = from + (to - from) * glideEase(share);
-          // A fraction the window rounds off in its report could read as a step back; rounding towards the start never oversteps
-          const top =
-            share === 1
-              ? to
-              : to > from
-                ? Math.max(Math.floor(way), from)
-                : Math.min(Math.ceil(way), from);
-          // Said outright: where a stylesheet makes scrolling smooth, the default would animate every step again
+          // Clamped, or the browser would stop the glide at the document end at full speed.
+          const maxTop = maxScrollTop(window);
+          const targetTop = Math.max(Math.min(target(), maxTop), 0);
+          startTime ??= now;
+          duration ||= glideDuration(targetTop - startTop);
+          progress = Math.min((now - startTime) / duration, 1);
+          const top = stepPosition(startTop, targetTop, progress);
+          // Explicit, because CSS scroll-behavior: smooth would animate each step again.
           window.scrollTo({ top, behavior: "instant" });
           onStep?.(top);
         } catch (error) {
-          // A caller whose step fails must not be left with a page held by a glide that will never end
-          if (this.end === end) end("interrupted");
+          // A throwing callback must not leave listeners and the snap override in place.
+          if (this.finishCurrent === finish) finish("interrupted");
           throw error;
         }
-        if (this.end !== end) return;
-        if (share < 1) frame = window.requestAnimationFrame(step);
-        else end("arrived");
+        if (this.finishCurrent !== finish) return;
+        if (progress < 1) frameId = window.requestAnimationFrame(step);
+        else finish("arrived");
       };
 
-      this.end = end;
-      // In the capture phase: a takeover is seen first, whatever the page then does with the event
-      for (const type of TAKEOVER)
-        window.addEventListener(type, interrupt, { capture: true, passive: true });
-      // In the bubble phase, after the page's own listeners: by then it has said whether the key was its own
-      window.addEventListener("keydown", onKey);
-      frame = window.requestAnimationFrame(step);
+      this.finishCurrent = finish;
+      // Capture phase, so the interruption is seen whatever other listeners do with the event.
+      for (const type of INTERRUPT_EVENTS) {
+        window.addEventListener(type, onInterrupt, { capture: true, passive: true });
+      }
+      // Bubble phase, so the app's own keydown listeners have run and could prevent the default.
+      window.addEventListener("keydown", onKeydown);
+      frameId = window.requestAnimationFrame(step);
     });
   }
 
   cancel(): void {
-    this.end?.("interrupted");
+    this.finishCurrent?.("interrupted");
   }
 }

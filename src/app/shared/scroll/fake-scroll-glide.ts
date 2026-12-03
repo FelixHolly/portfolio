@@ -1,71 +1,76 @@
 import { GlideOutcome, GlideSpare, ScrollGlide } from "./scroll-glide";
 
-interface Run {
+interface RunningGlide {
   target: () => number;
   onStep?: (top: number) => void;
-  spared?: GlideSpare;
-  end: (outcome: GlideOutcome) => void;
+  isSpared?: GlideSpare;
+  finish: (outcome: GlideOutcome) => void;
 }
 
-/** A glide the specs move by hand: it takes no time and never touches the window. */
+/** Test double for ScrollGlide that specs advance by hand; it never touches the window. */
 export class FakeScrollGlide implements Pick<ScrollGlide, "active" | "to" | "cancel"> {
-  private run?: Run;
+  private running?: RunningGlide;
 
   get active(): boolean {
-    return this.run !== undefined;
+    return this.running !== undefined;
   }
 
-  /** Where the glide under way is bound, asked afresh as the real one asks every frame. */
+  /** Target of the running glide, re-read on every access as the real glide does every frame. */
   get target(): number | undefined {
-    return this.run?.target();
+    return this.running?.target();
   }
 
   to(
     target: () => number,
     onStep?: (top: number) => void,
-    spared?: GlideSpare
+    isSpared?: GlideSpare
   ): Promise<GlideOutcome> {
     this.cancel();
-    return new Promise((end) => (this.run = { target, onStep, spared, end }));
+    return new Promise((resolve) => {
+      this.running = { target, onStep, isSpared, finish: resolve };
+    });
   }
 
   cancel(): void {
     this.finish("interrupted");
   }
 
-  /** One frame of the glide under way, at the position the spec says it has reached. */
+  /** Runs one frame of the running glide at scroll position `top`. */
   step(top: number): void {
-    this.underWay().onStep?.(top);
+    this.runningGlide().onStep?.(top);
   }
 
-  /** The last frame: on the target, or at `top` where the page's end stopped the glide short of it. Resolves once the page has heard. */
-  async arrive(top = this.underWay().target()): Promise<void> {
+  /**
+   * Runs the last frame at `top` (default: the target; pass another value when the document end
+   * stops the glide short) and resolves after code awaiting the outcome has run.
+   */
+  async arrive(top = this.runningGlide().target()): Promise<void> {
     this.step(top);
     this.finish("arrived");
     await Promise.resolve();
   }
 
-  /** The visitor took over; resolves once the page has heard of it. */
+  /** Simulates user input that interrupts the glide; resolves after code awaiting it has run. */
   async interrupt(): Promise<void> {
-    this.underWay();
+    this.runningGlide();
     this.finish("interrupted");
     await Promise.resolve();
   }
 
-  /** Whether the glide under way would let `event` pass, as the real one asks before it gives way. */
+  /** Returns what the running glide's GlideSpare callback answers for `event`. */
   spares(event: Event): boolean {
-    return this.underWay().spared?.(event) ?? false;
+    return this.runningGlide().isSpared?.(event) ?? false;
   }
 
-  /** A spec that moves a glide the page never began has lost its footing, and fails where it stands. */
-  private underWay(): Run {
-    if (!this.run) throw new Error("No glide is under way");
-    return this.run;
+  /** Throws when no glide is running, so a spec driving a glide that never started fails. */
+  private runningGlide(): RunningGlide {
+    if (!this.running) throw new Error("No glide is under way");
+    return this.running;
   }
 
   private finish(outcome: GlideOutcome): void {
-    const run = this.run;
-    this.run = undefined;
-    run?.end(outcome);
+    const glide = this.running;
+    this.running = undefined;
+    glide?.finish(outcome);
   }
 }

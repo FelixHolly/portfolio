@@ -47,7 +47,7 @@ describe("LetterComponent", () => {
     return element.querySelector<HTMLTextAreaElement>("#letter-message")!;
   }
 
-  function follows(earlier: Node, later: Node): boolean {
+  function precedes(earlier: Node, later: Node): boolean {
     return !!(earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING);
   }
 
@@ -63,8 +63,8 @@ describe("LetterComponent", () => {
     await send();
   }
 
-  describe("as a plain typed letter", () => {
-    it("stands under the section's first and only heading, which is not on the paper", () => {
+  describe("form layout", () => {
+    it("has a single h2 heading before the sheet", () => {
       const headings = element.querySelectorAll("h1, h2, h3, h4");
 
       expect(headings.length).toBe(1);
@@ -74,13 +74,13 @@ describe("LetterComponent", () => {
       expect(sheet().contains(headings[0])).toBeFalse();
     });
 
-    it("is dated today, as a letter-writer puts it", () => {
+    it("shows today's date in long format", () => {
       const today = new Intl.DateTimeFormat(undefined, { dateStyle: "long" }).format(new Date());
 
       expect(text(sheet().querySelector(".date"))).toBe(today);
     });
 
-    it("opens with the salutation as the message's label, and closes with the signing lines", () => {
+    it("labels the message with the salutation and ends with the signature fields", () => {
       const label = element.querySelector('label[for="letter-message"]')!;
       const order = Array.from(element.querySelectorAll("[formControlName]")).map(
         (field) => field.id
@@ -92,14 +92,14 @@ describe("LetterComponent", () => {
       expect(text(sheet().querySelector(".closing p"))).toBe("Kind regards,");
     });
 
-    it("leaves the invitation where the message will be written", () => {
+    it("uses the invitation as the message placeholder", () => {
       expect(message().placeholder).toBe(
         "Hiring for a role, or want to talk a project through? A few lines are enough."
       );
       expect(message().placeholder).toBe(CORRESPONDENCE.invitation);
     });
 
-    it("prints each signing line's caption under the line it names", () => {
+    it("places each signature field's label after the field", () => {
       for (const [id, words, autocomplete] of [
         ["letter-name", "Your name", "name"],
         ["letter-email", "Your email, so I can reply", "email"],
@@ -108,32 +108,32 @@ describe("LetterComponent", () => {
         const label = element.querySelector(`label[for="${id}"]`)!;
 
         expect(text(label)).withContext(id).toBe(words);
-        expect(follows(field, label)).withContext(id).toBeTrue();
+        expect(precedes(field, label)).withContext(id).toBeTrue();
         expect(field.autocomplete).withContext(id).toBe(autocomplete);
       }
       expect(element.querySelector<HTMLInputElement>("#letter-email")!.type).toBe("email");
     });
 
-    it("has nothing on the paper but the letter itself", () => {
+    it("has nothing on the sheet but the form fields and their text", () => {
       expect(sheet().querySelector("img, svg, button, a, h2, [type=radio]")).toBeNull();
       expect(sheet().querySelectorAll("input, textarea").length).toBe(3);
       expect(text(sheet())).not.toMatch(/Re:|P\.S\.|circle/);
       expect(text(sheet())).not.toContain(CORRESPONDENCE.room);
     });
 
-    it("keeps the stamp for the envelope", () => {
+    it("shows no envelope or stamp before sending", () => {
       expect(element.querySelector(".stamp")).toBeNull();
       expect(element.querySelector("app-letter-envelope")).toBeNull();
     });
 
-    it("names the other ways to reach the owner under the sheet: the CV to download, the profiles, and never an email address", () => {
+    it("lists the CV and profile links below the sheet and no email address", () => {
       const elsewhere = element.querySelector("app-letter-elsewhere")!;
       const [cv, ...links] = Array.from(elsewhere.querySelectorAll("a"));
 
       expect(text(elsewhere)).toBe(
         "Or download my CV, or find me on LinkedIn (opens in a new tab) or GitHub (opens in a new tab)."
       );
-      expect(follows(sheet(), elsewhere)).toBeTrue();
+      expect(precedes(sheet(), elsewhere)).toBeTrue();
       expect(sheet().contains(elsewhere)).toBeFalse();
       expect(cv.getAttribute("href")).toBe("assets/felix-hollndonner-resume.pdf");
       expect(cv.hasAttribute("download")).toBeTrue();
@@ -148,13 +148,13 @@ describe("LetterComponent", () => {
     });
   });
 
-  describe("checking the letter", () => {
-    it("shows no errors before the visitor has touched anything", () => {
+  describe("validation", () => {
+    it("shows no errors before any interaction", () => {
       expect(errors()).toEqual([]);
       expect(element.querySelector('[role="alert"]')).toBeNull();
     });
 
-    it("refuses an empty letter: three errors in reading order, nothing sent, focus on the message", async () => {
+    it("rejects an empty form with three errors in order and focuses the message", async () => {
       await send();
 
       expect(errors()).toEqual([
@@ -167,7 +167,7 @@ describe("LetterComponent", () => {
       expect(document.activeElement?.id).toBe("letter-message");
     });
 
-    it("moves focus to the first field that is still wrong", async () => {
+    it("focuses the first invalid field", async () => {
       component.form.setValue({ ...VALID, name: "" });
 
       await send();
@@ -176,7 +176,7 @@ describe("LetterComponent", () => {
       expect(document.activeElement?.id).toBe("letter-name");
     });
 
-    it("shows a field's error once the visitor has left it empty, before any attempt to send", () => {
+    it("shows a field's error on blur before any submit", () => {
       const name = element.querySelector<HTMLInputElement>("#letter-name")!;
 
       name.dispatchEvent(new Event("blur"));
@@ -185,7 +185,7 @@ describe("LetterComponent", () => {
       expect(errors()).toEqual(["Add your name"]);
     });
 
-    it("ties each error to its field for assistive technology, and writes it after the field", async () => {
+    it("links each error to its field via aria-describedby and places it after it", async () => {
       await send();
 
       for (const id of FIELDS) {
@@ -194,11 +194,11 @@ describe("LetterComponent", () => {
 
         expect(field.getAttribute("aria-invalid")).withContext(id).toBe("true");
         expect(error).withContext(id).not.toBeNull();
-        expect(follows(field, error)).withContext(id).toBeTrue();
+        expect(precedes(field, error)).withContext(id).toBeTrue();
       }
     });
 
-    it("writes a signing line's error under its rule and leaves the caption below it", async () => {
+    it("places a signature field's error between the field and its label", async () => {
       await send();
 
       for (const id of ["letter-name", "letter-email"]) {
@@ -210,7 +210,7 @@ describe("LetterComponent", () => {
       }
     });
 
-    it("marks nothing invalid on a letter that is in order", () => {
+    it("marks no field invalid when the form is valid", () => {
       component.form.setValue(VALID);
       fixture.detectChanges();
 
@@ -222,7 +222,7 @@ describe("LetterComponent", () => {
     });
 
     for (const blank of ["", "   ", "\n\t "]) {
-      it(`does not take ${JSON.stringify(blank)} for a message`, async () => {
+      it(`rejects the blank message ${JSON.stringify(blank)}`, async () => {
         component.form.setValue({ ...VALID, message: blank });
 
         await send();
@@ -232,14 +232,14 @@ describe("LetterComponent", () => {
       });
     }
 
-    for (const written of ["Hi", "I'm hiring for ", "  a line with space around it  "]) {
-      it(`takes ${JSON.stringify(written)} for a message, as any text is one`, async () => {
+    for (const value of ["Hi", "I'm hiring for ", "  a line with space around it  "]) {
+      it(`accepts the message ${JSON.stringify(value)}`, async () => {
         email.sendContactEmail.and.resolveTo();
-        component.form.setValue({ ...VALID, message: written });
+        component.form.setValue({ ...VALID, message: value });
 
         await send();
 
-        expect(email.sendContactEmail).toHaveBeenCalledOnceWith({ ...VALID, message: written });
+        expect(email.sendContactEmail).toHaveBeenCalledOnceWith({ ...VALID, message: value });
       });
     }
 
@@ -255,8 +255,8 @@ describe("LetterComponent", () => {
     }
   });
 
-  describe("the send button", () => {
-    it("is the site's gold button, under the sheet and not on it, named by its own words", () => {
+  describe("submit button", () => {
+    it("is a plaque button after the sheet, named by its text", () => {
       const button = sendButton();
 
       expect(text(button)).toBe("Send the letter");
@@ -265,11 +265,11 @@ describe("LetterComponent", () => {
       expect(button.querySelector("svg, img")).toBeNull();
       expect(button.disabled).toBeFalse();
       expect(sheet().contains(button)).toBeFalse();
-      expect(follows(sheet(), button)).toBeTrue();
+      expect(precedes(sheet(), button)).toBeTrue();
       expect(element.querySelectorAll("button").length).toBe(1);
     });
 
-    it("is the next stop for the Tab key after the signing lines, ahead of the links", () => {
+    it("follows the signature fields in tab order, before the links", () => {
       const stops = Array.from(
         element.querySelectorAll<HTMLElement>("textarea, input, button, a")
       ).map((stop) => stop.id || stop.tagName);
@@ -286,7 +286,7 @@ describe("LetterComponent", () => {
       expect(element.querySelector("[tabindex]")).toBeNull();
     });
 
-    it("sends the letter when the form is submitted, as Enter in a signing line does", () => {
+    it("calls send() when the form is submitted", () => {
       const sent = spyOn(component, "send");
 
       element.querySelector("form")!.dispatchEvent(new Event("submit"));
@@ -294,7 +294,7 @@ describe("LetterComponent", () => {
       expect(sent).toHaveBeenCalledTimes(1);
     });
 
-    it("cannot be pressed twice while a letter is on its way", () => {
+    it("is disabled and reads Sending while a send is in progress", () => {
       component.loading.set(true);
       fixture.detectChanges();
 
@@ -304,7 +304,7 @@ describe("LetterComponent", () => {
   });
 
   describe("sending", () => {
-    it("hands the mail service the name, the address and the message exactly as written", async () => {
+    it("passes the name, email and message unchanged to the email service", async () => {
       await sendValid();
 
       expect(email.sendContactEmail).toHaveBeenCalledOnceWith(VALID);
@@ -315,7 +315,7 @@ describe("LetterComponent", () => {
       ]);
     });
 
-    it("emits posted once, then says where the answer will go in place of the sheet", async () => {
+    it("emits posted once and replaces the form with a focused confirmation", async () => {
       await sendValid();
 
       const status = element.querySelector<HTMLElement>('[role="status"]')!;
@@ -330,7 +330,7 @@ describe("LetterComponent", () => {
       expect(component.loading()).toBeFalse();
     });
 
-    it("brings the letter back into view, since the envelope is shorter than the sheet was", async () => {
+    it("scrolls the component into view after sending", async () => {
       const scrolled = spyOn(element, "scrollIntoView");
 
       await sendValid();
@@ -338,7 +338,7 @@ describe("LetterComponent", () => {
       expect(scrolled).toHaveBeenCalledOnceWith({ block: "nearest" });
     });
 
-    it("shows the front of an envelope: addressed, stamped and postmarked, with nothing to press", async () => {
+    it("shows a decorative envelope with an accessible address and no controls", async () => {
       await sendValid();
 
       const envelope = element.querySelector("app-letter-envelope")!;
@@ -352,10 +352,10 @@ describe("LetterComponent", () => {
       expect(envelope.querySelector("svg.postmark")?.getAttribute("aria-hidden")).toBe("true");
       expect(envelope.querySelectorAll("svg").length).toBe(1);
       expect(envelope.querySelector("a, button, input")).toBeNull();
-      expect(follows(envelope, element.querySelector('[role="status"]')!)).toBeTrue();
+      expect(precedes(envelope, element.querySelector('[role="status"]')!)).toBeTrue();
     });
 
-    it("keeps the same heading above the envelope, and the other ways to reach the owner below it", async () => {
+    it("keeps the heading above the envelope and the contact links below it", async () => {
       const heading = element.querySelector("h2");
 
       await sendValid();
@@ -368,13 +368,13 @@ describe("LetterComponent", () => {
       expect(element.textContent!.replace("ada@example.com", "")).not.toMatch(/[\w.]+@[\w-]+\.\w+/);
     });
 
-    it("starts a fresh letter from the confirmation, with focus on the message", async () => {
+    it("resets to an empty form from the confirmation and focuses the message", async () => {
       await sendValid();
-      const again = element.querySelector<HTMLButtonElement>("button")!;
-      expect(text(again)).toBe("Write another letter");
-      expect(again.type).toBe("button");
+      const writeAnother = element.querySelector<HTMLButtonElement>("button")!;
+      expect(text(writeAnother)).toBe("Write another letter");
+      expect(writeAnother.type).toBe("button");
 
-      again.click();
+      writeAnother.click();
       fixture.detectChanges();
       await fixture.whenStable();
 
@@ -385,7 +385,7 @@ describe("LetterComponent", () => {
       expect(document.activeElement).toBe(message());
     });
 
-    it("keeps what the visitor wrote when the mail service fails, and says so between the sheet and the button", async () => {
+    it("keeps the input on failure and shows an alert before the button", async () => {
       email.sendContactEmail.and.rejectWith(new Error("network"));
       component.form.setValue(VALID);
 
@@ -397,9 +397,9 @@ describe("LetterComponent", () => {
       );
       expect(alert.querySelector("svg, img")).toBeNull();
       expect(sheet().contains(alert)).toBeFalse();
-      expect(follows(sheet(), alert)).toBeTrue();
-      expect(follows(alert, sendButton())).toBeTrue();
-      expect(follows(alert, element.querySelector("app-letter-elsewhere")!)).toBeTrue();
+      expect(precedes(sheet(), alert)).toBeTrue();
+      expect(precedes(alert, sendButton())).toBeTrue();
+      expect(precedes(alert, element.querySelector("app-letter-elsewhere")!)).toBeTrue();
       expect(component.form.getRawValue()).toEqual(VALID);
       expect(message().value).toBe(VALID.message);
       expect(document.activeElement).toBe(sendButton());
@@ -408,7 +408,7 @@ describe("LetterComponent", () => {
       expect(component.loading()).toBeFalse();
     });
 
-    it("drops the failure message once a later attempt goes through", async () => {
+    it("removes the failure alert after a later successful send", async () => {
       email.sendContactEmail.and.rejectWith(new Error("network"));
       component.form.setValue(VALID);
       await send();

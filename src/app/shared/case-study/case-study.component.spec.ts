@@ -19,7 +19,7 @@ describe("CaseStudyComponent", () => {
     element = fixture.nativeElement;
   }
 
-  it("renders every section in order, each a real heading over its paragraph", () => {
+  it("renders each section in order as a heading and a paragraph", () => {
     render(SECTIONS);
 
     const sections = Array.from(element.querySelectorAll("section"));
@@ -35,14 +35,14 @@ describe("CaseStudyComponent", () => {
     expect(sections.every((section) => section.firstElementChild?.tagName === "H3")).toBeTrue();
   });
 
-  it("uses third-level headings unless told it sits under one", () => {
+  it("uses h3 headings by default", () => {
     render(SECTIONS);
 
     expect(element.querySelectorAll("h3").length).toBe(2);
     expect(element.querySelectorAll("h4").length).toBe(0);
   });
 
-  it("steps its headings down a level on request, keeping their text", () => {
+  it("uses h4 headings when headingLevel is 4", () => {
     render(SECTIONS, 4);
 
     expect(element.querySelectorAll("h3").length).toBe(0);
@@ -51,7 +51,7 @@ describe("CaseStudyComponent", () => {
     ).toEqual(["How it is built", "In numbers"]);
   });
 
-  it("follows a change of sections", () => {
+  it("updates when the sections input changes", () => {
     render(SECTIONS);
 
     fixture.componentRef.setInput("sections", [SECTIONS[1]]);
@@ -62,7 +62,7 @@ describe("CaseStudyComponent", () => {
     ).toEqual(["In numbers"]);
   });
 
-  it("renders nothing for an empty account", () => {
+  it("renders nothing without sections", () => {
     render([]);
 
     expect(element.children.length).toBe(0);
