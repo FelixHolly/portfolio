@@ -1,0 +1,1 @@
+var t={pointer:.1,scroll:.3},i=.22,n={floor:.1,start:.12,end:.85};function o(r,e,s){return Math.min(Math.max(r,e),s)}function u(r,e){return e>0?o(r/e,0,1):0}function a(r,e){return o(r,-1,1)*t.pointer+o(e,0,1)*t.scroll}function m(r){return o(r,-1,1)*i}function c(r){let e=o((r-n.start)/(n.end-n.start),0,1);return 1-(1-n.floor)*e*e*(3-2*e)}export{u as a,a as b,m as c,c as d};
