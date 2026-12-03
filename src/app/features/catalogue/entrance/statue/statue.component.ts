@@ -13,17 +13,30 @@ import { NgOptimizedImage } from "@angular/common";
 import { environment } from "../../../../../environments/environment";
 import { ViewEnvironment } from "../../../../core/view-mode/view-environment";
 import { HERO_SCENE_FACTORY } from "./hero-scene.factory";
-import { HeroView, scrollShare } from "./scene/hero-view";
+import { HeroView, scrollProgress } from "./scene/hero-view";
 
-type StillState = "loading" | "ready" | "failed";
+type ImageState = "loading" | "ready" | "failed";
 
-/** The longest the scene waits for the browser to fall idle before it loads anyway, in milliseconds. */
-const IDLE_TIMEOUT = 2500;
-/** Where the browser cannot say when it is idle, the scene loads this long after the page has, in milliseconds. */
-const IDLE_FALLBACK = 600;
+/** Longest wait for the browser to become idle before the scene loads anyway. */
+const IDLE_TIMEOUT_MS = 2500;
+/** Delay before the scene loads in browsers without requestIdleCallback. */
+const IDLE_FALLBACK_MS = 600;
 
-// A still picture first, and for good where motion, data or the device say so; otherwise the gallery's own
-// statue takes its place, once the page has loaded and come to rest.
+/** Calls `callback` once the browser is idle, unless `signal` aborts first. */
+function whenIdle(window: Window, callback: () => void, signal: AbortSignal): void {
+  if (typeof window.requestIdleCallback === "function") {
+    const id = window.requestIdleCallback(callback, { timeout: IDLE_TIMEOUT_MS });
+    signal.addEventListener("abort", () => window.cancelIdleCallback(id));
+  } else {
+    const id = window.setTimeout(callback, IDLE_FALLBACK_MS);
+    signal.addEventListener("abort", () => window.clearTimeout(id));
+  }
+}
+
+/**
+ * Shows a still image of the statue. Where WebGL, motion and data settings allow, the live scene
+ * replaces it once the document has loaded and the browser is idle.
+ */
 @Component({
   selector: "app-entrance-statue",
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -34,17 +47,32 @@ const IDLE_FALLBACK = 600;
 export class StatueComponent {
   private readonly document = inject(DOCUMENT);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly view = inject(ViewEnvironment);
+  private readonly viewEnvironment = inject(ViewEnvironment);
   private readonly createScene = inject(HERO_SCENE_FACTORY);
   private readonly canvas = viewChild<ElementRef<HTMLCanvasElement>>("canvas");
 
-  readonly still = signal<StillState>("loading");
-  /** Turns false for good when a scene that was tried gives up. A phone keeps the picture: iOS never says it is saving data. */
-  readonly animated = signal(
-    this.view.hasWebGL() && this.view.hasFinePointer() && !this.view.prefersReducedMotion() && !this.view.savesData(),
+  readonly imageState = signal<ImageState>("loading");
+  /**
+   * Whether the live scene is used; it turns false for good if the scene fails. Touch devices keep
+   * the image because iOS never reports Save-Data.
+   */
+  readonly isAnimated = signal(
+    this.viewEnvironment.hasWebGL() &&
+      this.viewEnvironment.hasFinePointer() &&
+      !this.viewEnvironment.prefersReducedMotion() &&
+      !this.viewEnvironment.savesData()
   );
-  /** True from the scene's first frame with the statue in it, when it takes the picture's place. */
-  readonly live = signal(false);
+  /** True from the scene's first frame that shows the statue, when the canvas covers the image. */
+  readonly isSceneShown = signal(false);
+
+  /** Aborts the scene's listeners, observers and pending idle callback. */
+  private readonly listeners = new AbortController();
+  private scene?: HeroView;
+  private isOnScreen = false;
+  private isBrowserIdle = false;
+  private isSceneRequested = false;
+  /** Scroll offset at which the host has scrolled out of the viewport. */
+  private exitScrollY = 0;
 
   constructor() {
     const destroyRef = inject(DestroyRef);
@@ -56,101 +84,116 @@ export class StatueComponent {
     const canvas = this.canvas()?.nativeElement;
     if (!window || !canvas) return;
 
-    const band = this.host.nativeElement;
-    const listening = new AbortController();
-    const ended = listening.signal;
-    let scene: HeroView | undefined;
-    /** How far the page must scroll for the band to have left the window. */
-    let reach = 0;
-    let visible = false;
-    let settled = false;
-    let requested = false;
+    this.observeHost(window, canvas);
 
-    const pause = () => scene?.setPaused(!visible || this.document.hidden);
-    const onScroll = () => scene?.setScroll(scrollShare(window.scrollY, reach));
-    const onPointer = (event: PointerEvent) => {
-      if (event.pointerType !== "mouse") return;
-      scene?.setPointer((event.clientX / window.innerWidth) * 2 - 1, (event.clientY / window.innerHeight) * 2 - 1);
+    // Nothing is fetched before the document has loaded and the browser is idle
+    const signal = this.listeners.signal;
+    const onIdle = () => {
+      this.isBrowserIdle = true;
+      this.loadScene(window, canvas);
     };
+    if (this.document.readyState === "complete") {
+      whenIdle(window, onIdle, signal);
+    } else {
+      window.addEventListener("load", () => whenIdle(window, onIdle, signal), {
+        once: true,
+        signal,
+      });
+    }
+    destroyRef.onDestroy(() => this.closeScene());
+  }
 
-    const close = () => {
-      listening.abort();
-      scene?.dispose();
-      scene = undefined;
-    };
-    const giveUp = () => {
-      close();
-      this.live.set(false);
-      this.animated.set(false);
-    };
+  private observeHost(window: Window, canvas: HTMLCanvasElement): void {
+    const host = this.host.nativeElement;
 
-    const open = () => {
-      if (requested || !visible || !settled) return;
-      requested = true;
-      this.createScene(canvas, {
-        assets: { dracoPath: environment.assets.dracoPath, lionModel: environment.assets.models.heroModel },
-        onReady: () => this.live.set(true),
-        onLost: giveUp,
-      })
-        .then((made) => {
-          if (ended.aborted) {
-            made.dispose();
-            return;
-          }
-          scene = made;
-          window.addEventListener("scroll", onScroll, { passive: true, signal: ended });
-          window.addEventListener("pointermove", onPointer, { passive: true, signal: ended });
-          this.document.addEventListener("visibilitychange", pause, { signal: ended });
-          fit();
-          onScroll();
-          pause();
-        })
-        .catch(giveUp);
-    };
-
-    // Off screen the scene is neither loaded nor drawn
-    const sight = new IntersectionObserver((entries) => {
-      visible = entries[entries.length - 1].isIntersecting;
-      open();
-      pause();
+    // Off screen, the scene is neither loaded nor rendered
+    const intersection = new IntersectionObserver((entries) => {
+      this.isOnScreen = entries[entries.length - 1].isIntersecting;
+      this.loadScene(window, canvas);
+      this.updatePaused();
     });
-    sight.observe(band);
+    intersection.observe(host);
 
-    // Dust keeps to the band the statue stands in: above it lies the name, which a bright speck would cross
-    const fit = () => {
-      const picture = canvas.getBoundingClientRect();
-      const stands = band.getBoundingClientRect();
-      reach = stands.bottom + window.scrollY;
-      scene?.resize(picture.height > 0 ? (stands.top - picture.top) / picture.height : 0);
-    };
-    const sizes = new ResizeObserver(() => {
-      fit();
-      onScroll();
+    const resize = new ResizeObserver(() => {
+      this.fitScene(window, canvas);
+      this.updateScroll(window);
     });
-    sizes.observe(canvas);
-    sizes.observe(band);
+    resize.observe(canvas);
+    resize.observe(host);
 
-    // The page comes first: nothing of the scene is fetched before it has loaded and the browser has a moment to spare
-    const settle = () => {
-      settled = true;
-      open();
-    };
-    const whenIdle = () => {
-      if (typeof window.requestIdleCallback === "function") {
-        const id = window.requestIdleCallback(settle, { timeout: IDLE_TIMEOUT });
-        ended.addEventListener("abort", () => window.cancelIdleCallback(id));
-      } else {
-        const id = window.setTimeout(settle, IDLE_FALLBACK);
-        ended.addEventListener("abort", () => window.clearTimeout(id));
-      }
-    };
-    if (this.document.readyState === "complete") whenIdle();
-    else window.addEventListener("load", whenIdle, { once: true, signal: ended });
-
-    ended.addEventListener("abort", () => {
-      sight.disconnect();
-      sizes.disconnect();
+    this.listeners.signal.addEventListener("abort", () => {
+      intersection.disconnect();
+      resize.disconnect();
     });
-    destroyRef.onDestroy(close);
+  }
+
+  private loadScene(window: Window, canvas: HTMLCanvasElement): void {
+    if (this.isSceneRequested || !this.isOnScreen || !this.isBrowserIdle) return;
+    this.isSceneRequested = true;
+
+    const { dracoPath, models } = environment.assets;
+    this.createScene(canvas, {
+      assets: { dracoPath, lionModel: models.heroModel },
+      onReady: () => this.isSceneShown.set(true),
+      onLost: () => this.abandonScene(),
+    })
+      .then((scene) => this.attachScene(window, canvas, scene))
+      .catch(() => this.abandonScene());
+  }
+
+  private attachScene(window: Window, canvas: HTMLCanvasElement, scene: HeroView): void {
+    const signal = this.listeners.signal;
+    if (signal.aborted) {
+      scene.dispose();
+      return;
+    }
+    this.scene = scene;
+    window.addEventListener("scroll", () => this.updateScroll(window), { passive: true, signal });
+    window.addEventListener("pointermove", (event) => this.updatePointer(window, event), {
+      passive: true,
+      signal,
+    });
+    this.document.addEventListener("visibilitychange", () => this.updatePaused(), { signal });
+    this.fitScene(window, canvas);
+    this.updateScroll(window);
+    this.updatePaused();
+  }
+
+  /** Measures the scroll range and keeps the dust below the host's top, clear of the heading. */
+  private fitScene(window: Window, canvas: HTMLCanvasElement): void {
+    const canvasBox = canvas.getBoundingClientRect();
+    const hostBox = this.host.nativeElement.getBoundingClientRect();
+    this.exitScrollY = hostBox.bottom + window.scrollY;
+    const ceiling = canvasBox.height > 0 ? (hostBox.top - canvasBox.top) / canvasBox.height : 0;
+    this.scene?.resize(ceiling);
+  }
+
+  private updateScroll(window: Window): void {
+    this.scene?.setScroll(scrollProgress(window.scrollY, this.exitScrollY));
+  }
+
+  private updatePointer(window: Window, event: PointerEvent): void {
+    // Touch and pen moves usually scroll the page and must not move the camera
+    if (event.pointerType !== "mouse") return;
+    const x = (event.clientX / window.innerWidth) * 2 - 1;
+    const y = (event.clientY / window.innerHeight) * 2 - 1;
+    this.scene?.setPointer(x, y);
+  }
+
+  private updatePaused(): void {
+    this.scene?.setPaused(!this.isOnScreen || this.document.hidden);
+  }
+
+  private closeScene(): void {
+    this.listeners.abort();
+    this.scene?.dispose();
+    this.scene = undefined;
+  }
+
+  /** Falls back to the still image for good. */
+  private abandonScene(): void {
+    this.closeScene();
+    this.isSceneShown.set(false);
+    this.isAnimated.set(false);
   }
 }
