@@ -105,5 +105,5 @@ licensed for reuse; see [LICENSE](LICENSE).
 
 ## Contact
 
-- [LinkedIn](https://www.linkedin.com/in/felixhollndonner/)
+- [LinkedIn](https://www.linkedin.com/in/felix-hollndonner)
 - [GitHub](https://github.com/FelixHolly)
