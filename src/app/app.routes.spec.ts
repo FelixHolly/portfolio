@@ -13,12 +13,12 @@ describe("routes", () => {
   let router: Router;
   let environment: FakeViewEnvironment;
 
-  const shown = () =>
-    harness.routeNativeElement?.tagName.toLowerCase() === "app-gallery"
-      ? "gallery"
-      : harness.routeNativeElement?.tagName.toLowerCase() === "app-catalogue"
-        ? "catalogue"
-        : "other";
+  const shownView = () => {
+    const tagName = harness.routeNativeElement?.tagName.toLowerCase();
+    if (tagName === "app-gallery") return "gallery";
+    if (tagName === "app-catalogue") return "catalogue";
+    return "other";
+  };
 
   beforeEach(async () => {
     environment = new FakeViewEnvironment();
@@ -36,7 +36,7 @@ describe("routes", () => {
         provideRouter(routes),
         { provide: ViewEnvironment, useValue: environment },
         { provide: GALLERY_SCENE_FACTORY, useValue: () => Promise.resolve(scene) },
-        // The catalogue's statue would otherwise fetch its model and open a graphics context in these specs
+        // Keeps the catalogue's statue from loading its model and creating a WebGL context.
         { provide: HERO_SCENE_FACTORY, useValue: () => new Promise(() => undefined) },
       ],
     });
@@ -49,7 +49,7 @@ describe("routes", () => {
   it("opens the gallery at the root on a capable desktop", async () => {
     await harness.navigateByUrl("/");
 
-    expect(shown()).toBe("gallery");
+    expect(shownView()).toBe("gallery");
     expect(harness.routeNativeElement?.querySelector("h1")?.textContent?.trim()).toBe(
       "Felix Hollndonner"
     );
@@ -61,7 +61,7 @@ describe("routes", () => {
 
     await harness.navigateByUrl("/");
 
-    expect(shown()).toBe("catalogue");
+    expect(shownView()).toBe("catalogue");
     expect(harness.routeNativeElement?.querySelector("h1")?.textContent?.trim()).toBe(
       "Felix Hollndonner"
     );
@@ -69,22 +69,22 @@ describe("routes", () => {
 
   it("lets ?view= force either view", async () => {
     await harness.navigateByUrl("/?view=catalogue");
-    expect(shown()).toBe("catalogue");
+    expect(shownView()).toBe("catalogue");
 
     environment.finePointer = false;
     await harness.navigateByUrl("/?view=gallery");
-    expect(shown()).toBe("gallery");
+    expect(shownView()).toBe("gallery");
   });
 
-  it("keeps a stored choice across visits", async () => {
+  it("uses the stored view choice", async () => {
     environment.stored = "catalogue";
 
     await harness.navigateByUrl("/");
 
-    expect(shown()).toBe("catalogue");
+    expect(shownView()).toBe("catalogue");
   });
 
-  it("keeps the privacy policy reachable", async () => {
+  it("routes /privacy-policy to the privacy policy", async () => {
     await harness.navigateByUrl("/privacy-policy");
 
     expect(router.url).toBe("/privacy-policy");
@@ -93,9 +93,9 @@ describe("routes", () => {
     );
   });
 
-  for (const gone of ["/terms-conditions", "/no-such-page", "/works/kuechenschelle"]) {
-    it(`sends the unknown address ${gone} back to the collection`, async () => {
-      await harness.navigateByUrl(gone);
+  for (const unknownPath of ["/terms-conditions", "/no-such-page", "/works/kuechenschelle"]) {
+    it(`redirects the unknown path ${unknownPath} to the root`, async () => {
+      await harness.navigateByUrl(unknownPath);
 
       expect(router.url).toBe("/");
     });

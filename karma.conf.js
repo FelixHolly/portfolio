@@ -1,6 +1,5 @@
-// Karma configuration
-// ChromeHeadlessWebGL: headless Chrome with software WebGL (SwiftShader),
-// required because the gallery scene specs create a WebGLRenderer.
+// ChromeHeadlessWebGL runs headless Chrome with software WebGL (SwiftShader), which the gallery
+// scene specs need because they create a WebGLRenderer.
 module.exports = function (config) {
   config.set({
     basePath: "",

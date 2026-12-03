@@ -15,16 +15,16 @@ export const appConfig: ApplicationConfig = {
     provideZonelessChangeDetection(),
     provideRouter(
       routes,
-      // Here for its Scroll event, which names the anchor a link or an old deep link (/#projects) leads to:
-      // the catalogue glides there itself, because Mobile Safari rushes a scroll left to the browser
+      // Emits Scroll events with the target anchor (links, legacy /#projects URLs). The catalogue
+      // scrolls there with ScrollGlide, because Mobile Safari's native smooth scroll is too abrupt.
       withInMemoryScrolling({ anchorScrolling: "disabled" }),
-      // Clicking the room you already scrolled away from must scroll back to it
+      // Following a link to the current fragment must scroll to it again.
       withRouterConfig({ onSameUrlNavigation: "reload" })
     ),
     { provide: ErrorHandler, useClass: GlobalErrorHandler },
     provideServiceWorker("ngsw-worker.js", {
       enabled: !isDevMode(),
-      // Registering late keeps the worker out of the first paint
+      // Registered late so the service worker does not compete with the initial render.
       registrationStrategy: "registerWhenStable:30000",
     }),
   ],

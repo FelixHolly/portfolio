@@ -13,7 +13,7 @@ const CAUGHT_UP_PX = 0.5;
 
 /**
  * Faint warm glow that trails the mouse cursor, or follows it directly under reduced motion.
- * Hidden on coarse pointers via CSS and invisible until the first mouse move.
+ * Hidden on coarse pointers via CSS, and transparent until the first mouse move.
  */
 @Component({
   selector: "app-torch",
