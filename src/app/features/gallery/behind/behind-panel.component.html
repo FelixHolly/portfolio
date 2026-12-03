@@ -1,25 +1,56 @@
 <aside class="panel" aria-label="Behind the wall: how this gallery is drawn">
   <div class="head">
     <h2 class="title">Behind the wall</h2>
-    <p class="pulse">{{ pulse() }}</p>
-    <button type="button" class="tool" [attr.aria-expanded]="open()" aria-controls="behind-detail" (click)="fold()">
+    <p class="pulse">{{ frameRate() }}</p>
+    <button
+      type="button"
+      class="tool"
+      [attr.aria-expanded]="isExpanded()"
+      aria-controls="behind-detail"
+      (click)="toggleExpanded()"
+    >
       <span class="sr-only">Numbers and notes</span>
-      <svg [class.turned]="open()" viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <svg
+        [class.turned]="isExpanded()"
+        viewBox="0 0 12 12"
+        width="12"
+        height="12"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
         <path d="m2.5 4.5 3.5 3.5 3.5-3.5" />
       </svg>
     </button>
-    <button type="button" class="tool" aria-label="Close, and show the gallery as it was" (click)="closed.emit()">
-      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+    <button
+      type="button"
+      class="tool"
+      aria-label="Close, and show the gallery as it was"
+      (click)="closed.emit()"
+    >
+      <svg
+        viewBox="0 0 24 24"
+        width="14"
+        height="14"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.5"
+        stroke-linecap="round"
+        aria-hidden="true"
+      >
         <path d="M6 18 18 6M6 6l12 12" />
       </svg>
     </button>
   </div>
   <div id="behind-detail" class="detail">
-    @if (open()) {
-      @if (readout(); as shown) {
+    @if (isExpanded()) {
+      @if (readout(); as current) {
         <p class="pace">
-          @if (shown.pace; as pace) {
-            {{ pace | number: "1.1-1" }} ms from frame to frame.
+          @if (current.averageIntervalMs; as interval) {
+            {{ interval | number: "1.1-1" }} ms from frame to frame.
           } @else {
             At rest. The scene only draws when something moves.
           }
@@ -27,34 +58,40 @@
         <dl>
           <div>
             <dt>Draw calls</dt>
-            <dd>{{ shown.reading.calls | number }}</dd>
+            <dd>{{ current.reading.calls | number }}</dd>
           </div>
           <div>
             <dt>Triangles</dt>
-            <dd>{{ shown.reading.triangles | number }}</dd>
+            <dd>{{ current.reading.triangles | number }}</dd>
           </div>
           <div>
             <dt>Textures</dt>
-            <dd>{{ shown.reading.textures | number }}</dd>
+            <dd>{{ current.reading.textures | number }}</dd>
           </div>
           <div>
             <dt>Shader programs</dt>
-            <dd>{{ shown.reading.programs | number }}</dd>
+            <dd>{{ current.reading.programs | number }}</dd>
           </div>
           <div>
             <dt>Quality</dt>
-            <dd>tier {{ shown.reading.tier }} of {{ shown.reading.tiers }}</dd>
+            <dd>tier {{ current.reading.tier }} of {{ current.reading.tiers }}</dd>
           </div>
           <div>
             <dt>Canvas</dt>
-            <dd>{{ shown.reading.width }} by {{ shown.reading.height }} px at {{ shown.reading.pixelRatio | number: "1.0-2" }}x</dd>
+            <dd>
+              {{ current.reading.width }} by {{ current.reading.height }} px at
+              {{ current.reading.pixelRatio | number: "1.0-2" }}x
+            </dd>
           </div>
         </dl>
-        @if (!shown.reading.wired) {
-          <p class="spared">The wires are left out here. This device has already given up quality to keep its pace, and they would cost it more.</p>
+        @if (!current.reading.isWireframeShown) {
+          <p class="spared">
+            The wires are left out here. This device has already given up quality to keep its pace,
+            and they would cost it more.
+          </p>
         }
       }
-      <h3 class="where">{{ where() }}</h3>
+      <h3 class="where">{{ roomName() }}</h3>
       <ul class="notes">
         @for (note of notes(); track note) {
           <li>{{ note }}</li>

@@ -2,13 +2,13 @@ import { Footfall, STRIDE } from "./footfall";
 
 describe("Footfall", () => {
   let footfall: Footfall;
-  /** Walks from one place to another in even moves a sixtieth of a second apart, and says when the steps fell. */
-  function walk(from: number, to: number, seconds: number, began: number): number[] {
+  /** Moves progress linearly in 60 Hz updates; returns step times relative to `startS`. */
+  function collectSteps(from: number, to: number, seconds: number, startS: number): number[] {
     const frames = Math.round(seconds * 60);
     const steps: number[] = [];
     for (let frame = 0; frame <= frames; frame++) {
-      const now = began + frame / 60;
-      if (footfall.moved(from + ((to - from) * frame) / frames, now)) steps.push(now - began);
+      const now = startS + frame / 60;
+      if (footfall.shouldStep(from + ((to - from) * frame) / frames, now)) steps.push(now - startS);
     }
     return steps;
   }
@@ -17,47 +17,52 @@ describe("Footfall", () => {
     footfall = new Footfall();
   });
 
-  it("takes no step while the walk stands where it is, however often it is asked", () => {
-    for (let frame = 0; frame < 600; frame++) expect(footfall.moved(2, frame / 60)).toBeFalse();
+  it("plays no step while progress is unchanged", () => {
+    for (let frame = 0; frame < 600; frame++)
+      expect(footfall.shouldStep(2, frame / 60)).toBeFalse();
   });
 
-  it("puts a foot down soon after setting off, and one more on the way to the next stop", () => {
-    const steps = walk(1, 2, 0.6, 10);
+  it("plays the first step soon after movement starts and one more before the next stop", () => {
+    const steps = collectSteps(1, 2, 0.6, 10);
 
     expect(steps.length).toBe(2);
     expect(steps[0]).toBeLessThan(0.1);
-    expect(steps[1] - steps[0]).toBeGreaterThanOrEqual(STRIDE.shortest);
+    expect(steps[1] - steps[0]).toBeGreaterThanOrEqual(STRIDE.minIntervalS);
   });
 
-  it("walks back as it walks on", () => {
-    expect(walk(3, 2, 0.6, 10).length).toBe(2);
+  it("plays steps for backward movement too", () => {
+    expect(collectSteps(3, 2, 0.6, 10).length).toBe(2);
   });
 
-  it("never steps faster than a walker can, however far the walk goes in a breath", () => {
-    const steps = walk(0, 9, 1.5, 10);
+  it("keeps at least minIntervalS between steps during fast movement", () => {
+    const steps = collectSteps(0, 9, 1.5, 10);
 
     expect(steps.length).toBeGreaterThan(2);
-    steps.slice(1).forEach((at, index) => expect(at - steps[index]).toBeGreaterThanOrEqual(STRIDE.shortest - 1e-9));
+    steps
+      .slice(1)
+      .forEach((time, index) =>
+        expect(time - steps[index]).toBeGreaterThanOrEqual(STRIDE.minIntervalS - 1e-9)
+      );
   });
 
-  it("starts each walk afresh after a rest: what was left of the last stride is not owed", () => {
-    walk(1, 1.45, 0.3, 10);
+  it("starts a new stride after a pause, discarding the partial distance", () => {
+    collectSteps(1, 1.45, 0.3, 10);
 
-    expect(footfall.moved(1.5, 20)).toBeFalse();
-    expect(footfall.moved(1.5 + STRIDE.first, 20.05)).toBeTrue();
+    expect(footfall.shouldStep(1.5, 20)).toBeFalse();
+    expect(footfall.shouldStep(1.5 + STRIDE.first, 20.05)).toBeTrue();
   });
 
-  it("takes being set down somewhere else for no walk at all", () => {
-    footfall.moved(1, 10);
+  it("treats a move larger than maxMove as a jump without a step", () => {
+    footfall.shouldStep(1, 10);
 
-    expect(footfall.moved(6, 10.02)).toBeFalse();
-    expect(footfall.moved(6.01, 10.04)).toBeFalse();
+    expect(footfall.shouldStep(6, 10.02)).toBeFalse();
+    expect(footfall.shouldStep(6.01, 10.04)).toBeFalse();
   });
 
-  it("does not walk again what it covered unheard", () => {
-    footfall.moved(1, 10);
+  it("ignores movement from before a reset", () => {
+    footfall.shouldStep(1, 10);
     footfall.reset();
 
-    expect(footfall.moved(1.4, 10.02)).toBeFalse();
+    expect(footfall.shouldStep(1.4, 10.02)).toBeFalse();
   });
 });

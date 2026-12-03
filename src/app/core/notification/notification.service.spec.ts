@@ -11,17 +11,21 @@ describe("NotificationService", () => {
 
   afterEach(() => jasmine.clock().uninstall());
 
-  it("starts with nothing to say", () => {
+  it("starts with no notification", () => {
     expect(service.notification()).toBeNull();
   });
 
-  it("shows a notice as information unless told otherwise", () => {
+  it("defaults to the info type", () => {
     service.showNotification("FYI", "Something happened.");
 
-    expect(service.notification()).toEqual({ title: "FYI", message: "Something happened.", type: "info" });
+    expect(service.notification()).toEqual({
+      title: "FYI",
+      message: "Something happened.",
+      type: "info",
+    });
   });
 
-  it("names each kind of notice", () => {
+  it("sets the type for each show method", () => {
     service.showSuccess("a", "b");
     expect(service.notification()?.type).toBe("success");
     service.showWarning("a", "b");
@@ -32,7 +36,7 @@ describe("NotificationService", () => {
     expect(service.notification()?.type).toBe("error");
   });
 
-  it("takes a notice down after five seconds and an error after seven", () => {
+  it("clears a notification after 5 s and an error after 7 s", () => {
     service.showInfo("FYI", "Something happened.");
     jasmine.clock().tick(4999);
     expect(service.notification()).not.toBeNull();
@@ -46,18 +50,20 @@ describe("NotificationService", () => {
     expect(service.notification()).toBeNull();
   });
 
-  it("gives a notice that replaces another its own full time", () => {
+  it("restarts the timer when a notification replaces another", () => {
     service.showInfo("First", "One.");
     jasmine.clock().tick(4000);
     service.showInfo("Second", "Two.");
 
     jasmine.clock().tick(1500);
-    expect(service.notification()?.title).withContext("past the first notice's time").toBe("Second");
+    expect(service.notification()?.title)
+      .withContext("after the first notification's timeout")
+      .toBe("Second");
     jasmine.clock().tick(3500);
     expect(service.notification()).toBeNull();
   });
 
-  it("does not let a dismissed notice's timer take down the next one", () => {
+  it("cancels the timer of a dismissed notification", () => {
     service.showInfo("First", "One.");
     service.clearNotification();
     jasmine.clock().tick(4000);
@@ -67,7 +73,7 @@ describe("NotificationService", () => {
     expect(service.notification()?.title).toBe("Second");
   });
 
-  it("is safe to clear when nothing shows", () => {
+  it("clears safely when nothing is shown", () => {
     expect(() => service.clearNotification()).not.toThrow();
     expect(service.notification()).toBeNull();
   });

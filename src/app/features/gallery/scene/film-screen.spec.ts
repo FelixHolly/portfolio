@@ -1,7 +1,14 @@
-import { Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace, Texture, VideoTexture } from "three";
+import {
+  Mesh,
+  MeshBasicMaterial,
+  PlaneGeometry,
+  SRGBColorSpace,
+  Texture,
+  VideoTexture,
+} from "three";
 import { FilmScreen } from "./film-screen";
 
-/** A video the spec can steer: it never touches the network, and plays or refuses as told. */
+/** Video element stub that never touches the network and resolves or rejects play() as told. */
 function fakeVideo(options: { supported?: boolean; refuse?: DOMException } = {}): HTMLVideoElement {
   const video = document.createElement("video");
   let paused = true;
@@ -44,17 +51,17 @@ describe("FilmScreen", () => {
 
   afterEach(() => screen.dispose());
 
-  it("creates and fetches nothing until it is first asked to play", () => {
+  it("creates no video until the first play", () => {
     build();
 
     expect(create).not.toHaveBeenCalled();
-    expect(screen.playing).toBeFalse();
+    expect(screen.isPlaying).toBeFalse();
 
     screen.pause();
     expect(create).not.toHaveBeenCalled();
   });
 
-  it("opens a silent, looping, inline video of the film on the first play", () => {
+  it("creates a muted, looping, inline video on the first play", () => {
     build();
 
     screen.play();
@@ -65,10 +72,10 @@ describe("FilmScreen", () => {
     expect(video.loop).toBeTrue();
     expect(video.playsInline).toBeTrue();
     expect(video.play).toHaveBeenCalledTimes(1);
-    expect(screen.playing).toBeTrue();
+    expect(screen.isPlaying).toBeTrue();
   });
 
-  it("reuses the one video and does not restart a film that is already running", () => {
+  it("reuses the video and does not restart one that is already playing", () => {
     build();
 
     screen.play();
@@ -78,7 +85,7 @@ describe("FilmScreen", () => {
     expect(video.play).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps the still in the frame until the film's first frame arrives", () => {
+  it("shows the still until the video's first frame", () => {
     build();
     const still = new Texture();
     screen.hangStill(still);
@@ -88,7 +95,7 @@ describe("FilmScreen", () => {
     expect(picture.material.map).toBe(still);
   });
 
-  it("hangs the film in the still's place once it is playing, in the same colour space and uncropped", () => {
+  it("replaces the still with an uncropped sRGB video texture once playing", () => {
     build();
     screen.hangStill(new Texture());
     screen.play();
@@ -105,7 +112,7 @@ describe("FilmScreen", () => {
     expect(changed).toHaveBeenCalledTimes(1);
   });
 
-  it("makes one texture however often the film resumes", () => {
+  it("creates a single texture however often the video resumes", () => {
     build();
     screen.play();
     video.dispatchEvent(new Event("playing"));
@@ -118,7 +125,7 @@ describe("FilmScreen", () => {
     expect(picture.material.map).toBe(first);
   });
 
-  it("stays on its last frame when paused, and resumes", () => {
+  it("keeps the last frame when paused, and resumes", () => {
     build();
     screen.play();
     video.dispatchEvent(new Event("playing"));
@@ -126,15 +133,15 @@ describe("FilmScreen", () => {
 
     screen.pause();
 
-    expect(screen.playing).toBeFalse();
+    expect(screen.isPlaying).toBeFalse();
     expect(picture.material.map).toBe(film);
 
     screen.play();
     expect(video.play).toHaveBeenCalledTimes(2);
-    expect(screen.playing).toBeTrue();
+    expect(screen.isPlaying).toBeTrue();
   });
 
-  it("does not let a still that arrives late cover a film already showing", () => {
+  it("does not let a late still replace a video that is already showing", () => {
     build();
     screen.play();
     video.dispatchEvent(new Event("playing"));
@@ -145,7 +152,7 @@ describe("FilmScreen", () => {
     expect(picture.material.map).toBe(film);
   });
 
-  it("leaves the still alone, without a word, when the browser cannot play the format", () => {
+  it("keeps the still and reports the loss once when WebM is unsupported", () => {
     build({ supported: false });
     const still = new Texture();
     screen.hangStill(still);
@@ -155,12 +162,12 @@ describe("FilmScreen", () => {
 
     expect(video.play).not.toHaveBeenCalled();
     expect(create).toHaveBeenCalledTimes(1);
-    expect(screen.playing).toBeFalse();
+    expect(screen.isPlaying).toBeFalse();
     expect(picture.material.map).toBe(still);
     expect(lost).toHaveBeenCalledTimes(1);
   });
 
-  it("goes back to the still when the film fails to load", () => {
+  it("returns to the still when the video fails to load", () => {
     build();
     const still = new Texture();
     screen.hangStill(still);
@@ -168,13 +175,13 @@ describe("FilmScreen", () => {
 
     video.dispatchEvent(new Event("error"));
 
-    expect(screen.playing).toBeFalse();
+    expect(screen.isPlaying).toBeFalse();
     expect(picture.material.map).toBe(still);
     expect(changed).toHaveBeenCalled();
     expect(lost).toHaveBeenCalledTimes(1);
   });
 
-  it("lets go of the file as soon as the film is lost, not only when the gallery closes", () => {
+  it("releases the video as soon as it fails, not only on dispose", () => {
     build();
     screen.play();
 
@@ -184,7 +191,7 @@ describe("FilmScreen", () => {
     expect(video.load).toHaveBeenCalledTimes(1);
   });
 
-  it("leaves the frame empty rather than on a freed texture when the film fails before any still arrived", () => {
+  it("clears the map instead of keeping a disposed texture when no still has loaded", () => {
     build();
     screen.play();
     video.dispatchEvent(new Event("playing"));
@@ -201,7 +208,7 @@ describe("FilmScreen", () => {
     expect(picture.material.map).toBe(still);
   });
 
-  it("never says it lost a film that played without trouble", () => {
+  it("does not report a loss for a video that plays normally", () => {
     build();
     screen.play();
     video.dispatchEvent(new Event("playing"));
@@ -211,7 +218,7 @@ describe("FilmScreen", () => {
     expect(lost).not.toHaveBeenCalled();
   });
 
-  it("goes back to the still when the film fails after it had started, and does not try again", () => {
+  it("returns to the still when a started video fails, and does not retry", () => {
     build();
     const still = new Texture();
     screen.hangStill(still);
@@ -223,10 +230,10 @@ describe("FilmScreen", () => {
 
     expect(picture.material.map).toBe(still);
     expect(video.play).toHaveBeenCalledTimes(1);
-    expect(screen.playing).toBeFalse();
+    expect(screen.isPlaying).toBeFalse();
   });
 
-  it("gives up after a refused start rather than asking again on every frame", async () => {
+  it("gives up after play() is rejected instead of retrying every frame", async () => {
     build({ refuse: new DOMException("not allowed", "NotAllowedError") });
 
     screen.play();
@@ -235,11 +242,11 @@ describe("FilmScreen", () => {
     screen.play();
 
     expect(video.play).toHaveBeenCalledTimes(1);
-    expect(screen.playing).toBeFalse();
+    expect(screen.isPlaying).toBeFalse();
     expect(lost).toHaveBeenCalledTimes(1);
   });
 
-  it("treats a start cut short by a pause as routine and plays again later", async () => {
+  it("treats an AbortError from play() as routine and plays again later", async () => {
     build({ refuse: new DOMException("interrupted", "AbortError") });
 
     screen.play();
@@ -250,7 +257,7 @@ describe("FilmScreen", () => {
     expect(lost).not.toHaveBeenCalled();
   });
 
-  it("stops the film and lets go of the file, the texture and the still when disposed", () => {
+  it("stops the video and frees it, its texture and the still on dispose", () => {
     build();
     const still = new Texture();
     const stillFreed = jasmine.createSpy("stillFreed");
@@ -268,10 +275,10 @@ describe("FilmScreen", () => {
     expect(video.load).toHaveBeenCalledTimes(1);
     expect(filmFreed).toHaveBeenCalledTimes(1);
     expect(stillFreed).toHaveBeenCalledTimes(1);
-    expect(screen.playing).toBeFalse();
+    expect(screen.isPlaying).toBeFalse();
   });
 
-  it("ignores the video and any request to play once disposed", () => {
+  it("ignores video events and play calls once disposed", () => {
     build();
     screen.play();
     screen.dispose();

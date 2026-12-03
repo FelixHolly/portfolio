@@ -1,10 +1,20 @@
 <a href="#main" class="skip-link" (click)="skipToMain($event)">Skip to main content</a>
 <div #pageTop class="page-top" aria-hidden="true"></div>
 
-<header class="fixed top-0 left-0 right-0 z-50 bg-graphite/95 backdrop-blur-sm border-b border-graphite-700/60" [class.slim]="slim()">
+<header
+  class="fixed top-0 left-0 right-0 z-50 bg-graphite/95 backdrop-blur-sm border-b border-graphite-700/60"
+  [class.slim]="isScrolled()"
+>
   <div class="bar-row max-w-7xl mx-auto c-space">
-    <a routerLink="/" fragment="home" queryParamsHandling="preserve" appSectionLink class="wordmark font-display text-bone tracking-wide whitespace-nowrap hover:text-gold transition-colors">
-      <span class="wordmark-short">FH<span class="sr-only">, </span></span><span class="wordmark-full">Felix Hollndonner</span>
+    <a
+      routerLink="/"
+      fragment="home"
+      queryParamsHandling="preserve"
+      appSectionLink
+      class="wordmark font-display text-bone tracking-wide whitespace-nowrap hover:text-gold transition-colors"
+    >
+      <span class="wordmark-short">FH<span class="sr-only">, </span></span
+      ><span class="wordmark-full">Felix Hollndonner</span>
     </a>
 
     <div class="flex items-center gap-2 lg:gap-4">
@@ -12,7 +22,14 @@
         <app-nav-items />
       </nav>
       <app-cv-link />
-      <a routerLink="/" fragment="contact" queryParamsHandling="preserve" appSectionLink class="bar-write" [class.bar-write--away]="atLetter()">
+      <a
+        routerLink="/"
+        fragment="contact"
+        queryParamsHandling="preserve"
+        appSectionLink
+        class="bar-write"
+        [class.bar-write--away]="isAtContact()"
+      >
         <span class="plaque bar-plaque">Write to me</span>
       </a>
       <app-view-switch class="max-lg:hidden" />
@@ -22,9 +39,19 @@
         aria-label="Menu"
         aria-haspopup="dialog"
         aria-controls="site-menu"
-        [attr.aria-expanded]="menuOpen()"
-        (click)="openMenu()">
-        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+        [attr.aria-expanded]="isMenuOpen()"
+        (click)="openMenu()"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          width="24"
+          height="24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          stroke-linecap="round"
+          aria-hidden="true"
+        >
           <path d="M3.75 5.25h16.5m-16.5 4.5h16.5m-16.5 4.5h16.5m-16.5 4.5h16.5" />
         </svg>
       </button>
@@ -32,11 +59,32 @@
   </div>
 </header>
 
-<dialog #menu id="site-menu" class="nav-sheet" [class.slim]="slim()" aria-labelledby="site-menu-title" (close)="menuOpen.set(false)">
+<dialog
+  #menu
+  id="site-menu"
+  class="nav-sheet"
+  [class.slim]="isScrolled()"
+  aria-labelledby="site-menu-title"
+  (close)="isMenuOpen.set(false)"
+>
   <div class="bar-row c-space border-b border-graphite-700/60">
     <h2 id="site-menu-title" class="eyebrow">Menu</h2>
-    <button type="button" class="flex w-11 h-11 -mr-2.5 items-center justify-center text-stone hover:text-bone transition-colors" aria-label="Close the menu" (click)="closeMenu()">
-      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+    <button
+      type="button"
+      class="flex w-11 h-11 -mr-2.5 items-center justify-center text-stone hover:text-bone transition-colors"
+      aria-label="Close the menu"
+      (click)="closeMenu()"
+    >
+      <svg
+        viewBox="0 0 24 24"
+        width="24"
+        height="24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.5"
+        stroke-linecap="round"
+        aria-hidden="true"
+      >
         <path d="M6 18 18 6M6 6l12 12" />
       </svg>
     </button>
@@ -47,8 +95,15 @@
   </nav>
 
   <div class="sheet-foot c-space">
-    @if (!atLetter()) {
-      <a routerLink="/" fragment="contact" queryParamsHandling="preserve" appSectionLink class="plaque" (click)="closeMenu()">
+    @if (!isAtContact()) {
+      <a
+        routerLink="/"
+        fragment="contact"
+        queryParamsHandling="preserve"
+        appSectionLink
+        class="plaque"
+        (click)="closeMenu()"
+      >
         Write to me
       </a>
     }

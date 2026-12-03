@@ -20,7 +20,7 @@ function pixels(): { data: Uint8ClampedArray; size: number } {
 }
 
 describe("stoneTexture", () => {
-  it("is small, repeats in both directions and is read as plain numbers, not as a colour", () => {
+  it("is at most 256 px square, repeats on both axes and has no color space", () => {
     const texture = stoneTexture();
     const canvas = texture.image as HTMLCanvasElement;
 
@@ -30,7 +30,7 @@ describe("stoneTexture", () => {
     expect(texture.colorSpace).toBe(NoColorSpace);
   });
 
-  it("clouds the stone both lighter and darker around a middle grey, and only a little", () => {
+  it("varies moderately above and below mid grey", () => {
     const { data, size } = pixels();
     const greys = Array.from({ length: size * size }, (_, index) => data[index * 4]);
     const mean = greys.reduce((sum, grey) => sum + grey, 0) / greys.length;
@@ -43,22 +43,26 @@ describe("stoneTexture", () => {
     expect(Math.max(...greys)).toBeLessThan(230);
   });
 
-  it("meets itself at its edges, so no seam shows where it repeats", () => {
+  it("tiles without a visible seam", () => {
     const { data, size } = pixels();
     const grey = (x: number, y: number) => data[(y * size + x) * 4];
-    const step = (ax: number, ay: number, bx: number, by: number) => Math.abs(grey(ax, ay) - grey(bx, by));
+    const step = (ax: number, ay: number, bx: number, by: number) =>
+      Math.abs(grey(ax, ay) - grey(bx, by));
     let across = 0;
     let inside = 0;
     for (let along = 0; along < size; along++) {
       across += step(size - 1, along, 0, along) + step(along, size - 1, along, 0);
-      inside += step(size / 2 - 1, along, size / 2, along) + step(along, size / 2 - 1, along, size / 2);
+      inside +=
+        step(size / 2 - 1, along, size / 2, along) + step(along, size / 2 - 1, along, size / 2);
     }
 
     expect(across / (size * 2)).toBeLessThan(inside / (size * 2) + 1.5);
   });
 
-  it("comes out the same on every visit", () => {
-    expect(Array.from(pixels().data.slice(0, 4000))).toEqual(Array.from(pixels().data.slice(0, 4000)));
+  it("draws identical pixels on every call", () => {
+    expect(Array.from(pixels().data.slice(0, 4000))).toEqual(
+      Array.from(pixels().data.slice(0, 4000))
+    );
   });
 });
 
@@ -73,7 +77,7 @@ describe("StoneFloor", () => {
     return shader;
   };
 
-  it("is the dark, fairly smooth stone the floor was, lit like everything else", () => {
+  it("is a dark, fairly smooth, non-metallic standard material", () => {
     const floor = new StoneFloor();
 
     expect(floor).toBeInstanceOf(MeshStandardMaterial);
@@ -82,11 +86,11 @@ describe("StoneFloor", () => {
     expect(floor.metalness).toBe(0);
   });
 
-  it("holds its clouding as its map, which the scene's clean-up frees with it", () => {
+  it("uses the stone texture as its map so that disposal frees it", () => {
     expect(new StoneFloor().map).toBeTruthy();
   });
 
-  it("mirrors nothing until it is handed an image", () => {
+  it("has no reflection until a mirror image is set", () => {
     const { mirror } = new StoneFloor();
 
     expect(mirror.mirrorStrength.value).toBe(0);
@@ -94,38 +98,45 @@ describe("StoneFloor", () => {
     expect(mirror.mirrorDepth.value).toBeNull();
   });
 
-  it("never gives back more than a fifth of what it mirrors", () => {
+  it("keeps MIRROR_STRENGTH between 0.1 and 0.2", () => {
     expect(MIRROR_STRENGTH).toBeGreaterThanOrEqual(0.1);
     expect(MIRROR_STRENGTH).toBeLessThanOrEqual(0.2);
   });
 
-  it("hands the shader its own mirror settings, so a change shows without compiling again", () => {
+  it("shares its mirror uniforms with the shader so that updates need no recompile", () => {
     const floor = new StoneFloor();
     const shader = compiled(floor);
 
-    for (const [name, uniform] of Object.entries(floor.mirror)) expect(shader.uniforms[name]).toBe(uniform);
+    for (const [name, uniform] of Object.entries(floor.mirror))
+      expect(shader.uniforms[name]).toBe(uniform);
   });
 
-  it("finds every place in three's shader it writes into", () => {
+  it("patches every expected chunk of the standard shader", () => {
     const { vertexShader, fragmentShader } = compiled(new StoneFloor());
 
     expect(vertexShader).toContain("vFloorWorld = ");
     expect(fragmentShader).not.toContain("#include <map_fragment>");
     expect(fragmentShader).toContain("diffuseColor.rgb *=");
     expect(fragmentShader).toContain("roughnessFactor = clamp(");
-    expect(fragmentShader.indexOf("mirrorStrength > 0.0")).toBeLessThan(fragmentShader.indexOf("#include <opaque_fragment>"));
-    expect(fragmentShader.indexOf("mirrorStrength > 0.0")).toBeGreaterThan(fragmentShader.indexOf("vec3 outgoingLight"));
+    expect(fragmentShader.indexOf("mirrorStrength > 0.0")).toBeLessThan(
+      fragmentShader.indexOf("#include <opaque_fragment>")
+    );
+    expect(fragmentShader.indexOf("mirrorStrength > 0.0")).toBeGreaterThan(
+      fragmentShader.indexOf("vec3 outgoingLight")
+    );
   });
 
-  it("lays the stone out in the building's metres, so two slabs of floor are one stone", () => {
+  it("samples the stone texture in world coordinates", () => {
     expect(compiled(new StoneFloor()).fragmentShader).toContain("texture2D(map, vFloorWorld.xz");
   });
 
-  it("is told apart from a plain material that happens to have the same settings", () => {
-    expect(new StoneFloor().customProgramCacheKey()).not.toBe(new MeshStandardMaterial().customProgramCacheKey());
+  it("uses a program cache key distinct from a plain standard material", () => {
+    expect(new StoneFloor().customProgramCacheKey()).not.toBe(
+      new MeshStandardMaterial().customProgramCacheKey()
+    );
   });
 
-  it("compiles and draws", () => {
+  it("compiles and renders without shader errors", () => {
     if (!document.createElement("canvas").getContext("webgl2")) pending("needs WebGL");
     const renderer = new WebGLRenderer({ canvas: document.createElement("canvas") });
     renderer.setSize(16, 16, false);

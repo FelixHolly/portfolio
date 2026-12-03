@@ -18,7 +18,7 @@ import { FloorMirror, mirrorImageSize, obliqueNear } from "./floor-mirror";
 
 const EYE_HEIGHT = 1.65;
 
-/** A camera standing in the room, and the eye under the floor that takes its mirror image, cut off at the floor. */
+/** A room camera and its mirror camera below the floor, with the near plane clipped at y = 0. */
 function eyes() {
   const camera = new PerspectiveCamera(50, 1.8, 0.1, 80);
   camera.position.set(3, EYE_HEIGHT, 2);
@@ -27,35 +27,44 @@ function eyes() {
 
   const eye = new PerspectiveCamera(50, 1.8, 0.1, 2000);
   eye.matrixAutoUpdate = false;
-  eye.matrix.copy(camera.matrixWorld).premultiply(new Matrix4().makeScale(1, -1, 1)).multiply(new Matrix4().makeScale(-1, 1, 1));
+  eye.matrix
+    .copy(camera.matrixWorld)
+    .premultiply(new Matrix4().makeScale(1, -1, 1))
+    .multiply(new Matrix4().makeScale(-1, 1, 1));
   eye.matrixWorldNeedsUpdate = true;
   eye.updateMatrixWorld();
   eye.updateProjectionMatrix();
 
-  const { normal, constant } = new Plane(new Vector3(0, 1, 0), 0).applyMatrix4(eye.matrixWorldInverse);
-  const scale = obliqueNear(eye.projectionMatrix, new Vector4(normal.x, normal.y, normal.z, constant));
-  const seen = (point: Vector3) => point.clone().applyMatrix4(eye.matrixWorldInverse).applyMatrix4(eye.projectionMatrix);
+  const { normal, constant } = new Plane(new Vector3(0, 1, 0), 0).applyMatrix4(
+    eye.matrixWorldInverse
+  );
+  const scale = obliqueNear(
+    eye.projectionMatrix,
+    new Vector4(normal.x, normal.y, normal.z, constant)
+  );
+  const seen = (point: Vector3) =>
+    point.clone().applyMatrix4(eye.matrixWorldInverse).applyMatrix4(eye.projectionMatrix);
   return { camera, eye, scale, seen };
 }
 
 describe("mirrorImageSize", () => {
-  it("is half the picture's height", () => {
+  it("is half the drawing buffer's height", () => {
     expect(mirrorImageSize(1440, 790)).toEqual([720, 395]);
   });
 
-  it("stops growing at 540 rows however large the picture is, and keeps its shape", () => {
+  it("caps the height at 540 rows and keeps the aspect ratio", () => {
     expect(mirrorImageSize(2576, 1308)).toEqual([1063, 540]);
     expect(mirrorImageSize(3840, 1938)).toEqual([1070, 540]);
   });
 
-  it("is never empty", () => {
+  it("is at least 1 by 1 pixel", () => {
     expect(mirrorImageSize(0, 0)).toEqual([1, 1]);
     expect(mirrorImageSize(1, 3000)).toEqual([1, 540]);
   });
 });
 
 describe("obliqueNear", () => {
-  it("draws what stands on the floor from the floor up: the floor itself is the nearest thing there is", () => {
+  it("maps the floor to the near plane and keeps points above it in the depth range", () => {
     const { seen } = eyes();
 
     expect(seen(new Vector3(8, 0, -2)).z).toBeCloseTo(-1, 5);
@@ -63,24 +72,27 @@ describe("obliqueNear", () => {
     expect(seen(new Vector3(8, 1.2, -2)).z).toBeLessThan(1);
   });
 
-  it("cuts off whatever reaches below the floor", () => {
+  it("clips points below the floor", () => {
     const { seen } = eyes();
 
     expect(seen(new Vector3(8, -0.3, -2)).z).toBeLessThan(-1);
   });
 
-  it("leaves where things appear untouched", () => {
+  it("leaves the x and y projection unchanged", () => {
     const { eye, seen } = eyes();
     const plain = new PerspectiveCamera(eye.fov, eye.aspect, eye.near, eye.far);
     plain.updateProjectionMatrix();
     const point = new Vector3(7, 2, -1);
-    const expected = point.clone().applyMatrix4(eye.matrixWorldInverse).applyMatrix4(plain.projectionMatrix);
+    const expected = point
+      .clone()
+      .applyMatrix4(eye.matrixWorldInverse)
+      .applyMatrix4(plain.projectionMatrix);
 
     expect(seen(point).x).toBeCloseTo(expected.x, 6);
     expect(seen(point).y).toBeCloseTo(expected.y, 6);
   });
 
-  it("cuts nothing off at the far side of what the camera can see above the floor", () => {
+  it("clips nothing above the floor at the far end of the view", () => {
     const { eye, seen } = eyes();
     const plain = new PerspectiveCamera(eye.fov, eye.aspect, eye.near, 80);
     plain.updateProjectionMatrix();
@@ -102,13 +114,13 @@ describe("obliqueNear", () => {
 });
 
 describe("mirroredHeight", () => {
-  it("tells from the mirror image's depth how high above the floor the mirrored thing stands", () => {
+  it("recovers an object's height above the floor from the mirror depth", () => {
     const { camera, scale, seen } = eyes();
     const under = new Vector3(camera.position.x, -EYE_HEIGHT, camera.position.z);
 
     for (const height of [0.05, 0.4, 1.8, 4.5]) {
       const thing = new Vector3(8.5, height, -2.5);
-      // The spot of floor the thing is mirrored in lies on the line from the eye under the floor to the thing
+      // The reflection point lies on the line from the mirrored eye position to the object
       const spot = under.clone().lerp(thing, EYE_HEIGHT / (EYE_HEIGHT + height));
       const reach = -spot.clone().applyMatrix4(camera.matrixWorldInverse).z;
       const depth = (seen(thing).z + 1) / 2;
@@ -117,11 +129,11 @@ describe("mirroredHeight", () => {
     }
   });
 
-  it("takes what lies on the floor for no height at all", () => {
+  it("returns 0 for a depth of 0", () => {
     expect(mirroredHeight(0, 6, EYE_HEIGHT, 3)).toBe(0);
   });
 
-  it("stays finite where the image shows nothing but the far dark", () => {
+  it("stays finite at the far plane", () => {
     const height = mirroredHeight(1, 30, EYE_HEIGHT, 2);
 
     expect(Number.isFinite(height)).toBeTrue();
@@ -129,7 +141,7 @@ describe("mirroredHeight", () => {
   });
 });
 
-// Drawn for real: what is pinned here is what three.js draws and holds, which no fake would know.
+// Uses a real WebGL renderer: these specs pin what three.js renders and allocates.
 describe("FloorMirror", () => {
   const canDraw = !!document.createElement("canvas").getContext("webgl2");
   let renderer: WebGLRenderer;
@@ -140,7 +152,7 @@ describe("FloorMirror", () => {
   let draws: jasmine.Spy;
 
   const held = () => renderer.info.memory.textures;
-  /** Frames at sixty a second until the mirror asks for no more; returns how many it took. */
+  /** Renders 60 fps frames until the mirror needs no more; returns the frame count. */
   const settle = async () => {
     for (let frame = 1; frame <= 400; frame++) {
       if (!mirror.render(renderer, scene, camera, 1 / 60)) return frame;
@@ -153,7 +165,8 @@ describe("FloorMirror", () => {
     if (!canDraw) pending("needs WebGL");
     renderer = new WebGLRenderer({ canvas: document.createElement("canvas") });
     renderer.setSize(64, 36, false);
-    if (!renderer.extensions.has("EXT_color_buffer_float")) pending("needs a float image to draw into");
+    if (!renderer.extensions.has("EXT_color_buffer_float"))
+      pending("needs a float image to draw into");
 
     scene = new Scene();
     camera = new PerspectiveCamera(50, 64 / 36, 0.1, 80);
@@ -179,12 +192,12 @@ describe("FloorMirror", () => {
     renderer?.forceContextLoss();
   });
 
-  describe("while it is off", () => {
-    it("starts off", () => {
+  describe("when disabled", () => {
+    it("is disabled by default", () => {
       expect(mirror.enabled).toBeFalse();
     });
 
-    it("draws nothing, holds nothing and asks for no frame", () => {
+    it("renders nothing, allocates nothing and requests no frame", () => {
       const before = held();
 
       expect(mirror.render(renderer, scene, camera, 1 / 60)).toBeFalse();
@@ -195,12 +208,12 @@ describe("FloorMirror", () => {
     });
   });
 
-  describe("while it is on", () => {
+  describe("when enabled", () => {
     beforeEach(() => {
       mirror.enabled = true;
     });
 
-    it("draws the room once for every frame it is asked to, never by itself", async () => {
+    it("renders the scene once per render call and never on its own", async () => {
       await settle();
       draws.calls.reset();
 
@@ -211,7 +224,7 @@ describe("FloorMirror", () => {
       expect(draws.calls.allArgs().every(([drawn]) => drawn === scene)).toBeTrue();
     });
 
-    it("draws it from the camera's place under the floor, and hands the picture back to the screen", async () => {
+    it("renders from the camera's reflection and restores the screen target", async () => {
       await settle();
       draws.calls.reset();
 
@@ -226,7 +239,7 @@ describe("FloorMirror", () => {
       expect(renderer.getRenderTarget()).toBeNull();
     });
 
-    it("takes its picture through the camera's own lens: as long, and moved off its middle the other way, the eye being turned left to right", async () => {
+    it("copies the camera's zoom and view offset, negating the horizontal offset", async () => {
       await settle();
       camera.zoom = 1.4;
       camera.setViewOffset(camera.aspect, 1, 0.22 * camera.aspect, 0.1, camera.aspect, 1);
@@ -243,15 +256,22 @@ describe("FloorMirror", () => {
     });
 
     for (const [name, lens] of [
-      ["the screen's own lens", undefined],
-      ["a longer lens moved left and up", [0.22, 0.1]],
-      ["a lens moved right and down", [-0.15, -0.2]],
+      ["the default projection", undefined],
+      ["a zoomed view offset left and up", [0.22, 0.1]],
+      ["a zoomed view offset right and down", [-0.15, -0.2]],
     ] as const) {
-      it(`shows a thing where its image in the floor is seen from the room, turned left to right, through ${name}`, async () => {
+      it(`projects objects where their reflection appears, with ${name}`, async () => {
         await settle();
         if (lens) {
           camera.zoom = 1.3;
-          camera.setViewOffset(camera.aspect, 1, lens[0] * camera.aspect, lens[1], camera.aspect, 1);
+          camera.setViewOffset(
+            camera.aspect,
+            1,
+            lens[0] * camera.aspect,
+            lens[1],
+            camera.aspect,
+            1
+          );
         }
         camera.updateMatrixWorld();
         draws.calls.reset();
@@ -259,16 +279,25 @@ describe("FloorMirror", () => {
         mirror.render(renderer, scene, camera, 1 / 60);
 
         const eye = draws.calls.mostRecent().args[1] as PerspectiveCamera;
-        for (const thing of [new Vector3(0.8, 1.2, -1), new Vector3(-1.5, 0.4, 1), new Vector3(0, 2.5, -3)]) {
+        for (const thing of [
+          new Vector3(0.8, 1.2, -1),
+          new Vector3(-1.5, 0.4, 1),
+          new Vector3(0, 2.5, -3),
+        ]) {
           const inTheFloor = new Vector3(thing.x, -thing.y, thing.z).project(camera);
-          const taken = thing.clone().applyMatrix4(eye.matrixWorldInverse).applyMatrix4(eye.projectionMatrix);
-          expect(taken.x).withContext(`across, for ${thing.toArray()}`).toBeCloseTo(-inTheFloor.x, 5);
+          const taken = thing
+            .clone()
+            .applyMatrix4(eye.matrixWorldInverse)
+            .applyMatrix4(eye.projectionMatrix);
+          expect(taken.x)
+            .withContext(`across, for ${thing.toArray()}`)
+            .toBeCloseTo(-inTheFloor.x, 5);
           expect(taken.y).withContext(`up, for ${thing.toArray()}`).toBeCloseTo(inTheFloor.y, 5);
         }
       });
     }
 
-    it("goes back to the screen's own lens with the camera", async () => {
+    it("clears the view offset when the camera clears it", async () => {
       await settle();
       camera.setViewOffset(camera.aspect, 1, 0.22 * camera.aspect, 0, camera.aspect, 1);
       mirror.render(renderer, scene, camera, 1 / 60);
@@ -281,7 +310,7 @@ describe("FloorMirror", () => {
       expect(eye.view?.enabled ?? false).toBeFalse();
     });
 
-    it("keeps the floor out of its own mirror image and shows it again afterwards", async () => {
+    it("hides the floor while rendering the mirror image and shows it afterwards", async () => {
       const shown: boolean[] = [];
       draws.and.callFake(() => shown.push(floor.visible));
 
@@ -292,7 +321,7 @@ describe("FloorMirror", () => {
       expect(floor.visible).toBeTrue();
     });
 
-    it("gives the floor an image and its depth, half the picture's size", async () => {
+    it("sets the mirror image and depth on the floor at the mirror image size", async () => {
       await settle();
 
       const image = floor.mirror.mirrorMap.value?.image as { width: number; height: number };
@@ -302,7 +331,7 @@ describe("FloorMirror", () => {
       expect(floor.mirror.mirrorScale.value).toBeGreaterThan(0);
     });
 
-    it("follows the picture when its size changes", async () => {
+    it("resizes with the drawing buffer", async () => {
       await settle();
       renderer.setSize(128, 72, false);
 
@@ -313,7 +342,7 @@ describe("FloorMirror", () => {
       expect(floor.mirror.mirrorSize.value.toArray()).toEqual([128, 72]);
     });
 
-    it("brings the image up over most of a second, never in one frame", async () => {
+    it("fades the reflection in over 30 to 60 frames", async () => {
       const strengths: number[] = [];
       for (let frame = 0; frame < 400; frame++) {
         const more = mirror.render(renderer, scene, camera, 1 / 60);
@@ -329,7 +358,7 @@ describe("FloorMirror", () => {
       expect(strengths[strengths.length - 1]).toBe(MIRROR_STRENGTH);
     });
 
-    it("asks for frames only until the image is up: a still gallery then draws nothing", async () => {
+    it("requests frames only until the fade-in completes", async () => {
       expect(mirror.render(renderer, scene, camera, 1 / 60)).toBeTrue();
 
       expect(await settle()).toBeLessThan(400);
@@ -338,7 +367,7 @@ describe("FloorMirror", () => {
       expect(mirror.render(renderer, scene, camera, 0)).toBeFalse();
     });
 
-    it("readies the shaders for drawing into the image before it draws with them", async () => {
+    it("compiles the programs for the render target before rendering with them", async () => {
       const shaders = () => renderer.info.programs?.length ?? 0;
       const before = shaders();
 
@@ -350,25 +379,25 @@ describe("FloorMirror", () => {
       expect(shaders()).toBe(warmed);
     });
 
-    it("readies the shaders of what joins the scene later, and keeps its image meanwhile", async () => {
+    it("compiles programs for objects added later and keeps the current image", async () => {
       await settle();
       const shaders = renderer.info.programs?.length ?? 0;
       const image = floor.mirror.mirrorMap.value;
-      const arrival = new Mesh(new BoxGeometry(), new MeshBasicMaterial({ color: 0x00ff00 }));
-      renderer.compile(arrival, camera, scene);
-      const forTheScreen = (renderer.info.programs?.length ?? 0) - shaders;
-      scene.add(arrival);
+      const addedMesh = new Mesh(new BoxGeometry(), new MeshBasicMaterial({ color: 0x00ff00 }));
+      renderer.compile(addedMesh, camera, scene);
+      const screenPrograms = (renderer.info.programs?.length ?? 0) - shaders;
+      scene.add(addedMesh);
 
       mirror.render(renderer, scene, camera, 1 / 60);
 
-      expect(renderer.info.programs?.length).toBe(shaders + forTheScreen * 2);
+      expect(renderer.info.programs?.length).toBe(shaders + screenPrograms * 2);
       expect(floor.mirror.mirrorMap.value).toBe(image);
       expect(floor.mirror.mirrorStrength.value).toBe(MIRROR_STRENGTH);
       expect(await settle()).toBeLessThan(400);
     });
   });
 
-  describe("switched off again", () => {
+  describe("when disabled after rendering", () => {
     let before: number;
 
     beforeEach(async () => {
@@ -378,7 +407,7 @@ describe("FloorMirror", () => {
       draws.calls.reset();
     });
 
-    it("takes the image out of the floor at once", () => {
+    it("removes the reflection from the floor immediately", () => {
       mirror.enabled = false;
 
       expect(floor.mirror.mirrorStrength.value).toBe(0);
@@ -386,7 +415,7 @@ describe("FloorMirror", () => {
       expect(floor.mirror.mirrorDepth.value).toBeNull();
     });
 
-    it("frees what it held and draws no more", () => {
+    it("frees its textures and stops rendering", () => {
       expect(held()).toBeGreaterThan(before);
 
       mirror.enabled = false;
@@ -397,7 +426,7 @@ describe("FloorMirror", () => {
       expect(held()).toBe(before);
     });
 
-    it("comes up again from nothing when switched back on", async () => {
+    it("fades in again from zero when re-enabled", async () => {
       mirror.enabled = false;
       mirror.enabled = true;
 
@@ -407,7 +436,7 @@ describe("FloorMirror", () => {
       expect(floor.mirror.mirrorStrength.value).toBe(MIRROR_STRENGTH);
     });
 
-    it("is switched off by dispose", () => {
+    it("is disabled by dispose", () => {
       mirror.dispose();
 
       expect(mirror.enabled).toBeFalse();
@@ -415,19 +444,19 @@ describe("FloorMirror", () => {
     });
   });
 
-  describe("put to rest", () => {
+  describe("when paused", () => {
     beforeEach(async () => {
       mirror.enabled = true;
       await settle();
       draws.calls.reset();
     });
 
-    it("draws nothing, asks for no frame and takes its image out of the floor, while it keeps what it holds", () => {
+    it("hides the reflection and stops rendering but keeps its textures", () => {
       const holding = held();
 
-      mirror.resting = true;
+      mirror.paused = true;
 
-      expect(mirror.resting).toBeTrue();
+      expect(mirror.paused).toBeTrue();
       expect(mirror.enabled).toBeTrue();
       expect(floor.mirror.mirrorStrength.value).toBe(0);
       expect(mirror.render(renderer, scene, camera, 1 / 60)).toBeFalse();
@@ -435,11 +464,11 @@ describe("FloorMirror", () => {
       expect(held()).toBe(holding);
     });
 
-    it("is back as it was with the first frame after its rest, without coming up again", () => {
+    it("restores the reflection on the next frame without fading in again", () => {
       const image = floor.mirror.mirrorMap.value;
-      mirror.resting = true;
+      mirror.paused = true;
 
-      mirror.resting = false;
+      mirror.paused = false;
 
       expect(floor.mirror.mirrorStrength.value).toBe(MIRROR_STRENGTH);
       expect(mirror.render(renderer, scene, camera, 1 / 60)).toBeFalse();
@@ -448,7 +477,7 @@ describe("FloorMirror", () => {
       expect(floor.mirror.mirrorStrength.value).toBe(MIRROR_STRENGTH);
     });
 
-    it("goes on coming up from where it had got to, when it was put to rest half way", async () => {
+    it("resumes a partial fade-in from where it stopped", async () => {
       mirror.enabled = false;
       mirror.enabled = true;
       for (let frame = 0; frame < 400 && floor.mirror.mirrorStrength.value === 0; frame++) {
@@ -459,29 +488,29 @@ describe("FloorMirror", () => {
       expect(reached).toBeGreaterThan(0);
       expect(reached).toBeLessThan(MIRROR_STRENGTH);
 
-      mirror.resting = true;
-      mirror.resting = false;
+      mirror.paused = true;
+      mirror.paused = false;
 
       expect(floor.mirror.mirrorStrength.value).toBe(reached);
       expect(mirror.render(renderer, scene, camera, 1 / 60)).toBeTrue();
     });
 
-    it("has nothing to bring back once the device gave the mirror up during its rest", () => {
-      mirror.resting = true;
+    it("restores nothing when it was disabled while paused", () => {
+      mirror.paused = true;
       mirror.enabled = false;
 
-      mirror.resting = false;
+      mirror.paused = false;
 
       expect(floor.mirror.mirrorStrength.value).toBe(0);
       expect(floor.mirror.mirrorMap.value).toBeNull();
       expect(mirror.render(renderer, scene, camera, 1 / 60)).toBeFalse();
     });
 
-    it("says nothing when told again what it already does", () => {
-      mirror.resting = true;
-      mirror.resting = true;
-      mirror.resting = false;
-      mirror.resting = false;
+    it("ignores repeated paused values", () => {
+      mirror.paused = true;
+      mirror.paused = true;
+      mirror.paused = false;
+      mirror.paused = false;
 
       expect(floor.mirror.mirrorStrength.value).toBe(MIRROR_STRENGTH);
     });

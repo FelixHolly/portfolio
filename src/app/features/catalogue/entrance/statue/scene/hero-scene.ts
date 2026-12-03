@@ -21,46 +21,89 @@ import {
 import { loadLion } from "../../../../../shared/scene/lion";
 import { QualityController, QualityTier } from "../../../../../shared/scene/quality";
 import { Motes, PaintedLight } from "./hero-atmosphere";
-import { HeroView, HeroViewOptions, levelFor, liftFor, turnFor } from "./hero-view";
+import {
+  cameraLiftFor,
+  HeroView,
+  HeroViewOptions,
+  lightLevelFor,
+  orbitAngleFor,
+} from "./hero-view";
 
 const BACKGROUND = 0x141417;
-/** A full-HD window's pixels twice over, which keeps the canvas as sharp as the still it replaces on a 2x screen. */
+/** Twice the pixels of a full-HD window: as sharp as the still image it replaces on a 2x screen. */
 const MAX_DRAWN_PIXELS = 1920 * 1080 * 2;
-/** The statue's shadow is drawn once and never again, which leaves the pixel ratio as the one thing to step down. */
-const LADDER: readonly QualityTier[] = [2, 1.5, 1.25, 1].map((pixelRatio) => ({ pixelRatio, statueShadow: true, reflections: false }));
-/** Bare frames watched at the start for the display's own pace, the fastest any quality could reach. */
-const DISPLAY_FRAMES = 20;
-/** One frame moves the scene on by no more than this, however long the page stalled. */
-const STALL_SECONDS = 0.25;
+/** Tiers differ only in pixel ratio, as the statue's shadow map renders just once. */
+const QUALITY_TIERS: readonly QualityTier[] = [2, 1.5, 1.25, 1].map((pixelRatio) => ({
+  pixelRatio,
+  statueShadow: true,
+  reflections: false,
+}));
+/** Empty frames timed at startup to measure the display's refresh rate, the limit for any tier. */
+const REFRESH_SAMPLE_FRAMES = 20;
+const MAX_FRAME_STEP_S = 0.25;
 
-/** The statue and its plinth, as the gallery's hall stands them. */
-export const STATUE = { height: 2.7, plinth: 1, drum: 1.4, yaw: Math.PI - 0.35 } as const;
-/** The picture's frame: the visitor's eye, how far back it is, and the height its `tall` metres at the statue are centred on. */
-export const FRAME = { eye: 1.65, back: 7, aim: 3.2, tall: 6.24 } as const;
-/** Higher is a quicker walk round the statue towards where the mouse and the scroll ask. */
-const EASE = 2.4;
-/** The scene first holds the still picture's pose, in seconds, then eases into following the visitor. */
-const HOLD = { from: 0.9, to: 2.4 } as const;
+/** Statue and pedestal dimensions in metres (yaw in radians), matching the gallery hall. */
+export const STATUE = {
+  height: 2.7,
+  plinthHeight: 1,
+  drumRadius: 1.4,
+  yaw: Math.PI - 0.35,
+} as const;
+/**
+ * Camera eye height and distance from the statue, the height it looks at, and the vertical extent
+ * it frames at the statue, all in metres.
+ */
+export const CAMERA = {
+  eyeHeight: 1.65,
+  distance: 7,
+  targetHeight: 3.2,
+  viewHeight: 6.24,
+} as const;
+/** Rate per second at which the camera eases towards its target; higher is faster. */
+const CAMERA_EASE_RATE = 2.4;
+/**
+ * Seconds after the first frame: the camera holds the still image's pose until `start`, then
+ * blends into following pointer and scroll by `end`.
+ */
+const POSE_HOLD_S = { start: 0.9, end: 2.4 } as const;
+/** Orbit and lift offsets closer than this to their target (radians or metres) count as settled. */
+const SETTLE_EPSILON = 0.0004;
 
-const AMBER = 0xffd9a0;
-const COOL = 0x9fb2d0;
-const KEY = { from: [-4.4, 6.6, -3.6], to: [0, 2.5, 0], angle: 0.44, strength: 560 } as const;
-const RIM = { from: [1.6, 4.6, 4.8], to: [0, 2.6, 0], angle: 0.46, strength: 330 } as const;
-const AMBIENT = 1.9;
+const KEY_COLOR = 0xffd9a0;
+const RIM_COLOR = 0x9fb2d0;
+const KEY_LIGHT = {
+  position: [-4.4, 6.6, -3.6],
+  target: [0, 2.5, 0],
+  angle: 0.44,
+  intensity: 560,
+} as const;
+const RIM_LIGHT = {
+  position: [1.6, 4.6, 4.8],
+  target: [0, 2.6, 0],
+  angle: 0.46,
+  intensity: 330,
+} as const;
+const AMBIENT_INTENSITY = 1.9;
 
-function spot(from: readonly [number, number, number], to: readonly [number, number, number], angle: number, color: number): SpotLight {
+function createSpotLight(
+  position: readonly [number, number, number],
+  target: readonly [number, number, number],
+  angle: number,
+  color: number
+): SpotLight {
   const light = new SpotLight(color, 0, 18, angle, 0.75, 2);
-  light.position.set(...from);
-  light.target.position.set(...to);
+  light.position.set(...position);
+  light.target.position.set(...target);
   return light;
 }
 
-/** Built as the gallery's hall builds its own: the two views must show the same drum. */
-function pedestal(): Group {
+/** Built like the gallery hall's pedestal, so both views show the same one. */
+function createPedestal(): Group {
   const stone = new MeshStandardMaterial({ color: 0x33312e, roughness: 0.6, metalness: 0 });
   const gold = new MeshStandardMaterial({ color: 0xc7a44a, roughness: 0.38, metalness: 0.65 });
-  const top = STATUE.plinth;
-  const drum = (radius: number, height: number, y: number, material: Material) => {
+  const top = STATUE.plinthHeight;
+  const drum = STATUE.drumRadius;
+  const cylinder = (radius: number, height: number, y: number, material: Material) => {
     const mesh = new Mesh(new CylinderGeometry(radius, radius, height, 64), material);
     mesh.position.y = y;
     mesh.castShadow = true;
@@ -70,223 +113,277 @@ function pedestal(): Group {
 
   const group = new Group();
   group.add(
-    drum(STATUE.drum + 0.2, 0.18, 0.09, stone),
-    drum(STATUE.drum, top - 0.26, 0.18 + (top - 0.26) / 2, stone),
-    drum(STATUE.drum + 0.1, 0.08, top - 0.04, stone),
-    drum(STATUE.drum + 0.006, 0.014, top - 0.2, gold),
+    cylinder(drum + 0.2, 0.18, 0.09, stone),
+    cylinder(drum, top - 0.26, 0.18 + (top - 0.26) / 2, stone),
+    cylinder(drum + 0.1, 0.08, top - 0.04, stone),
+    cylinder(drum + 0.006, 0.014, top - 0.2, gold)
   );
   return group;
 }
 
-// The gallery's statue alone in the dark, for the catalogue's first screen. Drawn only while something moves.
+/** The gallery's statue alone, for the catalogue entrance. Renders only while something changes. */
 export class HeroScene implements HeroView {
   private readonly renderer: WebGLRenderer;
   private readonly quality: QualityController;
   private readonly scene = new Scene();
   private readonly camera: PerspectiveCamera;
-  private readonly ambient = new HemisphereLight(0xd8d6d2, 0x1a1a1e, AMBIENT);
-  private readonly key = spot(KEY.from, KEY.to, KEY.angle, AMBER);
-  private readonly rim = spot(RIM.from, RIM.to, RIM.angle, COOL);
-  private readonly light = new PaintedLight();
+  private readonly ambient = new HemisphereLight(0xd8d6d2, 0x1a1a1e, AMBIENT_INTENSITY);
+  private readonly keyLight = createSpotLight(
+    KEY_LIGHT.position,
+    KEY_LIGHT.target,
+    KEY_LIGHT.angle,
+    KEY_COLOR
+  );
+  private readonly rimLight = createSpotLight(
+    RIM_LIGHT.position,
+    RIM_LIGHT.target,
+    RIM_LIGHT.angle,
+    RIM_COLOR
+  );
+  private readonly paintedLight = new PaintedLight();
   private readonly motes = new Motes();
   private readonly pointer = new Vector2();
-  private readonly drawn = new Vector2();
-  private readonly cancelLion: () => void;
+  private readonly drawingSize = new Vector2();
+  private readonly cancelModelLoad: () => void;
 
   private scroll = 0;
-  private turn = 0;
+  private orbit = 0;
   private lift = 0;
-  /** Seconds of drawing since the statue first showed. */
-  private shownFor = 0;
-  private shown = false;
-  private ready = false;
-  /** Pending while the statue's shaders are being made. */
+  private secondsShown = 0;
+  private hasRendered = false;
+  private isReady = false;
   private compiling?: Promise<void>;
   private rafId = 0;
-  private lastFrame = 0;
-  private running = false;
-  private paused = false;
-  private lost = false;
-  private disposed = false;
+  private lastFrameTime = 0;
+  private isRunning = false;
+  private isPaused = false;
+  private isLost = false;
+  private isDisposed = false;
 
-  /** `load` fetches the statue; a spec stands a stand-in on the plinth instead. */
+  /** `loadModel` is a parameter so specs can supply a stand-in statue. */
   constructor(
     private readonly canvas: HTMLCanvasElement,
     private readonly options: HeroViewOptions,
-    load: typeof loadLion = loadLion,
+    loadModel: typeof loadLion = loadLion
   ) {
     this.renderer = new WebGLRenderer({ canvas, antialias: true });
-    this.quality = new QualityController(LADDER, 0, () => this.fit(), () => this.lose());
-    this.watchDisplay(DISPLAY_FRAMES);
+    this.quality = new QualityController(
+      QUALITY_TIERS,
+      0,
+      () => this.fitCanvas(),
+      () => this.reportLoss()
+    );
+    this.measureRefreshRate(REFRESH_SAMPLE_FRAMES);
     this.renderer.outputColorSpace = SRGBColorSpace;
     this.renderer.toneMapping = ACESFilmicToneMapping;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFSoftShadowMap;
     this.renderer.shadowMap.autoUpdate = false;
-    canvas.addEventListener("webglcontextlost", this.lose);
+    canvas.addEventListener("webglcontextlost", this.reportLoss);
 
-    const distance = Math.hypot(FRAME.back, FRAME.aim - FRAME.eye);
-    this.camera = new PerspectiveCamera(MathUtils.radToDeg(2 * Math.atan(FRAME.tall / 2 / distance)), 1, 0.5, 40);
+    const targetDistance = Math.hypot(CAMERA.distance, CAMERA.targetHeight - CAMERA.eyeHeight);
+    const fov = MathUtils.radToDeg(2 * Math.atan(CAMERA.viewHeight / 2 / targetDistance));
+    this.camera = new PerspectiveCamera(fov, 1, 0.5, 40);
 
-    this.key.penumbra = 1;
-    this.key.castShadow = true;
-    this.key.shadow.mapSize.set(1024, 1024);
-    this.key.shadow.bias = -0.0006;
+    this.keyLight.penumbra = 1;
+    this.keyLight.castShadow = true;
+    this.keyLight.shadow.mapSize.set(1024, 1024);
+    this.keyLight.shadow.bias = -0.0006;
     this.scene.background = new Color(BACKGROUND);
-    this.scene.add(this.ambient, this.key, this.key.target, this.rim, this.rim.target, pedestal(), ...this.light.objects, this.motes.points);
-    this.fit();
+    this.scene.add(
+      this.ambient,
+      this.keyLight,
+      this.keyLight.target,
+      this.rimLight,
+      this.rimLight.target,
+      createPedestal(),
+      ...this.paintedLight.objects,
+      this.motes.points
+    );
+    this.fitCanvas();
 
-    this.cancelLion = load(
+    this.cancelModelLoad = loadModel(
       options.assets,
-      { height: STATUE.height, at: [0, STATUE.plinth, 0], yaw: STATUE.yaw },
-      (lion) => void this.unveil(lion),
-      this.lose,
+      { height: STATUE.height, at: [0, STATUE.plinthHeight, 0], yaw: STATUE.yaw },
+      (statue) => void this.showStatue(statue),
+      this.reportLoss
     );
   }
 
   setPointer(x: number, y: number): void {
     this.pointer.set(x, y);
-    this.motes.stir();
+    this.motes.resetIdleTime();
     this.invalidate();
   }
 
-  setScroll(share: number): void {
-    this.scroll = share;
-    this.motes.stir();
+  setScroll(progress: number): void {
+    this.scroll = progress;
+    this.motes.resetIdleTime();
     this.invalidate();
   }
 
   resize(ceiling: number): void {
     this.motes.setCeiling(ceiling);
-    this.fit();
+    this.fitCanvas();
   }
 
   setPaused(paused: boolean): void {
-    this.paused = paused;
+    this.isPaused = paused;
     if (paused) {
       cancelAnimationFrame(this.rafId);
       this.rafId = 0;
-      this.running = false;
+      this.isRunning = false;
     } else {
       this.invalidate();
     }
   }
 
   dispose(): void {
-    this.disposed = true;
+    this.isDisposed = true;
     cancelAnimationFrame(this.rafId);
-    this.canvas.removeEventListener("webglcontextlost", this.lose);
-    this.cancelLion();
-    // three.js goes on asking after the shaders it is compiling, and trips over a renderer that has gone meanwhile
-    if (this.compiling) void this.compiling.then(() => this.release());
-    else this.release();
+    this.canvas.removeEventListener("webglcontextlost", this.reportLoss);
+    this.cancelModelLoad();
+    // compileAsync keeps using the renderer until it settles, so the renderer is released after it
+    if (this.compiling) {
+      void this.compiling.then(() => this.release());
+    } else {
+      this.release();
+    }
   }
 
   private release(): void {
     this.scene.traverse((object) => {
       const { geometry, material } = object as Partial<Mesh<BufferGeometry, Material | Material[]>>;
       geometry?.dispose();
-      for (const each of [material ?? []].flat()) {
-        for (const value of Object.values(each)) if (value instanceof Texture) value.dispose();
-        each.dispose();
+      for (const mat of [material ?? []].flat()) {
+        for (const value of Object.values(mat)) {
+          if (value instanceof Texture) value.dispose();
+        }
+        mat.dispose();
       }
     });
     this.renderer.dispose();
     this.renderer.forceContextLoss();
   }
 
-  private fit(): void {
+  private fitCanvas(): void {
     const { clientWidth: width, clientHeight: height } = this.canvas;
     if (!width || !height) return;
-    const ratio = Math.min(window.devicePixelRatio, this.quality.tier.pixelRatio, Math.sqrt(MAX_DRAWN_PIXELS / (width * height)));
-    const { x, y } = this.renderer.getSize(this.drawn);
-    if (x === width && y === height && this.renderer.getPixelRatio() === ratio) return;
+    const pixelRatio = Math.min(
+      window.devicePixelRatio,
+      this.quality.tier.pixelRatio,
+      Math.sqrt(MAX_DRAWN_PIXELS / (width * height))
+    );
+    const { x, y } = this.renderer.getSize(this.drawingSize);
+    if (x === width && y === height && this.renderer.getPixelRatio() === pixelRatio) return;
 
-    this.renderer.setDrawingBufferSize(width, height, ratio);
+    this.renderer.setDrawingBufferSize(width, height, pixelRatio);
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
-    this.quality.settle();
-    // Resizing empties the canvas, and the next frame would come only after the empty one had been shown
-    if (this.shown) this.renderer.render(this.scene, this.camera);
+    this.quality.skipNextFrames();
+    // Resizing clears the canvas; rendering immediately keeps the empty canvas from showing
+    if (this.hasRendered) this.renderer.render(this.scene, this.camera);
     this.invalidate();
   }
 
-  /** Renders only while something is changing; a still statue costs nothing. */
+  /** Requests a frame. Frames run only while something changes, so a still scene costs nothing. */
   private invalidate(): void {
-    if (this.rafId || this.paused || this.disposed || !this.ready) return;
-    if (!this.running) this.lastFrame = performance.now();
-    this.rafId = requestAnimationFrame(this.frame);
+    if (this.rafId || this.isPaused || this.isDisposed || !this.isReady) return;
+    // After an idle period, time the next frame from now rather than from the last one rendered
+    if (!this.isRunning) this.lastFrameTime = performance.now();
+    this.rafId = requestAnimationFrame(this.renderFrame);
   }
 
-  private readonly frame = (now: number): void => {
+  private readonly renderFrame = (now: number): void => {
     this.rafId = 0;
-    const elapsed = Math.max(now - this.lastFrame, 0) / 1000;
-    const seconds = Math.min(elapsed, STALL_SECONDS);
-    this.lastFrame = now;
-    // While it holds the picture's pose its frames pay for its own start, uploads and all, and say nothing of its pace
-    if (this.running && this.shownFor >= HOLD.from) this.quality.frame(elapsed, this.renderer.getPixelRatio());
-    else this.quality.settle();
-    // Judged too slow, the scene is taken down from inside that call
-    if (this.disposed) return;
+    const elapsed = Math.max(now - this.lastFrameTime, 0) / 1000;
+    const seconds = Math.min(elapsed, MAX_FRAME_STEP_S);
+    this.lastFrameTime = now;
+    // Only steady frames measure performance: not the first after an idle period, and not those
+    // during the pose hold, which include startup work such as texture uploads
+    if (this.isRunning && this.secondsShown >= POSE_HOLD_S.start) {
+      this.quality.recordFrame(elapsed, this.renderer.getPixelRatio());
+    } else {
+      this.quality.skipNextFrames();
+    }
+    // A failed quality check can dispose the scene synchronously through onLost
+    if (this.isDisposed) return;
 
-    this.shownFor += seconds;
-    const free = MathUtils.smoothstep(this.shownFor, HOLD.from, HOLD.to);
-    const turnTo = turnFor(this.pointer.x, this.scroll) * free;
-    const liftTo = liftFor(this.pointer.y) * free;
-    const turning = Math.abs(turnTo - this.turn) > 0.0004 || Math.abs(liftTo - this.lift) > 0.0004;
-    const eased = turning ? 1 - Math.exp(-seconds * EASE) : 1;
-    this.turn += (turnTo - this.turn) * eased;
-    this.lift += (liftTo - this.lift) * eased;
-
-    const level = 1 - free * (1 - levelFor(this.scroll));
-    const drifting = this.motes.update(seconds, level);
-    this.ambient.intensity = AMBIENT * (0.3 + 0.7 * level);
-    this.key.intensity = KEY.strength * level;
-    this.rim.intensity = RIM.strength * level;
-    this.light.setLevel(level);
-
-    this.camera.position.set(-FRAME.back * Math.cos(this.turn), FRAME.eye + this.lift, -FRAME.back * Math.sin(this.turn));
-    this.camera.lookAt(0, FRAME.aim, 0);
+    this.secondsShown += seconds;
+    const inputBlend = MathUtils.smoothstep(this.secondsShown, POSE_HOLD_S.start, POSE_HOLD_S.end);
+    const isCameraMoving = this.moveCamera(seconds, inputBlend);
+    const level = 1 - inputBlend * (1 - lightLevelFor(this.scroll));
+    const needsMoteFrames = this.motes.update(seconds, level);
+    this.setLightLevel(level);
     this.renderer.render(this.scene, this.camera);
 
-    if (!this.shown) {
-      this.shown = true;
+    if (!this.hasRendered) {
+      this.hasRendered = true;
       this.options.onReady();
     }
-    this.running = turning || drifting || free < 1;
-    if (this.running) this.invalidate();
+    this.isRunning = isCameraMoving || needsMoteFrames || inputBlend < 1;
+    if (this.isRunning) this.invalidate();
   };
 
-  private async unveil(lion: Group): Promise<void> {
-    this.scene.add(lion);
+  /** Eases the camera towards the pointer and scroll target; returns true while it is moving. */
+  private moveCamera(seconds: number, inputBlend: number): boolean {
+    const targetOrbit = orbitAngleFor(this.pointer.x, this.scroll) * inputBlend;
+    const targetLift = cameraLiftFor(this.pointer.y) * inputBlend;
+    const isMoving =
+      Math.abs(targetOrbit - this.orbit) > SETTLE_EPSILON ||
+      Math.abs(targetLift - this.lift) > SETTLE_EPSILON;
+    const ease = isMoving ? 1 - Math.exp(-seconds * CAMERA_EASE_RATE) : 1;
+    this.orbit += (targetOrbit - this.orbit) * ease;
+    this.lift += (targetLift - this.lift) * ease;
+
+    this.camera.position.set(
+      -CAMERA.distance * Math.cos(this.orbit),
+      CAMERA.eyeHeight + this.lift,
+      -CAMERA.distance * Math.sin(this.orbit)
+    );
+    this.camera.lookAt(0, CAMERA.targetHeight, 0);
+    return isMoving;
+  }
+
+  private setLightLevel(level: number): void {
+    this.ambient.intensity = AMBIENT_INTENSITY * (0.3 + 0.7 * level);
+    this.keyLight.intensity = KEY_LIGHT.intensity * level;
+    this.rimLight.intensity = RIM_LIGHT.intensity * level;
+    this.paintedLight.setLevel(level);
+  }
+
+  private async showStatue(statue: Group): Promise<void> {
+    this.scene.add(statue);
     this.renderer.shadowMap.needsUpdate = true;
     this.compiling = this.precompile();
     await this.compiling;
     this.compiling = undefined;
-    this.ready = true;
+    this.isReady = true;
     this.invalidate();
   }
 
-  // Shaders compile in the background; a blocking first render would freeze the page for most of a second.
+  /** Compiles shaders asynchronously; a blocking first render would freeze the page briefly. */
   private async precompile(): Promise<void> {
     try {
       await this.renderer.compileAsync(this.scene, this.camera);
     } catch {
-      // The first frame compiles them on the spot.
+      // The first render compiles them synchronously instead
     }
   }
 
-  private readonly lose = (): void => {
-    if (this.lost || this.disposed) return;
-    this.lost = true;
+  private readonly reportLoss = (): void => {
+    if (this.isLost || this.isDisposed) return;
+    this.isLost = true;
     this.options.onLost();
   };
 
-  private watchDisplay(frames: number, before?: number): void {
+  private measureRefreshRate(frames: number, previousTime?: number): void {
     requestAnimationFrame((now) => {
-      if (this.disposed) return;
-      if (before !== undefined) this.quality.displayFrame((now - before) / 1000);
-      if (frames > 1) this.watchDisplay(frames - 1, now);
+      if (this.isDisposed) return;
+      if (previousTime !== undefined) {
+        this.quality.recordDisplayInterval((now - previousTime) / 1000);
+      }
+      if (frames > 1) this.measureRefreshRate(frames - 1, now);
     });
   }
 }

@@ -2,23 +2,23 @@ import { httpResource } from "@angular/common/http";
 import { computed, effect, Injectable } from "@angular/core";
 import { ContributionYear, readContributionYear } from "./contribution-year";
 
-const SNAPSHOT = "assets/data/contributions.json";
+const SNAPSHOT_URL = "assets/data/contributions.json";
 
-/** The owner's last year on GitHub, which the window of Room IV is glazed with. */
+/** Loads the GitHub contribution snapshot shown in the leaded window of Room IV. */
 @Injectable({ providedIn: "root" })
 export class ContributionsService {
-  private readonly file = httpResource(() => SNAPSHOT, { parse: readContributionYear });
+  private readonly snapshot = httpResource(() => SNAPSHOT_URL, { parse: readContributionYear });
 
-  /** Null until the snapshot has loaded, and for good when it is missing or malformed. */
-  readonly year = computed(() => (this.file.hasValue() ? this.file.value() : null) ?? null);
+  /** Null until the snapshot has loaded, and permanently if it is missing or invalid. */
+  readonly year = computed(() => (this.snapshot.hasValue() ? this.snapshot.value() : null));
 
-  /** The same year for the scene, which takes it once: resolved when the snapshot has loaded or failed. */
+  /** The year for the scene, which reads it once. Resolves when loading succeeds or fails. */
   readonly settled = new Promise<ContributionYear | null>((resolve) => {
-    const watching = effect(() => {
-      const status = this.file.status();
+    const watcher = effect(() => {
+      const status = this.snapshot.status();
       if (status !== "resolved" && status !== "error") return;
       resolve(this.year());
-      watching.destroy();
+      watcher.destroy();
     });
   });
 }

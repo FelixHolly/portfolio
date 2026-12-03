@@ -1,12 +1,21 @@
 <figure>
-    <div class="frame" [class.frame--gilded]="variant() === 'gilded'" [class.frame--plain]="variant() === 'plain'">
-        <div class="mat">
-            <div class="picture" [class.picture--portrait]="image().orientation === 'portrait'" [class.picture--toned]="toned()" [style.aspect-ratio]="aspect() ?? image().aspect">
-                <img [ngSrc]="image().src" [alt]="image().alt" fill [sizes]="sizes()">
-            </div>
-        </div>
+  <div
+    class="frame"
+    [class.frame--gilded]="variant() === 'gilded'"
+    [class.frame--plain]="variant() === 'plain'"
+  >
+    <div class="mat">
+      <div
+        class="picture"
+        [class.picture--portrait]="image().orientation === 'portrait'"
+        [class.picture--toned]="toned()"
+        [style.aspect-ratio]="aspect() ?? image().aspect"
+      >
+        <img [ngSrc]="image().src" [alt]="image().alt" fill [sizes]="sizes()" />
+      </div>
     </div>
-    @if (image().caption; as caption) {
-        <figcaption class="exhibit-caption">{{ caption }}</figcaption>
-    }
+  </div>
+  @if (image().caption; as caption) {
+    <figcaption class="exhibit-caption">{{ caption }}</figcaption>
+  }
 </figure>

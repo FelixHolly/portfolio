@@ -6,7 +6,7 @@ import { HERO_SCENE_FACTORY } from "./hero-scene.factory";
 import { HeroSceneFactory, HeroView, HeroViewOptions } from "./scene/hero-view";
 import { StatueComponent } from "./statue.component";
 
-/** The statue as the entrance holds it: in a band of its own, under something as tall as the name. */
+/** Hosts the statue as the entrance does, below a spacer as tall as the heading. */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [StatueComponent],
@@ -15,41 +15,43 @@ import { StatueComponent } from "./statue.component";
     <app-entrance-statue style="display: block; height: 400px; --lion: 300px" />
   `,
 })
-class EntranceStandInComponent {}
+class StatueHostComponent {}
 
 describe("StatueComponent", () => {
-  let fixture: ComponentFixture<EntranceStandInComponent>;
+  let fixture: ComponentFixture<StatueHostComponent>;
   let element: HTMLElement;
   let environment: FakeViewEnvironment;
   let scene: jasmine.SpyObj<HeroView>;
   let factory: jasmine.Spy<HeroSceneFactory>;
   let options: HeroViewOptions | undefined;
-  /** What the factory hands back; a spec may replace it to make the scene late, or fail. */
-  let make: () => Promise<HeroView>;
-  let sighted: IntersectionObserverCallback | undefined;
-  let sight: jasmine.SpyObj<IntersectionObserver>;
-  let resized: ResizeObserverCallback | undefined;
-  let sizes: jasmine.SpyObj<ResizeObserver>;
-  let idle: IdleRequestCallback | undefined;
+  /** Produces the factory's result; a spec may replace it to delay or fail the scene. */
+  let createView: () => Promise<HeroView>;
+  let intersectionCallback: IntersectionObserverCallback | undefined;
+  let intersectionObserver: jasmine.SpyObj<IntersectionObserver>;
+  let resizeCallback: ResizeObserverCallback | undefined;
+  let resizeObserver: jasmine.SpyObj<ResizeObserver>;
+  let idleCallback: IdleRequestCallback | undefined;
   let cancelIdle: jasmine.Spy;
 
   const canvas = () => element.querySelector("canvas");
   const picture = () => element.querySelector("picture");
-  const band = () => element.querySelector<HTMLElement>("app-entrance-statue")!;
-  /** How far the page must scroll, having scrolled `already`, for the band to have left the window. */
-  const reach = (already = 0) => band().getBoundingClientRect().bottom + already;
-  /** How far down the canvas the band begins: the ceiling the dust is kept under. */
-  const ceiling = () => (band().getBoundingClientRect().top - canvas()!.getBoundingClientRect().top) / canvas()!.getBoundingClientRect().height;
+  const host = () => element.querySelector<HTMLElement>("app-entrance-statue")!;
+  const exitScrollY = (scrolled = 0) => host().getBoundingClientRect().bottom + scrolled;
+  /** The host's top as a fraction of the canvas height: the ceiling the dust stays below. */
+  const ceiling = () =>
+    (host().getBoundingClientRect().top - canvas()!.getBoundingClientRect().top) /
+    canvas()!.getBoundingClientRect().height;
   const flush = () => new Promise((resolve) => setTimeout(resolve));
 
-  /** The statue's band scrolls into or out of view. */
-  function see(visible: boolean): void {
-    sighted!([{ isIntersecting: visible } as IntersectionObserverEntry], sight);
+  function setOnScreen(isVisible: boolean): void {
+    intersectionCallback!(
+      [{ isIntersecting: isVisible } as IntersectionObserverEntry],
+      intersectionObserver
+    );
   }
 
-  /** The browser has a moment to spare. */
-  function settle(): void {
-    idle!({ didTimeout: false, timeRemaining: () => 40 });
+  function becomeIdle(): void {
+    idleCallback!({ didTimeout: false, timeRemaining: () => 40 });
   }
 
   function render(): void {
@@ -59,16 +61,16 @@ describe("StatueComponent", () => {
         { provide: HERO_SCENE_FACTORY, useValue: factory },
       ],
     });
-    fixture = TestBed.createComponent(EntranceStandInComponent);
+    fixture = TestBed.createComponent(StatueHostComponent);
     element = fixture.nativeElement;
     fixture.detectChanges();
   }
 
-  async function comeAlive(): Promise<void> {
+  async function startScene(): Promise<void> {
     render();
     await fixture.whenStable();
-    see(true);
-    settle();
+    setOnScreen(true);
+    becomeIdle();
     await flush();
     fixture.detectChanges();
   }
@@ -85,7 +87,7 @@ describe("StatueComponent", () => {
   let scrollY: jasmine.Spy;
   let hidden: jasmine.Spy;
 
-  function hideTab(isHidden: boolean): void {
+  function setTabHidden(isHidden: boolean): void {
     hidden.and.returnValue(isHidden);
     document.dispatchEvent(new Event("visibilitychange"));
   }
@@ -93,26 +95,42 @@ describe("StatueComponent", () => {
   beforeEach(() => {
     environment = new FakeViewEnvironment();
     options = undefined;
-    sighted = resized = idle = undefined;
-    scene = jasmine.createSpyObj<HeroView>("HeroView", ["setPointer", "setScroll", "resize", "setPaused", "dispose"]);
-    make = () => Promise.resolve(scene);
-    factory = jasmine.createSpy("factory").and.callFake((_canvas: HTMLCanvasElement, received: HeroViewOptions) => {
-      options = received;
-      return make();
-    });
+    intersectionCallback = resizeCallback = idleCallback = undefined;
+    scene = jasmine.createSpyObj<HeroView>("HeroView", [
+      "setPointer",
+      "setScroll",
+      "resize",
+      "setPaused",
+      "dispose",
+    ]);
+    createView = () => Promise.resolve(scene);
+    factory = jasmine
+      .createSpy("factory")
+      .and.callFake((_canvas: HTMLCanvasElement, received: HeroViewOptions) => {
+        options = received;
+        return createView();
+      });
 
-    sight = jasmine.createSpyObj<IntersectionObserver>("IntersectionObserver", ["observe", "disconnect"]);
-    spyOn(window, "IntersectionObserver").and.callFake(function (callback: IntersectionObserverCallback) {
-      sighted = callback;
-      return sight;
+    intersectionObserver = jasmine.createSpyObj<IntersectionObserver>("IntersectionObserver", [
+      "observe",
+      "disconnect",
+    ]);
+    spyOn(window, "IntersectionObserver").and.callFake(function (
+      callback: IntersectionObserverCallback
+    ) {
+      intersectionCallback = callback;
+      return intersectionObserver;
     } as never);
-    sizes = jasmine.createSpyObj<ResizeObserver>("ResizeObserver", ["observe", "disconnect"]);
+    resizeObserver = jasmine.createSpyObj<ResizeObserver>("ResizeObserver", [
+      "observe",
+      "disconnect",
+    ]);
     spyOn(window, "ResizeObserver").and.callFake(function (callback: ResizeObserverCallback) {
-      resized = callback;
-      return sizes;
+      resizeCallback = callback;
+      return resizeObserver;
     } as never);
     spyOn(window, "requestIdleCallback").and.callFake((callback) => {
-      idle = callback;
+      idleCallback = callback;
       return 7;
     });
     cancelIdle = spyOn(window, "cancelIdleCallback");
@@ -120,10 +138,10 @@ describe("StatueComponent", () => {
     hidden = spyOnProperty(document, "hidden").and.returnValue(false);
   });
 
-  describe("the still picture", () => {
+  describe("still image", () => {
     beforeEach(render);
 
-    it("is in the page from the first render, kept dark until it has loaded", () => {
+    it("is rendered at once and stays hidden until it loads", () => {
       expect(picture()).not.toBeNull();
       expect(picture()!.classList.contains("lion--ready")).toBeFalse();
 
@@ -133,7 +151,7 @@ describe("StatueComponent", () => {
       expect(picture()!.classList.contains("lion--ready")).toBeTrue();
     });
 
-    it("describes the statue for screen readers, and is fetched ahead of everything below it", () => {
+    it("has alt text and loads eagerly with high fetch priority", () => {
       const img = element.querySelector("img")!;
 
       expect(img.getAttribute("alt")).toBe("Statue of a Viennese lion, the Vienna Löwe");
@@ -141,18 +159,22 @@ describe("StatueComponent", () => {
       expect(img.getAttribute("loading")).toBe("eager");
     });
 
-    it("offers an upright window a squarer picture, and each window a width that suits it", () => {
+    it("serves a portrait crop to tall viewports and responsive widths to all", () => {
       const [upright, wide] = Array.from(element.querySelectorAll("source"));
 
       expect(upright.media).toBe("(max-aspect-ratio: 1/1)");
-      expect(upright.srcset).toBe("assets/lion-hall-tall-800.webp 800w, assets/lion-hall-tall-1200.webp 1200w");
+      expect(upright.srcset).toBe(
+        "assets/lion-hall-tall-800.webp 800w, assets/lion-hall-tall-1200.webp 1200w"
+      );
       expect(wide.media).toBe("");
-      expect(wide.srcset).toBe("assets/lion-hall-1200.webp 1200w, assets/lion-hall-1800.webp 1800w, assets/lion-hall-2400.webp 2400w");
+      expect(wide.srcset).toBe(
+        "assets/lion-hall-1200.webp 1200w, assets/lion-hall-1800.webp 1800w, assets/lion-hall-2400.webp 2400w"
+      );
       expect(upright.sizes).toBeTruthy();
       expect(wide.sizes).toBeTruthy();
     });
 
-    it("is taken away when it cannot be loaded, leaving the band empty", () => {
+    it("is removed when it fails to load", () => {
       element.querySelector("img")!.dispatchEvent(new Event("error"));
       fixture.detectChanges();
 
@@ -161,16 +183,19 @@ describe("StatueComponent", () => {
     });
   });
 
-  describe("where the statue stays a picture", () => {
+  describe("when the live scene is not used", () => {
     const stills: [string, () => void][] = [
-      ["in a browser without WebGL", () => (environment.webgl = false)],
-      ["for a visitor who asked for less motion", () => (environment.reducedMotion = true)],
-      ["for a visitor who is saving data", () => (environment.dataSaver = true)],
-      ["on a device without a mouse, where a download cannot be told from a metered one", () => (environment.finePointer = false)],
+      ["without WebGL", () => (environment.webgl = false)],
+      ["with prefers-reduced-motion", () => (environment.reducedMotion = true)],
+      ["with Save-Data on", () => (environment.dataSaver = true)],
+      [
+        "without a fine pointer, where Save-Data is unreliable",
+        () => (environment.finePointer = false),
+      ],
     ];
 
-    for (const [where, arrange] of stills) {
-      it(`has no canvas and loads no scene ${where}`, async () => {
+    for (const [condition, arrange] of stills) {
+      it(`renders no canvas and loads no scene ${condition}`, async () => {
         arrange();
         render();
         await fixture.whenStable();
@@ -184,8 +209,8 @@ describe("StatueComponent", () => {
     }
   });
 
-  describe("when the live scene is loaded", () => {
-    it("has a canvas waiting, hidden from assistive technology and not yet shown", async () => {
+  describe("loading the live scene", () => {
+    it("renders an aria-hidden canvas that stays hidden before loading", async () => {
       render();
       await fixture.whenStable();
 
@@ -194,58 +219,64 @@ describe("StatueComponent", () => {
       expect(factory).not.toHaveBeenCalled();
     });
 
-    it("waits for the browser to fall idle, even with the statue on screen", async () => {
+    it("waits for the browser to be idle, even when on screen", async () => {
       render();
       await fixture.whenStable();
 
-      see(true);
+      setOnScreen(true);
       expect(factory).not.toHaveBeenCalled();
 
-      settle();
+      becomeIdle();
       expect(factory).toHaveBeenCalledTimes(1);
     });
 
-    it("gives the browser a few seconds at most to fall idle", async () => {
+    it("passes a 2.5 s timeout to requestIdleCallback", async () => {
       render();
       await fixture.whenStable();
 
-      expect(window.requestIdleCallback).toHaveBeenCalledOnceWith(jasmine.any(Function), { timeout: 2500 });
+      expect(window.requestIdleCallback).toHaveBeenCalledOnceWith(jasmine.any(Function), {
+        timeout: 2500,
+      });
     });
 
-    it("waits for the statue to be on screen, even with the browser idle", async () => {
+    it("waits until the host is on screen, even when idle", async () => {
       render();
       await fixture.whenStable();
 
-      settle();
-      see(false);
+      becomeIdle();
+      setOnScreen(false);
       expect(factory).not.toHaveBeenCalled();
 
-      see(true);
+      setOnScreen(true);
       expect(factory).toHaveBeenCalledTimes(1);
     });
 
-    it("waits for the page to have loaded before it asks about idleness at all", async () => {
+    it("waits for the load event before requesting an idle callback", async () => {
       const readyState = spyOnProperty(document, "readyState").and.returnValue("interactive");
       render();
       await fixture.whenStable();
-      see(true);
+      setOnScreen(true);
 
       expect(window.requestIdleCallback).not.toHaveBeenCalled();
 
       readyState.and.returnValue("complete");
       window.dispatchEvent(new Event("load"));
-      settle();
+      becomeIdle();
 
       expect(factory).toHaveBeenCalledTimes(1);
     });
 
-    it("loads a moment after the page where the browser cannot say when it is idle", () => {
+    it("falls back to a 600 ms timeout without requestIdleCallback", () => {
       const spied = window.requestIdleCallback;
-      Object.defineProperty(window, "requestIdleCallback", { value: undefined, configurable: true, writable: true });
+      Object.defineProperty(window, "requestIdleCallback", {
+        value: undefined,
+        configurable: true,
+        writable: true,
+      });
       jasmine.clock().install();
       try {
         render();
-        see(true);
+        setOnScreen(true);
         jasmine.clock().tick(599);
         expect(factory).not.toHaveBeenCalled();
 
@@ -254,31 +285,40 @@ describe("StatueComponent", () => {
         expect(factory).toHaveBeenCalledTimes(1);
       } finally {
         jasmine.clock().uninstall();
-        Object.defineProperty(window, "requestIdleCallback", { value: spied, configurable: true, writable: true });
+        Object.defineProperty(window, "requestIdleCallback", {
+          value: spied,
+          configurable: true,
+          writable: true,
+        });
       }
     });
 
-    it("is given the canvas and where the statue's model and its decoder are", async () => {
-      await comeAlive();
+    it("passes the canvas and the model and Draco decoder paths to the factory", async () => {
+      await startScene();
 
-      expect(factory).toHaveBeenCalledOnceWith(canvas()!, jasmine.objectContaining({ assets: { dracoPath: "assets/draco/", lionModel: "assets/models/vienna-lowe.glb" } }));
+      expect(factory).toHaveBeenCalledOnceWith(
+        canvas()!,
+        jasmine.objectContaining({
+          assets: { dracoPath: "assets/draco/", lionModel: "assets/models/vienna-lowe.glb" },
+        })
+      );
     });
 
-    it("is loaded once, however often the statue leaves the screen and returns", async () => {
-      await comeAlive();
+    it("loads only once however often the host leaves and re-enters the viewport", async () => {
+      await startScene();
 
-      see(false);
-      see(true);
-      see(false);
-      see(true);
+      setOnScreen(false);
+      setOnScreen(true);
+      setOnScreen(false);
+      setOnScreen(true);
 
       expect(factory).toHaveBeenCalledTimes(1);
     });
   });
 
-  describe("the swap", () => {
-    it("keeps the picture in front until the scene has drawn the statue, then shows the scene over it", async () => {
-      await comeAlive();
+  describe("switching to the scene", () => {
+    it("shows the canvas over the image only after the scene is ready", async () => {
+      await startScene();
       expect(canvas()!.classList.contains("live--on")).toBeFalse();
 
       options!.onReady();
@@ -288,29 +328,29 @@ describe("StatueComponent", () => {
       expect(picture()).not.toBeNull();
     });
 
-    it("tells the scene at once how far the page has scrolled and where the dust's ceiling is", async () => {
+    it("sends the initial scroll progress, dust ceiling and pause state", async () => {
       scrollY.and.returnValue(150);
 
-      await comeAlive();
+      await startScene();
 
-      expect(scene.setScroll).toHaveBeenCalledOnceWith(150 / reach(150));
+      expect(scene.setScroll).toHaveBeenCalledOnceWith(150 / exitScrollY(150));
       expect(scene.resize).toHaveBeenCalledOnceWith(ceiling());
       expect(scene.setPaused).toHaveBeenCalledOnceWith(false);
     });
   });
 
-  describe("falling back to the picture", () => {
-    it("takes the canvas away when the scene cannot be made", async () => {
-      make = () => Promise.reject(new Error("no WebGL after all"));
+  describe("falling back to the image", () => {
+    it("removes the canvas when the scene cannot be created", async () => {
+      createView = () => Promise.reject(new Error("no WebGL after all"));
 
-      await comeAlive();
+      await startScene();
 
       expect(canvas()).toBeNull();
       expect(picture()).not.toBeNull();
     });
 
-    it("takes the scene down and the canvas away when the scene says it is lost", async () => {
-      await comeAlive();
+    it("disposes the scene and removes the canvas when the scene is lost", async () => {
+      await startScene();
       options!.onReady();
       fixture.detectChanges();
 
@@ -322,8 +362,8 @@ describe("StatueComponent", () => {
       expect(picture()).not.toBeNull();
     });
 
-    it("stops listening once the scene is lost", async () => {
-      await comeAlive();
+    it("removes all listeners and observers once the scene is lost", async () => {
+      await startScene();
       options!.onLost();
       scene.setScroll.calls.reset();
       scene.setPointer.calls.reset();
@@ -331,32 +371,35 @@ describe("StatueComponent", () => {
 
       scrollTo(200);
       movePointer(10, 10);
-      hideTab(true);
+      setTabHidden(true);
 
       expect(scene.setScroll).not.toHaveBeenCalled();
       expect(scene.setPointer).not.toHaveBeenCalled();
       expect(scene.setPaused).not.toHaveBeenCalled();
-      expect(sight.disconnect).toHaveBeenCalled();
-      expect(sizes.disconnect).toHaveBeenCalled();
+      expect(intersectionObserver.disconnect).toHaveBeenCalled();
+      expect(resizeObserver.disconnect).toHaveBeenCalled();
     });
 
-    it("does not try again when a lost scene's statue comes back on screen", async () => {
-      await comeAlive();
+    it("does not retry when the host re-enters the viewport", async () => {
+      await startScene();
       options!.onLost();
 
-      see(false);
-      see(true);
+      setOnScreen(false);
+      setOnScreen(true);
 
       expect(factory).toHaveBeenCalledTimes(1);
     });
 
-    it("takes down a scene lost before it was handed over", async () => {
-      let hand!: (scene: HeroView) => void;
-      make = () => new Promise((resolve) => (hand = resolve));
-      await comeAlive();
+    it("disposes a scene that was lost before creation resolved", async () => {
+      let resolveView!: (scene: HeroView) => void;
+      createView = () =>
+        new Promise((resolve) => {
+          resolveView = resolve;
+        });
+      await startScene();
 
       options!.onLost();
-      hand(scene);
+      resolveView(scene);
       await flush();
 
       expect(scene.dispose).toHaveBeenCalledTimes(1);
@@ -364,10 +407,10 @@ describe("StatueComponent", () => {
     });
   });
 
-  describe("following the visitor", () => {
-    beforeEach(comeAlive);
+  describe("input", () => {
+    beforeEach(startScene);
 
-    it("reports the mouse from -1 at the window's left and top to 1 at its right and bottom", () => {
+    it("normalizes the mouse position to -1..1 across the window", () => {
       movePointer(0, 0);
       expect(scene.setPointer).toHaveBeenCalledWith(-1, -1);
 
@@ -378,79 +421,79 @@ describe("StatueComponent", () => {
       expect(scene.setPointer).toHaveBeenCalledWith(0, -0.5);
     });
 
-    it("leaves a finger or a pen out of it: a touch that scrolls must not swing the statue", () => {
+    it("ignores touch and pen pointer moves", () => {
       movePointer(0, 0, "touch");
       movePointer(40, 90, "pen");
 
       expect(scene.setPointer).not.toHaveBeenCalled();
     });
 
-    it("reports the scroll as a share of the way to where the statue's band has left the window", () => {
+    it("reports scroll as progress towards the host leaving the viewport", () => {
       scene.setScroll.calls.reset();
-      const whole = reach();
+      const exit = exitScrollY();
 
-      scrollTo(whole / 2);
+      scrollTo(exit / 2);
       expect(scene.setScroll).toHaveBeenCalledOnceWith(0.5);
 
-      scrollTo(whole * 3);
+      scrollTo(exit * 3);
       expect(scene.setScroll).toHaveBeenCalledWith(1);
     });
 
-    it("re-fits the scene when its canvas or its band changes size, with the dust kept below the band's top", () => {
+    it("refits the scene on canvas or host resize, keeping dust below the host's top", () => {
       scene.resize.calls.reset();
       scene.setScroll.calls.reset();
       scrollY.and.returnValue(100);
 
-      resized!([], sizes);
+      resizeCallback!([], resizeObserver);
 
-      expect(sizes.observe).toHaveBeenCalledWith(canvas()!);
-      expect(sizes.observe).toHaveBeenCalledWith(band());
+      expect(resizeObserver.observe).toHaveBeenCalledWith(canvas()!);
+      expect(resizeObserver.observe).toHaveBeenCalledWith(host());
       expect(scene.resize).toHaveBeenCalledOnceWith(ceiling());
-      expect(scene.setScroll).toHaveBeenCalledOnceWith(100 / reach(100));
+      expect(scene.setScroll).toHaveBeenCalledOnceWith(100 / exitScrollY(100));
     });
 
-    it("lays the picture out with the band's top a good way down it, so there is a ceiling to keep the dust under", () => {
+    it("lays the canvas out with the host's top partway down it", () => {
       expect(canvas()!.getBoundingClientRect().height).toBe(600);
       expect(ceiling()).toBeCloseTo(0.69 - 200 / 600, 3);
     });
   });
 
-  describe("resting", () => {
+  describe("pausing", () => {
     beforeEach(async () => {
-      await comeAlive();
+      await startScene();
       scene.setPaused.calls.reset();
     });
 
-    it("pauses the scene while the statue is off screen, and wakes it on return", () => {
-      see(false);
+    it("pauses while the host is off screen and resumes on return", () => {
+      setOnScreen(false);
       expect(scene.setPaused).toHaveBeenCalledOnceWith(true);
 
-      see(true);
+      setOnScreen(true);
       expect(scene.setPaused).toHaveBeenCalledWith(false);
     });
 
-    it("pauses the scene while the tab is hidden, and wakes it on return", () => {
-      hideTab(true);
+    it("pauses while the tab is hidden and resumes when it is shown", () => {
+      setTabHidden(true);
       expect(scene.setPaused).toHaveBeenCalledOnceWith(true);
 
-      hideTab(false);
+      setTabHidden(false);
       expect(scene.setPaused).toHaveBeenCalledWith(false);
     });
 
-    it("stays paused when the tab returns with the statue still scrolled away", () => {
-      see(false);
-      hideTab(true);
+    it("stays paused when the tab is shown while the host is off screen", () => {
+      setOnScreen(false);
+      setTabHidden(true);
       scene.setPaused.calls.reset();
 
-      hideTab(false);
+      setTabHidden(false);
 
       expect(scene.setPaused).toHaveBeenCalledOnceWith(true);
     });
   });
 
-  describe("when the page is left", () => {
-    it("takes the scene down and stops listening", async () => {
-      await comeAlive();
+  describe("on destroy", () => {
+    it("disposes the scene and removes listeners", async () => {
+      await startScene();
 
       fixture.destroy();
       scrollTo(300);
@@ -459,24 +502,27 @@ describe("StatueComponent", () => {
       expect(scene.dispose).toHaveBeenCalledTimes(1);
       expect(scene.setScroll).toHaveBeenCalledTimes(1);
       expect(scene.setPointer).not.toHaveBeenCalled();
-      expect(sight.disconnect).toHaveBeenCalled();
-      expect(sizes.disconnect).toHaveBeenCalled();
+      expect(intersectionObserver.disconnect).toHaveBeenCalled();
+      expect(resizeObserver.disconnect).toHaveBeenCalled();
     });
 
-    it("takes down a scene that arrives after the page has gone", async () => {
-      let hand!: (scene: HeroView) => void;
-      make = () => new Promise((resolve) => (hand = resolve));
-      await comeAlive();
+    it("disposes a scene that resolves after destroy", async () => {
+      let resolveView!: (scene: HeroView) => void;
+      createView = () =>
+        new Promise((resolve) => {
+          resolveView = resolve;
+        });
+      await startScene();
 
       fixture.destroy();
-      hand(scene);
+      resolveView(scene);
       await flush();
 
       expect(scene.dispose).toHaveBeenCalledTimes(1);
       expect(scene.setScroll).not.toHaveBeenCalled();
     });
 
-    it("no longer waits for the browser to fall idle", async () => {
+    it("cancels the pending idle callback", async () => {
       render();
       await fixture.whenStable();
 

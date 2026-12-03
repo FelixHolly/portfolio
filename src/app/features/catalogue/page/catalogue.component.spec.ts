@@ -16,23 +16,30 @@ describe("CatalogueComponent", () => {
   let place: PlaceService;
   let environment: FakeViewEnvironment;
   let glide: FakeScrollGlide;
-  /** What the router reports to the page; in the app its Scroll events come once a navigation has ended. */
+  /** Stands in for Router.events; in the app, Scroll events follow NavigationEnd. */
   let routerEvents: Subject<Event>;
 
   beforeEach(async () => {
     environment = new FakeViewEnvironment();
     glide = new FakeScrollGlide();
     routerEvents = new Subject();
-    // The page's own observer would move the place on its own schedule while a spec is setting it.
+    // A real observer would change the place while the specs set it
     spyOn(window, "IntersectionObserver").and.returnValue(
-      jasmine.createSpyObj<IntersectionObserver>("IntersectionObserver", ["observe", "unobserve", "disconnect"]),
+      jasmine.createSpyObj<IntersectionObserver>("IntersectionObserver", [
+        "observe",
+        "unobserve",
+        "disconnect",
+      ])
     );
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
         { provide: ViewEnvironment, useValue: environment },
         { provide: ScrollGlide, useValue: glide },
-        { provide: EmailService, useValue: jasmine.createSpyObj<EmailService>("EmailService", ["sendContactEmail"]) },
+        {
+          provide: EmailService,
+          useValue: jasmine.createSpyObj<EmailService>("EmailService", ["sendContactEmail"]),
+        },
       ],
     });
     spyOnProperty(TestBed.inject(Router), "events").and.returnValue(routerEvents);
@@ -44,8 +51,8 @@ describe("CatalogueComponent", () => {
 
   afterEach(() => fixture.destroy());
 
-  describe("the tab title", () => {
-    it("is the site's own at the entrance", () => {
+  describe("document title", () => {
+    it("uses the site title at the entrance", () => {
       expect(document.title).toBe(SITE_TITLE);
     });
 
@@ -57,7 +64,7 @@ describe("CatalogueComponent", () => {
     ];
 
     for (const [current, title] of rooms) {
-      it(`names the room once "${current}" is the place`, () => {
+      it(`uses the room title when the place is "${current}"`, () => {
         place.current.set(current);
         fixture.detectChanges();
 
@@ -65,14 +72,14 @@ describe("CatalogueComponent", () => {
       });
     }
 
-    it("names a work while the place is still the one the gallery left behind", () => {
+    it("uses the work title for a work place set by the gallery", () => {
       place.current.set("works/kuechenschelle");
       fixture.detectChanges();
 
       expect(document.title).toBe("Küchenschelle - Felix Hollndonner");
     });
 
-    it("returns to the site's own when the reader scrolls back up to the entrance", () => {
+    it("restores the site title when the user scrolls back to the entrance", () => {
       place.current.set("works");
       fixture.detectChanges();
       place.current.set("entrance");
@@ -81,7 +88,7 @@ describe("CatalogueComponent", () => {
       expect(document.title).toBe(SITE_TITLE);
     });
 
-    it("is the site's own again once the reader leaves for a page without a title", () => {
+    it("restores the site title on destroy", () => {
       place.current.set("correspondence");
       fixture.detectChanges();
       expect(document.title).toBe("Correspondence - Felix Hollndonner");
@@ -92,113 +99,118 @@ describe("CatalogueComponent", () => {
     });
   });
 
-  describe("following a link to a section", () => {
-    let walk: jasmine.Spy<FakeScrollGlide["to"]>;
+  describe("anchor navigation", () => {
+    let glideTo: jasmine.Spy<FakeScrollGlide["to"]>;
     let scrollTo: jasmine.Spy;
 
     beforeEach(() => {
-      walk = spyOn(glide, "to").and.callThrough();
+      glideTo = spyOn(glide, "to").and.callThrough();
       scrollTo = spyOn(window, "scrollTo");
     });
 
-    /** As the router does after a navigation; `position` is only set for Back and Forward. */
-    function led(anchor: string | null, position: [number, number] | null = null, scroll?: "manual"): void {
+    /** Emits a Scroll event as the router does; `position` is set only for Back and Forward. */
+    function emitScroll(
+      anchor: string | null,
+      position: [number, number] | null = null,
+      scroll?: "manual"
+    ): void {
       routerEvents.next(new Scroll(new NavigationEnd(1, "/", "/"), position, anchor, scroll));
     }
 
-    const anchored = (id: string) => document.getElementById(id)!;
-    const topOf = (id: string) => anchored(id).getBoundingClientRect().top + window.scrollY;
-    const marginOf = (id: string) => parseFloat(getComputedStyle(anchored(id)).scrollMarginTop);
+    const anchorElement = (id: string) => document.getElementById(id)!;
+    const topOf = (id: string) => anchorElement(id).getBoundingClientRect().top + window.scrollY;
+    const marginOf = (id: string) =>
+      parseFloat(getComputedStyle(anchorElement(id)).scrollMarginTop);
 
     for (const id of ["home", "about", "projects", "works", "visitors-book", "contact"]) {
-      it(`glides to "${id}" and rests with it clear of the fixed navbar, by the 5.5rem its stylesheet sets aside`, () => {
-        led(id);
+      it(`glides to "${id}", offset by its 5.5rem scroll margin`, () => {
+        emitScroll(id);
 
         expect(marginOf(id)).toBe(88);
-        expect(walk).toHaveBeenCalledTimes(1);
+        expect(glideTo).toHaveBeenCalledTimes(1);
         expect(glide.target).toBeCloseTo(topOf(id) - 88, 3);
         expect(scrollTo).withContext("a glide, not a jump").not.toHaveBeenCalled();
       });
     }
 
-    it("rests a work under the larger margin its own article asks for", () => {
-      led("works-kuechenschelle");
+    it("uses the larger scroll margin of a work article", () => {
+      emitScroll("works-kuechenschelle");
 
       expect(marginOf("works-kuechenschelle")).toBe(96);
       expect(glide.target).toBeCloseTo(topOf("works-kuechenschelle") - 96, 3);
     });
 
-    it("keeps aiming at the section while the page above it still grows", () => {
-      led("contact");
+    it("follows the target when content above it grows", () => {
+      emitScroll("contact");
       const before = glide.target!;
 
       const late = document.createElement("div");
       late.style.height = "240px";
-      anchored("about").before(late);
+      anchorElement("about").before(late);
 
       expect(glide.target).toBeCloseTo(before + 240, 3);
       late.remove();
     });
 
-    it("jumps there at once for a reader who asked for less motion", () => {
+    it("scrolls instantly with prefers-reduced-motion", () => {
       environment.reducedMotion = true;
 
-      led("contact");
+      emitScroll("contact");
 
-      expect(walk).not.toHaveBeenCalled();
+      expect(glideTo).not.toHaveBeenCalled();
       expect(scrollTo).toHaveBeenCalledTimes(1);
       expect(scrollTo.calls.mostRecent().args[0].behavior).toBe("instant");
       expect(scrollTo.calls.mostRecent().args[0].top).toBeCloseTo(topOf("contact") - 88, 3);
     });
 
-    it("leaves Back and Forward to the browser, which puts the page back where it was", () => {
-      led("contact", [0, 400]);
+    it("leaves scroll restoration on Back and Forward to the browser", () => {
+      emitScroll("contact", [0, 400]);
 
-      expect(walk).not.toHaveBeenCalled();
+      expect(glideTo).not.toHaveBeenCalled();
       expect(scrollTo).not.toHaveBeenCalled();
     });
 
-    it("gives a glide still under way up when the reader goes Back or Forward, or it would carry the page off again", () => {
-      led("contact");
+    it("cancels a running glide on popstate", () => {
+      emitScroll("contact");
 
       window.dispatchEvent(new PopStateEvent("popstate"));
 
       expect(glide.active).toBeFalse();
     });
 
-    it("stays put when a navigation names no anchor, one this page does not have, or asks the router not to scroll", () => {
-      led(null);
-      led("attic");
-      led("contact", null, "manual");
+    it("does not scroll without a known anchor, with manual scrolling or on NavigationEnd", () => {
+      emitScroll(null);
+      emitScroll("attic");
+      emitScroll("contact", null, "manual");
       routerEvents.next(new NavigationEnd(2, "/#contact", "/#contact"));
 
-      expect(walk).not.toHaveBeenCalled();
+      expect(glideTo).not.toHaveBeenCalled();
       expect(scrollTo).not.toHaveBeenCalled();
     });
 
-    it("leaves the glide under way alone when the same link is followed again, and sets off afresh once the reader has broken it off", async () => {
-      led("contact");
-      led("contact");
-      expect(walk).toHaveBeenCalledTimes(1);
+    it("keeps a running glide for a repeated link and restarts after an interruption", async () => {
+      emitScroll("contact");
+      emitScroll("contact");
+      expect(glideTo).toHaveBeenCalledTimes(1);
 
       await glide.interrupt();
-      led("contact");
+      emitScroll("contact");
 
-      expect(walk).toHaveBeenCalledTimes(2);
+      expect(glideTo).toHaveBeenCalledTimes(2);
     });
 
-    it("lets a second link take over from a glide still under way", () => {
-      led("contact");
+    it("replaces a running glide when a different link is followed", () => {
+      emitScroll("contact");
       const contact = glide.target!;
 
-      led("about");
+      emitScroll("about");
 
-      expect(walk).toHaveBeenCalledTimes(2);
+      expect(glideTo).toHaveBeenCalledTimes(2);
       expect(glide.target).toBeLessThan(contact);
     });
 
-    it("ends a glide still under way when the reader leaves the page, so it cannot scroll the next one", () => {
-      led("contact");
+    it("cancels a running glide on destroy", () => {
+      emitScroll("contact");
       expect(glide.active).toBeTrue();
 
       fixture.destroy();

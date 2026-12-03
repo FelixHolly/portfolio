@@ -2,7 +2,7 @@ import { booleanAttribute, ChangeDetectionStrategy, Component, input } from "@an
 import { NgOptimizedImage } from "@angular/common";
 import { WorkImage } from "../../core/content/work.model";
 
-/** A work's picture, or any other that brings at least its source and its description. */
+/** A work image, or any image with at least a source and alt text. */
 export type FramedImage = Pick<WorkImage, "src" | "alt"> & Partial<WorkImage>;
 
 @Component({
@@ -15,9 +15,9 @@ export type FramedImage = Pick<WorkImage, "src" | "alt"> & Partial<WorkImage>;
 })
 export class FramedImageComponent {
   readonly image = input.required<FramedImage>();
-  /** The picture's proportions as CSS `aspect-ratio`, where it is neither a screen nor a phone. */
+  /** CSS aspect-ratio override; defaults to the image's own `aspect`, then its orientation. */
   readonly aspect = input<string>();
-  /** Tones a photograph warm and muted with a soft dark edge, as the gallery's portrait shader does. */
+  /** Applies a warm, muted tone and a vignette that match the gallery's portrait shader. */
   readonly toned = input(false, { transform: booleanAttribute });
   readonly variant = input<"gilded" | "plain">("gilded");
   readonly sizes = input("(min-width: 1024px) 50vw, 100vw");

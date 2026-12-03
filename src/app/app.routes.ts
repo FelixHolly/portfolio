@@ -11,12 +11,15 @@ export const routes: Routes = [
   {
     path: "",
     pathMatch: "full",
-    loadChildren: () => import("./features/catalogue/catalogue.routes").then((m) => m.CATALOGUE_ROUTES),
+    loadChildren: () =>
+      import("./features/catalogue/catalogue.routes").then((m) => m.CATALOGUE_ROUTES),
   },
   {
     path: "privacy-policy",
     loadChildren: () =>
-      import("./features/privacy-policy/privacy-policy.routes").then((m) => m.PRIVACY_POLICY_ROUTES),
+      import("./features/privacy-policy/privacy-policy.routes").then(
+        (m) => m.PRIVACY_POLICY_ROUTES
+      ),
   },
   { path: "**", redirectTo: "" },
 ];

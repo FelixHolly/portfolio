@@ -13,7 +13,7 @@ import {
 } from "three";
 import { ShaderWarmup } from "./shader-warmup";
 
-// Drawn for real: what is pinned here is how three.js keys and reuses its shaders, which no fake would know.
+// Uses a real WebGL renderer, since the specs depend on how three.js caches and reuses programs.
 describe("ShaderWarmup", () => {
   const canDraw = !!document.createElement("canvas").getContext("webgl2");
   let renderer: WebGLRenderer;
@@ -21,7 +21,7 @@ describe("ShaderWarmup", () => {
   let camera: PerspectiveCamera;
   let light: SpotLight;
 
-  const shaders = () => renderer.info.programs?.length ?? 0;
+  const programCount = () => renderer.info.programs?.length ?? 0;
   const draw = () => renderer.render(scene, camera);
   const box = (material: MeshLambertMaterial | MeshStandardMaterial | MeshBasicMaterial, x = 0) => {
     const mesh = new Mesh(new BoxGeometry(), material);
@@ -30,15 +30,19 @@ describe("ShaderWarmup", () => {
     mesh.receiveShadow = true;
     return mesh;
   };
-  /** Compiles for the light with its shadow off, the way the scene does, and leaves the light as it was. */
-  const warmWithoutShadow = (root: Scene | Mesh = scene, warmup = new ShaderWarmup(renderer, scene, camera)) => {
+  /** Compiles with the light's shadow off, as the scene does, then turns the shadow back on. */
+  const warmWithoutShadow = (
+    root: Scene | Mesh = scene,
+    warmup = new ShaderWarmup(renderer, scene, camera)
+  ) => {
     light.castShadow = false;
     warmup.add(root);
     light.castShadow = true;
     return warmup;
   };
   const finish = async (warmup: ShaderWarmup) => {
-    for (let frame = 0; frame < 500 && !warmup.done(); frame++) await new Promise((resolve) => setTimeout(resolve, 5));
+    for (let frame = 0; frame < 500 && !warmup.advance(); frame++)
+      await new Promise((resolve) => setTimeout(resolve, 5));
   };
 
   beforeEach(() => {
@@ -58,7 +62,13 @@ describe("ShaderWarmup", () => {
     const floor = new Mesh(new PlaneGeometry(8, 8), new MeshStandardMaterial());
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
-    scene.add(light, light.target, floor, box(new MeshLambertMaterial(), -1), box(new MeshBasicMaterial(), 1));
+    scene.add(
+      light,
+      light.target,
+      floor,
+      box(new MeshLambertMaterial(), -1),
+      box(new MeshBasicMaterial(), 1)
+    );
     draw();
   });
 
@@ -67,51 +77,51 @@ describe("ShaderWarmup", () => {
     renderer?.forceContextLoss();
   });
 
-  it("shows why it is needed: dropping a shadow compiles every lit material again, on the spot", () => {
-    const before = shaders();
+  it("confirms that disabling a shadow recompiles every lit material on the next render", () => {
+    const before = programCount();
 
     light.castShadow = false;
     draw();
 
-    expect(shaders() - before).toBe(2);
+    expect(programCount() - before).toBe(2);
   });
 
   it("compiles a shader for each lit material and none for an unlit one", () => {
-    const before = shaders();
+    const before = programCount();
 
     warmWithoutShadow();
 
-    expect(shaders() - before).toBe(2);
+    expect(programCount() - before).toBe(2);
   });
 
-  it("goes on drawing with the shaders it had while the new ones are made", () => {
+  it("keeps rendering with the existing programs while the new ones compile", () => {
     warmWithoutShadow();
-    const afterWarmup = shaders();
+    const afterWarmup = programCount();
 
     draw();
 
-    expect(shaders()).toBe(afterWarmup);
+    expect(programCount()).toBe(afterWarmup);
   });
 
-  it("leaves the frame that drops the shadow nothing to compile", async () => {
+  it("leaves nothing to compile when the shadow is then disabled", async () => {
     const warmup = warmWithoutShadow();
     await finish(warmup);
-    const ready = shaders();
+    const ready = programCount();
 
     light.castShadow = false;
     draw();
 
-    expect(warmup.done()).toBeTrue();
-    expect(shaders()).toBe(ready);
+    expect(warmup.advance()).toBeTrue();
+    expect(programCount()).toBe(ready);
   });
 
-  it("readies no more than one shader a call", () => {
+  it("finishes at most one program per call", () => {
     const warmup = warmWithoutShadow();
 
-    expect(warmup.done()).toBeFalse();
+    expect(warmup.advance()).toBeFalse();
   });
 
-  it("compiles in one pass, with one stand-in for each lit material however many surfaces share it", () => {
+  it("compiles once, with one stand-in per lit material however many meshes share it", () => {
     const shared = new MeshLambertMaterial({ flatShading: true });
     scene.add(box(shared, -2), box(shared, 2));
     draw();
@@ -124,39 +134,39 @@ describe("ShaderWarmup", () => {
     expect(compile.calls.mostRecent().args[0].parent).toBeNull();
   });
 
-  it("takes in a part of the scene that arrives while it is still at work", async () => {
+  it("accepts objects added while a warmup is in progress", async () => {
     const warmup = warmWithoutShadow();
     const stone = new DataTexture(new Uint8Array([200, 180, 140, 255]), 1, 1);
     stone.needsUpdate = true;
     const statue = box(new MeshStandardMaterial({ map: stone }), 3);
     scene.add(statue);
     draw();
-    const before = shaders();
+    const before = programCount();
 
     warmWithoutShadow(statue, warmup);
-    expect(shaders() - before).toBe(1);
+    expect(programCount() - before).toBe(1);
 
     await finish(warmup);
-    const ready = shaders();
+    const ready = programCount();
     light.castShadow = false;
     draw();
 
-    expect(shaders()).toBe(ready);
+    expect(programCount()).toBe(ready);
   });
 
-  it("has nothing to wait for where nothing is lit", () => {
+  it("is done at once when nothing is lit", () => {
     const unlit = new Scene();
     unlit.add(box(new MeshBasicMaterial()));
-    const before = shaders();
+    const before = programCount();
     const warmup = new ShaderWarmup(renderer, scene, camera);
 
     warmup.add(unlit);
 
-    expect(warmup.done()).toBeTrue();
-    expect(shaders()).toBe(before);
+    expect(warmup.advance()).toBeTrue();
+    expect(programCount()).toBe(before);
   });
 
-  it("uploads nothing of its own", () => {
+  it("uploads no geometry or textures of its own", () => {
     const before = { ...renderer.info.memory };
 
     warmWithoutShadow();

@@ -8,7 +8,8 @@
   pointer-events: none;
 }
 
-/* The bar and the head of the menu share a height, so the menu's close button opens where the menu button was */
+/* The bar and the menu's title row share this height, so the close button appears where the menu
+   button was. */
 .bar-row {
   display: flex;
   align-items: center;
@@ -41,7 +42,8 @@
   display: none;
 }
 
-/* Too narrow for the name beside the two buttons: the initials stand in, and the name stays for screen readers */
+/* Too narrow for the full name beside the buttons: show the initials and keep the name for screen
+   readers. */
 @media (max-width: 22.49rem) {
   .wordmark {
     font-size: 1.5rem;
@@ -60,12 +62,12 @@
   }
 }
 
-/* The bar has the height for a full 44px target around the two letters */
+/* The bar is tall enough for a full 44px target around the CV link. */
 app-cv-link {
   --cv-target: 2.75rem;
 }
 
-/* A 44px target around a plaque kept as low as the outlined switch beside it */
+/* A 44px target around a plaque that stays as short as the view switch beside it. */
 .bar-write {
   display: inline-flex;
   align-items: center;
@@ -88,7 +90,7 @@ app-cv-link {
   }
 }
 
-/* Hidden in place, so nothing in the bar shifts as the letter scrolls into view */
+/* Hidden in place, so the rest of the bar does not shift when the contact section is current. */
 .bar-write--away {
   opacity: 0;
   visibility: hidden;
@@ -123,7 +125,7 @@ app-cv-link {
   overflow-y: auto;
   overscroll-behavior: contain;
 
-  /* Only while open: a closed dialog must keep the browser's own display: none */
+  /* Only while open: a closed dialog must keep the user agent's display: none. */
   &[open] {
     display: flex;
     flex-direction: column;
@@ -157,7 +159,8 @@ app-cv-link {
   }
 }
 
-/* Under a finger the bar is solid, like the strip Safari reads above it: a see-through bar would show that strip as a darker band */
+/* Opaque on touch devices: Safari colours the strip above from the bar, and a translucent bar
+   would leave that strip as a darker band. */
 @media (pointer: coarse) {
   header {
     background-color: #141417;

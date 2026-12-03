@@ -1,4 +1,13 @@
-import { booleanAttribute, ChangeDetectionStrategy, Component, computed, ElementRef, input, output, viewChild } from "@angular/core";
+import {
+  booleanAttribute,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  ElementRef,
+  input,
+  output,
+  viewChild,
+} from "@angular/core";
 
 @Component({
   selector: "app-tour-control",
@@ -11,17 +20,20 @@ export class TourControlComponent {
   private readonly toggle = viewChild.required<ElementRef<HTMLButtonElement>>("toggle");
 
   readonly paused = input.required<boolean>();
-  /** The stop the visitor stands at, counted from the entrance as none. */
-  readonly at = input.required<number>();
+  /** Index of the current stop; the entrance is 0. */
+  readonly currentStop = input.required<number>();
   readonly total = input.required<number>();
-  /** Stands clear of a notice the page shows along its foot, which would otherwise lie over the bar. */
+  /** Lifts the bar above a notice shown at the bottom of the viewport. */
   readonly raised = input(false, { transform: booleanAttribute });
   readonly toggled = output<void>();
   readonly stopped = output<void>();
 
-  protected readonly share = computed(() => (this.total() > 0 ? Math.min(this.at() / this.total(), 1) : 0));
+  protected readonly progress = computed(() => {
+    const total = this.total();
+    return total > 0 ? Math.min(this.currentStop() / total, 1) : 0;
+  });
 
-  /** Hands the keyboard to the bar as the tour sets off; the stop it is at is read out by the page's own announcement. */
+  /** Focuses the pause button. The current stop is announced by the gallery's live region. */
   focus(): void {
     this.toggle().nativeElement.focus({ preventScroll: true });
   }

@@ -6,6 +6,5 @@ import { RouterLink } from "@angular/router";
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [RouterLink],
   templateUrl: "./privacy-policy.component.html",
-  styleUrl: "./privacy-policy.component.scss",
 })
 export class PrivacyPolicyComponent {}

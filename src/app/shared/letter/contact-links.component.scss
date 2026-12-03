@@ -8,7 +8,7 @@ a {
     color: #c7a44a;
   }
 
-  /* A finger gets the full height; the padding of an inline link adds to its target, not to the line */
+  /* Taller touch target; vertical padding on an inline link does not change the line height. */
   @media (pointer: coarse) {
     padding-block: 0.85rem;
   }

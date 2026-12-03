@@ -16,9 +16,10 @@ describe("FloorPlanComponent", () => {
     show("entrance");
   });
 
-  const names = () => Array.from(element.querySelectorAll(".sr-only")).map((node) => node.textContent!.trim());
+  const names = () =>
+    Array.from(element.querySelectorAll(".sr-only")).map((node) => node.textContent!.trim());
 
-  it("draws one button per room, named for screen readers", () => {
+  it("renders one button per room with an accessible name", () => {
     expect(names()).toEqual([
       "Entrance",
       "Room I, The Developer",
@@ -34,10 +35,12 @@ describe("FloorPlanComponent", () => {
     ["works", 2, "Room II · The Works"],
     ["correspondence", 4, "Room IV · Correspondence"],
   ] as const) {
-    it(`marks ${room} as the visitor's location`, () => {
+    it(`marks ${room} as the current location`, () => {
       show(room);
 
-      const current = Array.from(element.querySelectorAll("button")).map((button) => button.getAttribute("aria-current"));
+      const current = Array.from(element.querySelectorAll("button")).map((button) =>
+        button.getAttribute("aria-current")
+      );
       expect(current.filter(Boolean)).toEqual(["location"]);
       expect(current[index]).toBe("location");
       expect(element.querySelector(".caption")?.textContent?.trim()).toBe(caption);
@@ -51,7 +54,7 @@ describe("FloorPlanComponent", () => {
     expect(element.querySelector(".caption")?.textContent?.trim()).toBe("Entrance");
   });
 
-  it("asks to visit the room whose button is pressed", () => {
+  it("emits visit with the id of the clicked room", () => {
     const visits: string[] = [];
     fixture.componentInstance.visit.subscribe((room) => visits.push(room));
 
@@ -61,7 +64,7 @@ describe("FloorPlanComponent", () => {
     expect(visits).toEqual(["visitors-book", "entrance"]);
   });
 
-  it("makes every room a target of at least 24 by 24 pixels", () => {
+  it("gives every room button a target of at least 24 by 24 pixels", () => {
     document.body.appendChild(element);
     for (const button of Array.from(element.querySelectorAll("button"))) {
       const box = button.getBoundingClientRect();

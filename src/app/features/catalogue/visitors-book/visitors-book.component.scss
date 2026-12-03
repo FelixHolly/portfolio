@@ -1,12 +1,19 @@
 $tracking: 0.22em;
 
-/* Matches the board that hangs behind the book in the gallery (nameBoardTexture) */
+/* Matches the company board in the gallery (nameBoardTexture). */
 .board {
   inline-size: fit-content;
   max-inline-size: 100%;
   margin: 0 auto 1rem;
   padding: 3px;
-  background: linear-gradient(135deg, #8f7534 0%, #c7a44a 28%, #6b5726 55%, #c7a44a 80%, #8f7534 100%);
+  background: linear-gradient(
+    135deg,
+    #8f7534 0%,
+    #c7a44a 28%,
+    #6b5726 55%,
+    #c7a44a 80%,
+    #8f7534 100%
+  );
   box-shadow: 0 18px 44px rgba(0, 0, 0, 0.5);
 }
 
@@ -30,7 +37,7 @@ $tracking: 0.22em;
     font-size: 1.125rem;
   }
 
-  /* Tracking trails each letter, the last one too: an equal indent keeps the line centred */
+  /* Letter spacing also follows the last letter; an equal indent keeps the line centred. */
   p {
     text-indent: $tracking;
   }
@@ -42,7 +49,7 @@ $tracking: 0.22em;
   margin-inline: auto;
 }
 
-/* The opening mark hangs in the margin, so every line of the quote starts on one edge */
+/* The opening quote mark hangs in its own column, so every line of the quote starts on one edge. */
 .entry {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -62,7 +69,7 @@ $tracking: 0.22em;
 
 .mark {
   grid-row: 1 / span 2;
-  /* The glyph sits high in its line box: a short box keeps it level with the first line */
+  /* The glyph sits high in its line box; a short box aligns it with the first line. */
   height: 1.5rem;
   font-size: 3rem;
   line-height: 1;
@@ -96,7 +103,7 @@ $tracking: 0.22em;
   color: #e8e5de;
 
   &::before {
-    content: '';
+    content: "";
     width: 1.5rem;
     height: 1px;
     background: #c7a44a;

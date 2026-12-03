@@ -17,14 +17,14 @@ describe("NotificationToastComponent", () => {
 
   afterEach(() => jasmine.clock().uninstall());
 
-  it("keeps a polite live region on the page and shows nothing until there is something to say", () => {
+  it("renders a polite live region and no toast initially", () => {
     const region = element.querySelector('[role="status"]')!;
 
     expect(region.getAttribute("aria-live")).toBe("polite");
     expect(element.querySelector(".toast")).toBeNull();
   });
 
-  it("shows an error with its title and message, marked as an error", () => {
+  it("renders an error toast with its title and message", () => {
     notifications.showError("Something broke", "Please reload the page.");
     fixture.detectChanges();
 
@@ -35,7 +35,7 @@ describe("NotificationToastComponent", () => {
     expect(toast.querySelector(".toast-icon")?.getAttribute("aria-hidden")).toBe("true");
   });
 
-  it("marks only errors and warnings; other notices keep the plain look", () => {
+  it("adds a modifier class only for errors and warnings", () => {
     notifications.showWarning("Careful", "Check this.");
     fixture.detectChanges();
     expect(element.querySelector(".toast")!.className).toBe("toast toast--warning");
@@ -45,7 +45,7 @@ describe("NotificationToastComponent", () => {
     expect(element.querySelector(".toast")!.className).toBe("toast");
   });
 
-  it("goes away from its named button", () => {
+  it("is dismissed by its labelled close button", () => {
     notifications.showError("Something broke", "Please reload the page.");
     fixture.detectChanges();
 
@@ -57,7 +57,7 @@ describe("NotificationToastComponent", () => {
     expect(element.querySelector(".toast")).toBeNull();
   });
 
-  it("goes away by itself, errors staying longer than other notices", () => {
+  it("dismisses itself automatically, errors later than other types", () => {
     notifications.showInfo("FYI", "Something happened.");
     fixture.detectChanges();
     jasmine.clock().tick(5001);

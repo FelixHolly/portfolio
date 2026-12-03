@@ -13,34 +13,43 @@ import {
 } from "three";
 import { ContributionYear } from "../contributions/contribution-year";
 import { Palette } from "./building";
+import { glslFloat } from "./daylight";
 import { letteredBoard } from "./exhibits";
-import { GLASS, panes, UNGLAZED } from "./glazing";
+import { PANE_COLORS, panes, UNGLAZED } from "./glazing";
 import { DOOR, END_WALL_X, END_WINDOW, WALL_THICKNESS } from "./layout";
 import { APRON } from "./rooms";
 import { leadedGlassTexture, paintLeadedGlass, plaqueTexture } from "./textures";
 
-const WALL = END_WALL_X - WALL_THICKNESS / 2;
-/** How far the leaded glass stands in front of the back of the window's recess, clear of the plain panes it covers. */
-const PROUD = 0.014;
+const END_WALL_FACE_X = END_WALL_X - WALL_THICKNESS / 2;
+/** Distance of the leaded glass in front of the back of the recess, clear of the plain panes. */
+const GLASS_OFFSET = 0.014;
 /**
- * The glass's light on the floor: how high above the horizon the daylight comes in (radians), how far it stands off
- * the floor, its strength at the foot of the window, and the share of that left where the top of the window falls.
+ * Window light on the floor: sun elevation (radians), height above the floor, strength at the
+ * window's foot, and the fraction of it left where the window's head falls.
  */
 export const WINDOW_LIGHT = { sun: 0.58, off: 0.006, strength: 0.27, far: 0.55 } as const;
-/** How much softer than the glass its light lies on the floor, in halvings of the picture, at its near end and its far end. */
-const SOFT = { near: 4.2, far: 5.2 } as const;
-/** The plaque on the apron under the sill, how far its middle stands off the wall, and the brightness it keeps in the window's shade: the room's title is set over it. */
+/** Texture LOD bias of the floor light at its near and far ends; each step halves the detail. */
+const LIGHT_BLUR_LOD = { near: 4.2, far: 5.2 } as const;
+/**
+ * Plaque on the apron below the sill: size, offset from the wall, and a reduced brightness, as it
+ * sits in the window's shade under the HTML room title.
+ */
 export const WINDOW_PLAQUE = { width: 0.9, height: 0.38, off: 0.022, shade: 0.45 } as const;
 
-/** The leaded glass inside the window's dark frame: where it stands along the building, half its width, and its foot and head. */
-export function glassPlace(): { x: number; halfWidth: number; foot: number; head: number } {
+/** Leaded glass inside the window frame: x position, half width, and bottom and top heights. */
+export function glassBounds(): { x: number; halfWidth: number; foot: number; head: number } {
   const { width, sill, recess, bar } = END_WINDOW;
-  return { x: WALL + recess - PROUD, halfWidth: width / 2 - bar, foot: sill + bar, head: DOOR.height - bar };
+  return {
+    x: END_WALL_FACE_X + recess - GLASS_OFFSET,
+    halfWidth: width / 2 - bar,
+    foot: sill + bar,
+    head: DOOR.height - bar,
+  };
 }
 
-/** How far along the building the light through the glass meets the floor: the window's foot falls at `near`, its head at `far`. */
+/** x positions where light through the glass meets the floor, from its foot (`near`) and head. */
 export function lightReach(): { near: number; far: number } {
-  const { x, foot, head } = glassPlace();
+  const { x, foot, head } = glassBounds();
   const run = 1 / Math.tan(WINDOW_LIGHT.sun);
   return { near: x - foot * run, far: x - head * run };
 }
@@ -56,19 +65,19 @@ const LIGHT_VERTEX = /* glsl */ `
   }
 `;
 
-const glsl = (value: number) => value.toFixed(3);
-
-// The glass's own picture, softer and fainter the further its light has travelled, with no edge of its own.
-// It thins out with the fog, as the painted light from above does.
+// Projects the glass texture, blurrier and fainter with distance from the window and soft at the
+// edges. It fades out with the fog like the other painted light.
 const LIGHT_FRAGMENT = /* glsl */ `
   #include <fog_pars_fragment>
   uniform sampler2D map;
   varying vec2 vUv;
   void main() {
-    vec3 glass = texture2D(map, vUv, mix(${glsl(SOFT.near)}, ${glsl(SOFT.far)}, vUv.y)).rgb;
+    float bias = mix(${glslFloat(LIGHT_BLUR_LOD.near)}, ${glslFloat(LIGHT_BLUR_LOD.far)}, vUv.y);
+    vec3 glass = texture2D(map, vUv, bias).rgb;
     float sides = smoothstep(0.0, 0.1, vUv.x) * smoothstep(0.0, 0.1, 1.0 - vUv.x);
     float ends = smoothstep(0.0, 0.08, vUv.y) * smoothstep(0.0, 0.16, 1.0 - vUv.y);
-    float light = ${glsl(WINDOW_LIGHT.strength)} * mix(1.0, ${glsl(WINDOW_LIGHT.far)}, vUv.y) * sides * ends;
+    float falloff = mix(1.0, ${glslFloat(WINDOW_LIGHT.far)}, vUv.y);
+    float light = ${glslFloat(WINDOW_LIGHT.strength)} * falloff * sides * ends;
     #ifdef USE_FOG
       light *= 1.0 - smoothstep(fogNear, fogFar, vFogDepth);
     #endif
@@ -77,80 +86,91 @@ const LIGHT_FRAGMENT = /* glsl */ `
   }
 `;
 
-/** The patch of floor the glass lights, carrying the glass's picture: the window's foot at its near end, its head at its far end. */
-function lightGeometry(): BufferGeometry {
-  const { halfWidth } = glassPlace();
+/** Floor patch lit through the glass: the window's foot maps to its near end, the head to far. */
+function buildFloorLightGeometry(): BufferGeometry {
+  const { halfWidth } = glassBounds();
   const { near, far } = lightReach();
   const y = WINDOW_LIGHT.off;
   const geometry = new BufferGeometry();
-  geometry.setAttribute("position", new Float32BufferAttribute([far, y, halfWidth, near, y, halfWidth, near, y, -halfWidth, far, y, -halfWidth], 3));
+  const positions = [
+    [far, y, halfWidth],
+    [near, y, halfWidth],
+    [near, y, -halfWidth],
+    [far, y, -halfWidth],
+  ];
+  geometry.setAttribute("position", new Float32BufferAttribute(positions.flat(), 3));
   geometry.setAttribute("uv", new Float32BufferAttribute([1, 1, 1, 0, 0, 0, 0, 1], 2));
   geometry.setIndex([0, 1, 2, 0, 2, 3]);
   return geometry;
 }
 
-/** The window's plaque, lettered like the plaques of Room I: it says in the scene what the page says in text. */
+/** Plaque below the window in the style of Room I's plaques; it repeats the HTML caption. */
 export function windowPlaque(total: number, palette: Palette): Group {
   const { width, height, off, shade } = WINDOW_PLAQUE;
   const lines = [`${total.toLocaleString("en-US")} contributions`, "One pane for each day"];
-  const plaque = letteredBoard(0, 0, width, height, plaqueTexture("My last year on GitHub", lines, lines.length, width / height), palette, shade);
-  plaque.position.set(WALL - off, (APRON.foot + APRON.head - APRON.margin) / 2, 0);
+  const texture = plaqueTexture("My last year on GitHub", lines, lines.length, width / height);
+  const plaque = letteredBoard(0, 0, width, height, texture, palette, shade);
+  plaque.position.set(END_WALL_FACE_X - off, (APRON.foot + APRON.head - APRON.margin) / 2, 0);
   plaque.rotation.y = -Math.PI / 2;
   plaque.name = "window-plaque";
   return plaque;
 }
 
-// The last room's window once the year is known: leaded glass over its plain panes, and the glass's colours
-// lying on the floor before it. Both are still; the light on the floor is the costly part and goes with the quality.
+/**
+ * Contribution-year glass for the end window, and its colored light on the floor. Both are
+ * static; the floor light is dropped on lower quality tiers.
+ */
 export class LeadedWindow {
   readonly objects: Object3D[];
-  private readonly picture = leadedGlassTexture();
+  private readonly glassTexture = leadedGlassTexture();
   private readonly glass: Mesh<PlaneGeometry, MeshBasicMaterial>;
   private readonly light: Mesh<BufferGeometry, ShaderMaterial>;
-  private glazed = false;
+  private isGlazed = false;
 
   constructor() {
-    const { x, halfWidth, foot, head } = glassPlace();
-    this.glass = new Mesh(new PlaneGeometry(halfWidth * 2, head - foot), new MeshBasicMaterial({ map: this.picture, toneMapped: false }));
+    const { x, halfWidth, foot, head } = glassBounds();
+    this.glass = new Mesh(
+      new PlaneGeometry(halfWidth * 2, head - foot),
+      new MeshBasicMaterial({ map: this.glassTexture, toneMapped: false })
+    );
     this.glass.position.set(x, (foot + head) / 2, 0);
     this.glass.rotation.y = -Math.PI / 2;
     this.glass.name = "leaded-glass";
 
     this.light = new Mesh(
-      lightGeometry(),
+      buildFloorLightGeometry(),
       new ShaderMaterial({
-        uniforms: { ...UniformsUtils.clone(UniformsLib.fog), map: { value: this.picture } },
+        uniforms: { ...UniformsUtils.clone(UniformsLib.fog), map: { value: this.glassTexture } },
         vertexShader: LIGHT_VERTEX,
         fragmentShader: LIGHT_FRAGMENT,
         transparent: true,
         blending: AdditiveBlending,
         depthWrite: false,
         fog: true,
-      }),
+      })
     );
-    // Over the painted light from above, under the furniture's own shadows
+    // After the daylight wash and before the furniture's contact shadows
     this.light.renderOrder = -0.4;
     this.light.name = "window-light";
 
-    // In the scene from the start, so their shaders are made with everyone else's, and unseen until there is a year to show
+    // Added up front so that their programs compile with the scene; hidden until a year is set
     this.glass.visible = false;
     this.light.visible = false;
     this.objects = [this.glass, this.light];
   }
 
-  glaze(year: ContributionYear): void {
-    // Once only: the picture's size is fixed with its first upload, and a second year could be of another length
-    if (this.glazed) return;
-    paintLeadedGlass(
-      this.picture,
-      panes(year).map((week) => week.map((level) => (level === null ? UNGLAZED : GLASS[level]))),
+  setYear(year: ContributionYear): void {
+    // Only once: the texture size is fixed on first upload, and another year may have more weeks
+    if (this.isGlazed) return;
+    const tints = panes(year).map((week) =>
+      week.map((level) => (level === null ? UNGLAZED : PANE_COLORS[level]))
     );
-    this.glazed = true;
+    paintLeadedGlass(this.glassTexture, tints);
+    this.isGlazed = true;
     this.glass.visible = true;
   }
 
-  /** `costly` is false once quality has stepped down. */
-  update(costly: boolean): void {
-    this.light.visible = this.glazed && costly;
+  update(allowsCostlyEffects: boolean): void {
+    this.light.visible = this.isGlazed && allowsCostlyEffects;
   }
 }

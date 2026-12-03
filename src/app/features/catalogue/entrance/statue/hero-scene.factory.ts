@@ -1,7 +1,7 @@
 import { InjectionToken } from "@angular/core";
 import { HeroSceneFactory } from "./scene/hero-view";
 
-/** Loads three.js and the statue's scene only when the entrance comes alive; tests swap in a fake. */
+/** Lazily imports three.js and creates the statue scene. Specs provide a fake instead. */
 export const HERO_SCENE_FACTORY = new InjectionToken<HeroSceneFactory>("HERO_SCENE_FACTORY", {
   providedIn: "root",
   factory: () => async (canvas, options) => {

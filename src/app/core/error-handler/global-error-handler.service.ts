@@ -1,13 +1,13 @@
 import { ErrorHandler, Injectable, inject } from "@angular/core";
 import { NotificationService } from "../notification/notification.service";
 
-interface Notice {
+interface ErrorNotice {
   title: string;
   message: string;
 }
 
-/** Checked in order: a failed lazy chunk also reads like a network error, so it is asked first. */
-const KNOWN: readonly (Notice & { matches: RegExp })[] = [
+/** Checked in order; chunk load errors also match the network pattern, so they come first. */
+const KNOWN_ERRORS: readonly (ErrorNotice & { matches: RegExp })[] = [
   {
     matches: /loading chunk|dynamically imported module|importing a module script failed/i,
     title: "Loading Error",
@@ -25,12 +25,11 @@ const KNOWN: readonly (Notice & { matches: RegExp })[] = [
   },
 ];
 
-const UNEXPECTED: Notice = {
+const UNEXPECTED_ERROR: ErrorNotice = {
   title: "Unexpected Error",
   message: "Something went wrong. Please try again or refresh the page.",
 };
 
-/** Logs every unhandled error and tells the visitor about it in plain words. */
 @Injectable()
 export class GlobalErrorHandler implements ErrorHandler {
   private readonly notifications = inject(NotificationService);
@@ -38,16 +37,17 @@ export class GlobalErrorHandler implements ErrorHandler {
   handleError(error: unknown): void {
     console.error("Global error caught:", error);
 
-    const text = describe(error);
-    const { title, message } = KNOWN.find((known) => known.matches.test(text)) ?? UNEXPECTED;
+    const text = errorText(error);
+    const { title, message } =
+      KNOWN_ERRORS.find((known) => known.matches.test(text)) ?? UNEXPECTED_ERROR;
     this.notifications.showError(title, message);
   }
 }
 
-/** Anything can be thrown: an Error, a string, or a plain object that only carries a message. */
-function describe(error: unknown): string {
+function errorText(error: unknown): string {
   if (typeof error === "string") return error;
   if (typeof error !== "object" || error === null) return "";
-  const { name, message } = error as { name?: unknown; message?: unknown };
+  const name = "name" in error ? error.name : undefined;
+  const message = "message" in error ? error.message : undefined;
   return [name, message].filter((part) => typeof part === "string").join(" ");
 }

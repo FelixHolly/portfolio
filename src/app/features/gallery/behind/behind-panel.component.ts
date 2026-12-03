@@ -1,13 +1,26 @@
 import { DecimalPipe } from "@angular/common";
-import { booleanAttribute, ChangeDetectionStrategy, Component, computed, DOCUMENT, inject, input, output, signal } from "@angular/core";
+import {
+  booleanAttribute,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DOCUMENT,
+  inject,
+  input,
+  output,
+  signal,
+} from "@angular/core";
 import { Room } from "../../../core/place/places";
 import { Readout } from "./frame-meter";
 import { notesFor } from "./technique-notes";
 
-/** From this width the panel has room beside the entrance's name and opens unasked. */
-const ROOMY = "(min-width: 1100px)";
+/** Viewport width from which the panel fits beside the entrance's name and starts expanded. */
+const WIDE_VIEWPORT_QUERY = "(min-width: 1100px)";
 
-/** The renderer's own numbers and a few notes on how the room is made. Plain text and no live region: it is read when asked for. */
+/**
+ * Render statistics and notes on how the current room is built. Deliberately not a live region:
+ * the numbers change every frame and are read only when the user navigates to them.
+ */
 @Component({
   selector: "app-behind-panel",
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -17,26 +30,27 @@ const ROOMY = "(min-width: 1100px)";
   host: { "[class.raised]": "raised()", "[class.low]": "room().id === 'entrance'" },
 })
 export class BehindPanelComponent {
-  /** Null until the scene has drawn its first frame for the panel. */
   readonly readout = input.required<Readout | null>();
   readonly room = input.required<Room>();
-  /** Keeps clear of the tour's bar where a notice has lifted it. */
+  /** Shortens the panel to stay clear of the tour bar when a notice has raised it. */
   readonly raised = input(false, { transform: booleanAttribute });
   readonly closed = output<void>();
 
-  protected readonly open = signal(inject(DOCUMENT).defaultView?.matchMedia(ROOMY).matches ?? false);
+  protected readonly isExpanded = signal(
+    inject(DOCUMENT).defaultView?.matchMedia(WIDE_VIEWPORT_QUERY).matches ?? false
+  );
   protected readonly notes = computed(() => notesFor(this.room().id));
-  protected readonly where = computed(() => {
+  protected readonly roomName = computed(() => {
     const { numeral, name } = this.room();
     return numeral ? `Room ${numeral}, ${name}` : name;
   });
-  protected readonly pulse = computed(() => {
+  protected readonly frameRate = computed(() => {
     const readout = this.readout();
     if (!readout) return "Waiting for a frame";
     return `${readout.frames} ${readout.frames === 1 ? "frame" : "frames"} a second`;
   });
 
-  protected fold(): void {
-    this.open.update((open) => !open);
+  protected toggleExpanded(): void {
+    this.isExpanded.update((expanded) => !expanded);
   }
 }

@@ -1,81 +1,109 @@
 # Felix Hollndonner: Portfolio
 
-My portfolio, built with **Angular** and **Tailwind CSS** and designed as a museum: Stone & Gold palette, gallery rooms with wall labels, a Viennese lion at the entrance, and the works hung in gilded frames.
+[![Deploy](https://github.com/FelixHolly/portfolio/actions/workflows/deploy.yml/badge.svg)](https://github.com/FelixHolly/portfolio/actions/workflows/deploy.yml)
 
-The site has two views of the same collection:
+Source of [felixhollndonner.com](https://felixhollndonner.com), a portfolio presented as a small
+museum that you walk through in the browser. Built with Angular, three.js and Tailwind CSS.
 
-- **The gallery**: a guided walk through a small 3D museum (Three.js). Scrolling, the arrow keys or the floor plan move the camera from stop to stop: the rotunda with the lion, then Rooms I to IV. It opens by default on desktop-sized screens with a mouse and WebGL.
-- **The catalogue**: a fast flat page with the same content. It opens on phones, with reduced motion or data saver, and whenever the visitor chooses it.
+[![The entrance of the gallery view](docs/screenshots/gallery-entrance.webp)](https://felixhollndonner.com)
 
-`?view=gallery` or `?view=catalogue` forces a view, and every stop has its own link, for example `/#works/kuechenschelle`. The design is described in `docs/superpowers/specs/2026-11-12-walkable-gallery-design.md`.
+## Two views of one collection
 
-[Live Site](https://felixhollndonner.com)
+- **Gallery**: a guided walk through a 3D museum. Scrolling, the arrow keys, the floor plan or
+  the guided tour move the camera from stop to stop. It is the default on desktop-sized screens
+  with a mouse and WebGL.
+- **Catalogue**: a flat, fast page with the same content. It is the default on phones, with
+  reduced motion or data saver enabled, and whenever WebGL is unavailable.
 
----
+`?view=gallery` and `?view=catalogue` force a view. Every stop has its own URL, for example
+`/#works/kuechenschelle`.
 
-## Tech Stack
+| A work in Room II | The same stop in the "Behind the wall" view |
+| --- | --- |
+| ![A framed work with its wall label](docs/screenshots/gallery-work.webp) | ![Wireframe view with render statistics](docs/screenshots/gallery-wireframe.webp) |
 
-- Angular 21 (zoneless)
-- Tailwind CSS
-- Three.js (gallery view, loaded on demand)
-- GitHub Pages (for deployment)
+## Engineering highlights
 
----
+- **Scroll-driven camera.** The page is an ordinary scrolling document. The scroll position is
+  mapped to a position on a fixed camera route, so native scrolling, keyboard navigation, URL
+  hashes and the browser's Back button all work.
+- **Accessible by construction.** Every stop is real HTML over the canvas, with headings, focus
+  management, a live region and full keyboard navigation. With reduced motion, the camera cuts
+  between stops instead of gliding.
+- **three.js stays out of the initial bundle.** The scene is lazy-loaded behind a small
+  interface (`GalleryView`); the initial download is about 90 kB compressed.
+- **Adaptive rendering.** The scene renders on demand, measures its frame times and steps down
+  through quality tiers on slow devices. If it still cannot keep up, the site offers the
+  catalogue instead.
+- **Typed content.** Both views render from the same typed content files in `core/content`.
+- **Tested.** About 1,900 unit specs run in headless Chrome with WebGL, including the scene code.
+  Linting, formatting and tests run in CI before every deploy.
 
-## Getting Started
+## Tech stack
 
-1. **Clone the repository**:
-   ```bash
-   git clone https://github.com/felixholly/treejs-portfolio.git
-   cd treejs-portfolio
-   ```
+- Angular 21 with zoneless change detection and signals
+- three.js for the gallery scene
+- Tailwind CSS and SCSS
+- Jasmine and Karma for unit tests
+- GitHub Actions and GitHub Pages for deployment
 
-2. **Install dependencies**:
-   ```bash
-   npm install
-   ```
+## Project structure
 
-3. **Start the dev server**:
-   ```bash
-   ng serve
-   ```
+```
+src/app/
+  core/       app-wide services, typed content and view selection
+  shared/     reusable components and utilities, independent of any feature
+  features/
+    gallery/         the 3D view: page component, scene, tour, sound
+    catalogue/       the flat view
+    privacy-policy/
+scripts/      build-time script that refreshes the GitHub contribution data
+```
 
-4. **Build for production**:
-   ```bash
-   npm run build
-   ```
+Features are lazy-loaded and do not import from each other.
 
-5. **Lint and test**:
-   ```bash
-   npm run lint
-   npm test -- --watch=false --browsers=ChromeHeadlessWebGL
-   ```
+## Development
 
----
+```bash
+npm install
+npm start          # dev server on http://localhost:4200
+npm run build      # production build in dist/
+```
+
+## Quality checks
+
+```bash
+npm run lint
+npm run format:check
+npm test -- --watch=false --browsers=ChromeHeadlessWebGL
+```
+
+The scene specs need WebGL, which the `ChromeHeadlessWebGL` launcher provides.
 
 ## Deployment
 
-This project uses [GitHub Actions](https://github.com/JamesIves/github-pages-deploy-action) to automatically deploy to GitHub Pages from the `main` branch. The workflow lints, tests and builds, then pushes the output to the `gh-pages` branch.
+Every push to `main` runs the workflow in `.github/workflows/deploy.yml`: lint, format check,
+test, build, then publish to the `gh-pages` branch. A weekly scheduled run refreshes the
+contribution data shown in the gallery.
 
-The site is served from the root of its own domain, so the base href stays `/` (set in `src/index.html`). A relative base href breaks any URL with a trailing slash or a nested path.
+The site is served from the root of its own domain, so the base href is `/`.
 
----
+## Credits
 
-## Assets & Attribution
-
-- **Löwe (Vienna lion statue)** by [noe-3d.at](https://sketchfab.com/3d-models/lowe-3396c1f61742469ea956b1320d22eb95), licensed under [Creative Commons CC0](https://creativecommons.org/publicdomain/zero/1.0/). The entrance image is rendered from this model.
-- **Boska** and **General Sans** by Indian Type Foundry, self-hosted under the [Fontshare free font licence](https://www.fontshare.com/licenses/itf-ffl).
-- **JetBrains Mono** by JetBrains, self-hosted under the [SIL Open Font License 1.1](https://github.com/JetBrains/JetBrainsMono/blob/master/OFL.txt).
-
----
+- Lion statue model ("Löwe") by
+  [noe-3d.at](https://sketchfab.com/3d-models/lowe-3396c1f61742469ea956b1320d22eb95),
+  [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
+- Boska and General Sans by Indian Type Foundry, under the
+  [Fontshare free font licence](https://www.fontshare.com/licenses/itf-ffl).
+- JetBrains Mono by JetBrains, under the
+  [SIL Open Font License 1.1](https://github.com/JetBrains/JetBrainsMono/blob/master/OFL.txt).
 
 ## License
 
-This project is for **personal portfolio use**. All code is © Felix Hollndonner.
-
----
+© Felix Hollndonner, all rights reserved. The repository is public for reference and is not
+licensed for reuse; see [LICENSE](LICENSE).
 
 ## Contact
 
-- [LinkedIn](https://www.linkedin.com/in/felixhollndonner/)
-- [GitHub](https://github.com/felixhollndonner)
+- [LinkedIn](https://www.linkedin.com/in/felix-hollndonner)
+- [GitHub](https://github.com/FelixHolly)

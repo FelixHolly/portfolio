@@ -34,7 +34,7 @@ export class LightboxComponent {
   });
 
   constructor() {
-    // Clicking the dimmed backdrop closes too; Escape and the close button cover the keyboard.
+    // A click on the backdrop targets the dialog itself, so it closes the dialog.
     afterNextRender(() => {
       const dialog = this.dialog().nativeElement;
       dialog.addEventListener("click", (event) => {
@@ -45,7 +45,7 @@ export class LightboxComponent {
 
   open(work: Work): void {
     this.work.set(work);
-    // Opening after the pictures are rendered lets the dialog put focus on its close button
+    // Opened after the images render, so showModal() can move focus to the close button.
     afterNextRender(() => this.dialog().nativeElement.showModal(), { injector: this.injector });
   }
 
@@ -53,7 +53,7 @@ export class LightboxComponent {
     this.dialog().nativeElement.close();
   }
 
-  forget(): void {
+  onClose(): void {
     this.work.set(null);
     this.closed.emit();
   }

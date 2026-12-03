@@ -1,8 +1,8 @@
 import { Color, Texture, Vector2 } from "three";
 import { hangPortrait, PORTRAIT_TONE, portraitMaterial } from "./portrait";
 
-describe("the portrait's toning", () => {
-  it("mutes the photograph without draining it, warms it, and darkens only towards its edge", () => {
+describe("PORTRAIT_TONE", () => {
+  it("keeps saturation, warmth and vignette within moderate ranges", () => {
     expect(PORTRAIT_TONE.saturation).toBeGreaterThan(0.4);
     expect(PORTRAIT_TONE.saturation).toBeLessThan(0.85);
     expect(PORTRAIT_TONE.warmth).toBeGreaterThan(0);
@@ -13,15 +13,15 @@ describe("the portrait's toning", () => {
     expect(PORTRAIT_TONE.edgeFrom).toBeLessThan(1);
   });
 
-  it("tints with a warm light: more red than green, more green than blue", () => {
+  it("uses a warm tint: more red than green, more green than blue", () => {
     const tint = new Color(PORTRAIT_TONE.tint);
 
     expect(tint.r).toBeGreaterThan(tint.g);
     expect(tint.g).toBeGreaterThan(tint.b);
   });
 
-  it("hangs no brighter than the works' pictures, so it sits in the room's light", () => {
-    // The works hang under a multiplier of 0xdedede, which is this much in linear light
+  it("is no brighter than the works' pictures", () => {
+    // Work pictures are tinted 0xdedede; this is that value in linear colour space
     const works = new Color(0xdedede).r;
 
     expect(PORTRAIT_TONE.level).toBeLessThanOrEqual(works + 0.01);
@@ -30,7 +30,7 @@ describe("the portrait's toning", () => {
 });
 
 describe("portraitMaterial", () => {
-  it("hands every toning value to its shader, and reads each of them there", () => {
+  it("passes every tone value to the shader as a declared uniform", () => {
     const material = portraitMaterial();
     const { saturation, warmth, level, edge, edgeFrom } = PORTRAIT_TONE;
 
@@ -41,12 +41,14 @@ describe("portraitMaterial", () => {
     expect(material.uniforms["edgeFrom"].value).toBe(edgeFrom);
     expect((material.uniforms["tint"].value as Color).getHex()).toBe(PORTRAIT_TONE.tint);
     for (const name of Object.keys(material.uniforms)) {
-      expect(material.vertexShader + material.fragmentShader).withContext(name).toContain(`${name};`);
+      expect(material.vertexShader + material.fragmentShader)
+        .withContext(name)
+        .toContain(`${name};`);
     }
     material.dispose();
   });
 
-  it("is a dark empty frame until its picture arrives", () => {
+  it("renders a dark placeholder until a texture is set", () => {
     const material = portraitMaterial();
 
     expect(material.uniforms["map"].value).toBeNull();
@@ -55,7 +57,7 @@ describe("portraitMaterial", () => {
     material.dispose();
   });
 
-  it("writes its colour for the screen, as the other pictures do", () => {
+  it("converts to the output colour space without tone mapping, like the other pictures", () => {
     const material = portraitMaterial();
 
     expect(material.fragmentShader).toContain("#include <colorspace_fragment>");
@@ -65,7 +67,7 @@ describe("portraitMaterial", () => {
 });
 
 describe("hangPortrait", () => {
-  it("shows the picture whole when it has the frame's proportions", () => {
+  it("shows the whole texture when its aspect matches the frame", () => {
     const material = portraitMaterial();
     const picture = new Texture();
 
@@ -78,7 +80,7 @@ describe("hangPortrait", () => {
     material.dispose();
   });
 
-  it("crops a wider photograph evenly from both sides", () => {
+  it("crops a wider texture equally on both sides", () => {
     const material = portraitMaterial();
 
     hangPortrait(material, new Texture(), 4 / 5, 1.6);
@@ -92,7 +94,7 @@ describe("hangPortrait", () => {
     material.dispose();
   });
 
-  it("crops a taller photograph from the bottom, keeping the head", () => {
+  it("crops a taller texture from the bottom, keeping the top", () => {
     const material = portraitMaterial();
 
     hangPortrait(material, new Texture(), 4 / 5, 0.4);

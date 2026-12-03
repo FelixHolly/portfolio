@@ -1,29 +1,40 @@
 import { AdditiveBlending, Vector3 } from "three";
-import { motePresence, MOTES, Motes, PaintedLight, SHAFT } from "./hero-atmosphere";
+import {
+  MOTE_FADE_OUT_S,
+  MOTE_IDLE_AFTER_S,
+  MOTES,
+  Motes,
+  PaintedLight,
+  SHAFT,
+  stepMoteOpacity,
+} from "./hero-atmosphere";
 
-const FRAME = 0.1;
+const FRAME_S = 0.1;
 
-describe("motePresence", () => {
-  /** The presence after `seconds` more of a visitor already idle for `idle` seconds, in frames. */
-  function after(presence: number, idle: number, seconds: number): number {
-    for (let passed = 0; passed < seconds - 1e-9; passed += FRAME) presence = motePresence(presence, (idle += FRAME), FRAME);
-    return presence;
+describe("stepMoteOpacity", () => {
+  /** Steps the opacity frame by frame for `seconds`, from `idleSeconds` after the last input. */
+  function opacityAfter(opacity: number, idleSeconds: number, seconds: number): number {
+    for (let elapsed = 0; elapsed < seconds - 1e-9; elapsed += FRAME_S) {
+      idleSeconds += FRAME_S;
+      opacity = stepMoteOpacity(opacity, idleSeconds, FRAME_S);
+    }
+    return opacity;
   }
 
-  it("wakes over a second and a half", () => {
-    expect(after(0, 0, 0.7)).toBeCloseTo(0.47, 1);
-    expect(after(0, 0, 1.6)).toBe(1);
+  it("fades in over 1.5 seconds", () => {
+    expect(opacityAfter(0, 0, 0.7)).toBeCloseTo(0.47, 1);
+    expect(opacityAfter(0, 0, 1.6)).toBe(1);
   });
 
-  it("stays whole for a minute without the visitor doing anything", () => {
-    expect(MOTES.idleAfter).toBe(60);
-    expect(after(1, 0, 59.8)).toBe(1);
+  it("stays fully visible for a minute without input", () => {
+    expect(MOTE_IDLE_AFTER_S).toBe(60);
+    expect(opacityAfter(1, 0, 59.8)).toBe(1);
   });
 
-  it("then settles over about four seconds, and stays settled", () => {
-    expect(after(1, 60, 2)).toBeCloseTo(0.5, 1);
-    expect(after(1, 60, 4.2)).toBe(0);
-    expect(after(0, 80, 5)).toBe(0);
+  it("then fades out over about four seconds and stays at 0", () => {
+    expect(opacityAfter(1, 60, 2)).toBeCloseTo(0.5, 1);
+    expect(opacityAfter(1, 60, 4.2)).toBe(0);
+    expect(opacityAfter(0, 80, 5)).toBe(0);
   });
 });
 
@@ -31,24 +42,26 @@ describe("Motes", () => {
   let motes: Motes;
 
   const uniform = (name: string) => motes.points.material.uniforms[name].value as number;
-  /** Lets `seconds` pass in frames; true if the dust still needed frames at the end. */
+  /** Updates frame by frame for `seconds`; returns whether the last update wanted more frames. */
   function run(seconds: number, level = 1): boolean {
-    let drifting = false;
-    for (let passed = 0; passed < seconds - 1e-9; passed += FRAME) drifting = motes.update(FRAME, level);
-    return drifting;
+    let needsFrames = false;
+    for (let elapsed = 0; elapsed < seconds - 1e-9; elapsed += FRAME_S) {
+      needsFrames = motes.update(FRAME_S, level);
+    }
+    return needsFrames;
   }
 
   beforeEach(() => (motes = new Motes()));
 
-  it("is light added to the picture, never something that hides the statue", () => {
+  it("uses additive blending without depth writes, one point per mote", () => {
     const { material } = motes.points;
 
     expect(material.blending).toBe(AdditiveBlending);
     expect(material.depthWrite).toBeFalse();
-    expect(motes.points.geometry.getAttribute("mote").count).toBe(MOTES.motes);
+    expect(motes.points.geometry.getAttribute("mote").count).toBe(MOTES.count);
   });
 
-  it("is not there before the first frame, then comes up gently", () => {
+  it("is hidden before the first update, then fades in", () => {
     expect(motes.points.visible).toBeFalse();
 
     expect(run(0.3)).toBeTrue();
@@ -59,46 +72,46 @@ describe("Motes", () => {
     expect(uniform("level")).toBe(1);
   });
 
-  it("is as bright as the statue is lit", () => {
+  it("scales its brightness with the statue's light level", () => {
     run(2);
 
-    motes.update(FRAME, 0.4);
+    motes.update(FRAME_S, 0.4);
 
     expect(uniform("level")).toBeCloseTo(0.4, 6);
   });
 
-  it("is not drawn on a statue gone dark, yet keeps asking for frames so that it is there when the light returns", () => {
+  it("hides at light level 0 but keeps requesting frames", () => {
     run(2);
 
-    expect(motes.update(FRAME, 0)).toBeTrue();
+    expect(motes.update(FRAME_S, 0)).toBeTrue();
     expect(motes.points.visible).toBeFalse();
   });
 
-  it("settles after a minute of stillness and asks for no more frames", () => {
-    expect(run(MOTES.idleAfter - 1)).toBeTrue();
+  it("fades out after a minute without input and stops requesting frames", () => {
+    expect(run(MOTE_IDLE_AFTER_S - 1)).toBeTrue();
 
-    expect(run(MOTES.settles + 2)).toBeFalse();
+    expect(run(MOTE_FADE_OUT_S + 2)).toBeFalse();
     expect(motes.points.visible).toBeFalse();
     expect(uniform("level")).toBe(0);
   });
 
-  it("stays awake for as long as the visitor keeps stirring, and wakes when they stir again", () => {
+  it("stays visible while input continues and fades back in on new input", () => {
     for (let minute = 0; minute < 3; minute++) {
       run(50);
-      motes.stir();
+      motes.resetIdleTime();
     }
     expect(run(1)).toBeTrue();
     expect(uniform("level")).toBe(1);
 
-    run(MOTES.idleAfter + MOTES.settles + 1);
+    run(MOTE_IDLE_AFTER_S + MOTE_FADE_OUT_S + 1);
     expect(motes.points.visible).toBeFalse();
 
-    motes.stir();
+    motes.resetIdleTime();
     expect(run(0.2)).toBeTrue();
     expect(motes.points.visible).toBeTrue();
   });
 
-  it("sinks through a column that ends above the plinth and begins above the statue's head", () => {
+  it("falls through a column from above the statue's head to above the plinth", () => {
     const top = motes.points.material.uniforms["top"].value as Vector3;
     const fall = motes.points.material.uniforms["fall"].value as Vector3;
 
@@ -107,7 +120,7 @@ describe("Motes", () => {
     expect(fall.y).toBeLessThan(0);
   });
 
-  it("keeps below the ceiling the page gives it, measured down the picture", () => {
+  it("converts the ceiling fraction to clip space", () => {
     expect(uniform("ceiling")).toBe(1);
 
     motes.setCeiling(0.25);
@@ -119,7 +132,7 @@ describe("Motes", () => {
 });
 
 describe("PaintedLight", () => {
-  it("paints a glow and a shaft, both dark until the statue is lit", () => {
+  it("creates an additive halo and shaft at zero strength", () => {
     const light = new PaintedLight();
 
     expect(light.objects.length).toBe(2);
@@ -130,9 +143,10 @@ describe("PaintedLight", () => {
     }
   });
 
-  it("follows the statue's light up and down", () => {
+  it("scales both strengths with the light level", () => {
     const light = new PaintedLight();
-    const strengths = () => light.objects.map(({ material }) => material.uniforms["strength"].value as number);
+    const strengths = () =>
+      light.objects.map(({ material }) => material.uniforms["strength"].value as number);
 
     light.setLevel(1);
     const [halo, shaft] = strengths();
@@ -146,7 +160,7 @@ describe("PaintedLight", () => {
     expect(strengths()).toEqual([0, 0]);
   });
 
-  it("hangs both behind the statue, facing the visitor, the shaft slanting in from their upper left", () => {
+  it("places both behind the statue facing the camera, with the shaft from the upper left", () => {
     const [halo, shaft] = new PaintedLight().objects;
     const facing = (object: typeof halo) => new Vector3(0, 0, 1).applyQuaternion(object.quaternion);
     const along = new Vector3(0, 1, 0).applyQuaternion(shaft.quaternion);

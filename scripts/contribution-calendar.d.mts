@@ -1,4 +1,4 @@
-/** The snapshot as it is written to public/assets/data/contributions.json. */
+/** Contribution data as stored in public/assets/data/contributions.json. */
 export interface Snapshot {
   from: string;
   to: string;
@@ -8,7 +8,7 @@ export interface Snapshot {
 
 export const QUERY: string;
 export function isLogin(value: unknown): value is string;
-export function loginFrom(source: string): string | null;
-export function reasonOf(error: unknown, token?: string): string;
-export function snapshotFrom(answer: unknown): Snapshot;
+export function extractGitHubLogin(source: string): string | null;
+export function formatFailureReason(error: unknown, token?: string): string;
+export function parseSnapshot(answer: unknown): Snapshot;
 export function serialise(snapshot: Snapshot): string;

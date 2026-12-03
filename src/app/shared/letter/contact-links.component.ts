@@ -1,9 +1,8 @@
 import { ChangeDetectionStrategy, Component, input } from "@angular/core";
 import { CorrespondenceLink } from "../../core/content/correspondence.content";
 
-/** The other ways to reach the owner, as one plain sentence beside the letter. */
 @Component({
-  selector: "app-letter-elsewhere",
+  selector: "app-contact-links",
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <p>
@@ -16,13 +15,16 @@ import { CorrespondenceLink } from "../../core/content/correspondence.content";
         @if (!$first) {
           <span>{{ $last ? " or " : ", " }}</span>
         }
-        <a [href]="link.href" target="_blank" rel="noopener noreferrer">{{ link.label }}<span class="sr-only"> (opens in a new tab)</span></a>
-      }.
+        <a [href]="link.href" target="_blank" rel="noopener noreferrer"
+          >{{ link.label }}<span class="sr-only"> (opens in a new tab)</span></a
+        >
+      }
+      <span>.</span>
     </p>
   `,
-  styleUrl: "./elsewhere.component.scss",
+  styleUrl: "./contact-links.component.scss",
 })
-export class ElsewhereComponent {
+export class ContactLinksComponent {
   readonly links = input.required<readonly CorrespondenceLink[]>();
   readonly cvHref = input<string | null>(null);
 }

@@ -1,10 +1,23 @@
-import { afterNextRender, ChangeDetectionStrategy, Component, DestroyRef, effect, inject, DOCUMENT } from "@angular/core";
-
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  DOCUMENT,
+  effect,
+  inject,
+} from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { Title } from "@angular/platform-browser";
 import { NavigationEnd, Router, Scroll } from "@angular/router";
 import { WorksService } from "../../../core/content/works.service";
-import { BASE_TITLE, catalogueAnchor, placeFromHash, ROOMS, titleFor } from "../../../core/place/places";
+import {
+  BASE_TITLE,
+  catalogueAnchor,
+  placeFromHash,
+  ROOMS,
+  titleFor,
+} from "../../../core/place/places";
 import { PlaceService } from "../../../core/place/place.service";
 import { ViewEnvironment } from "../../../core/view-mode/view-environment";
 import { ViewModeService } from "../../../core/view-mode/view-mode.service";
@@ -30,86 +43,101 @@ import { WorksComponent } from "../works/works.component";
     FooterComponent,
   ],
   templateUrl: "./catalogue.component.html",
-  // Where Back and Forward put the page, a glide still under way would carry it off again
+  // A running glide would override the scroll position the browser restores on Back and Forward
   host: { "(window:popstate)": "glide.cancel()" },
 })
 export class CatalogueComponent {
   protected readonly glide = inject(ScrollGlide);
+  private readonly document = inject(DOCUMENT);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly router = inject(Router);
+  private readonly title = inject(Title);
+  private readonly place = inject(PlaceService);
+  private readonly viewEnvironment = inject(ViewEnvironment);
+  private readonly works = inject(WorksService).works();
+  private readonly workSlugs = this.works.map((work) => work.slug);
+  /** Anchor of the running glide, so following the same link again does not restart it. */
+  private glideAnchor?: string;
 
   constructor() {
-    const place = inject(PlaceService);
-    const document = inject(DOCUMENT);
-    const destroyRef = inject(DestroyRef);
-    const router = inject(Router);
-    const title = inject(Title);
-    const glide = this.glide;
-    const environment = inject(ViewEnvironment);
-    const works = inject(WorksService).works();
-    const slugs = works.map((work) => work.slug);
-    const workTitles = Object.fromEntries(works.map((work) => [work.slug, work.title]));
     inject(ViewModeService).active.set("catalogue");
 
-    effect(() => title.setTitle(titleFor(place.current(), workTitles)));
-    // The privacy page sets no title of its own
-    destroyRef.onDestroy(() => title.setTitle(BASE_TITLE));
+    const workTitles = Object.fromEntries(this.works.map((work) => [work.slug, work.title]));
+    effect(() => this.title.setTitle(titleFor(this.place.current(), workTitles)));
+    // Other routes, such as the privacy policy, set no title of their own
+    this.destroyRef.onDestroy(() => this.title.setTitle(BASE_TITLE));
 
-    // A link shared from the gallery (#works/kuechenschelle) is led to the same place on this page.
-    const adoptHash = () => {
-      const hash = document.location.hash.slice(1);
-      const place = placeFromHash(hash, slugs);
-      const anchor = place ? catalogueAnchor(place) : null;
-      if (anchor && anchor !== hash && !document.getElementById(hash)) {
-        void router.navigate([], { fragment: anchor, replaceUrl: true, queryParamsHandling: "preserve" });
+    this.router.events.pipe(takeUntilDestroyed()).subscribe((event) => {
+      // Before NavigationEnd, the router's navigation to a typed-in hash would cancel the redirect
+      if (event instanceof NavigationEnd) {
+        this.redirectGalleryHash();
       }
-    };
-
-    let glidingTo: string | undefined;
-
-    // Each anchor's own CSS scroll margin is what clears the fixed navbar
-    const showAnchor = (id: string) => {
-      const window = document.defaultView;
-      const anchor = document.getElementById(id);
-      // A link followed a second time on the way asks for the glide already under way
-      if (!window || !anchor || (glide.active && id === glidingTo)) return;
-
-      const margin = parseFloat(window.getComputedStyle(anchor).scrollMarginTop) || 0;
-      const top = () => anchor.getBoundingClientRect().top + window.scrollY - margin;
-      if (environment.prefersReducedMotion()) {
-        window.scrollTo({ top: top(), behavior: "instant" });
-        return;
+      // Back and Forward carry a saved position, which the browser restores itself
+      if (
+        event instanceof Scroll &&
+        event.scrollBehavior !== "manual" &&
+        event.anchor &&
+        !event.position
+      ) {
+        this.scrollToAnchor(event.anchor);
       }
-      glidingTo = id;
-      void glide.to(top);
-    };
-
-    // The router settles a typed-in hash first; adopting it earlier would be cancelled by that navigation.
-    router.events.pipe(takeUntilDestroyed()).subscribe((event) => {
-      if (event instanceof NavigationEnd) adoptHash();
-      // Back and Forward carry a position instead, which the browser restores by itself
-      if (event instanceof Scroll && event.scrollBehavior !== "manual" && event.anchor && !event.position) showAnchor(event.anchor);
     });
-    destroyRef.onDestroy(() => glide.cancel());
+    this.destroyRef.onDestroy(() => this.glide.cancel());
 
     afterNextRender(() => {
-      document.getElementById("shell")?.remove();
-      adoptHash();
-
-      // A room is current while it crosses a band around the upper third of the viewport.
-      const observer = new IntersectionObserver(
-        (entries) => {
-          for (const entry of entries) {
-            const room = ROOMS.find((candidate) => candidate.catalogueId === entry.target.id);
-            if (entry.isIntersecting && room) place.current.set(room.id);
-          }
-        },
-        { rootMargin: "-35% 0px -55% 0px", threshold: 0 },
-      );
-
-      for (const room of ROOMS) {
-        const section = document.getElementById(room.catalogueId);
-        if (section) observer.observe(section);
-      }
-      destroyRef.onDestroy(() => observer.disconnect());
+      // The static placeholder from index.html is replaced by the rendered entrance
+      this.document.getElementById("shell")?.remove();
+      this.redirectGalleryHash();
+      this.trackCurrentRoom();
     });
+  }
+
+  private redirectGalleryHash(): void {
+    const hash = this.document.location.hash.slice(1);
+    const place = placeFromHash(hash, this.workSlugs);
+    const anchor = place ? catalogueAnchor(place) : null;
+    if (anchor && anchor !== hash && !this.document.getElementById(hash)) {
+      void this.router.navigate([], {
+        fragment: anchor,
+        replaceUrl: true,
+        queryParamsHandling: "preserve",
+      });
+    }
+  }
+
+  private scrollToAnchor(id: string): void {
+    const window = this.document.defaultView;
+    const anchor = this.document.getElementById(id);
+    if (!window || !anchor || (this.glide.active && id === this.glideAnchor)) return;
+
+    // The anchor's scroll-margin-top keeps it clear of the fixed navbar. The target is a function
+    // so the glide follows layout changes above the anchor.
+    const margin = parseFloat(window.getComputedStyle(anchor).scrollMarginTop) || 0;
+    const targetTop = () => anchor.getBoundingClientRect().top + window.scrollY - margin;
+    if (this.viewEnvironment.prefersReducedMotion()) {
+      window.scrollTo({ top: targetTop(), behavior: "instant" });
+      return;
+    }
+    this.glideAnchor = id;
+    void this.glide.to(targetTop);
+  }
+
+  /** Marks a room as current while it crosses the band from 35% to 45% of the viewport height. */
+  private trackCurrentRoom(): void {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          const room = ROOMS.find((candidate) => candidate.catalogueId === entry.target.id);
+          if (entry.isIntersecting && room) this.place.current.set(room.id);
+        }
+      },
+      { rootMargin: "-35% 0px -55% 0px", threshold: 0 }
+    );
+
+    for (const room of ROOMS) {
+      const section = this.document.getElementById(room.catalogueId);
+      if (section) observer.observe(section);
+    }
+    this.destroyRef.onDestroy(() => observer.disconnect());
   }
 }

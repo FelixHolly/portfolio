@@ -8,8 +8,8 @@ import { ROOMS } from "../../../core/place/places";
   styleUrl: "./floor-plan.component.scss",
 })
 export class FloorPlanComponent {
-  /** Id of the room the visitor is in. */
   readonly current = input.required<string>();
+  /** Emits the id of the room whose button was clicked. */
   readonly visit = output<string>();
 
   readonly rooms = ROOMS;

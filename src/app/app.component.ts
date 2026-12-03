@@ -9,7 +9,6 @@ import { ViewModeService } from "./core/view-mode/view-mode.service";
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [RouterOutlet, NotificationToastComponent, TorchComponent],
   templateUrl: "./app.component.html",
-  styleUrl: "./app.component.scss",
 })
 export class AppComponent {
   protected readonly viewMode = inject(ViewModeService);

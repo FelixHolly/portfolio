@@ -1,7 +1,7 @@
-/** Development values; production builds swap this file for environment.prod.ts (fileReplacements in angular.json). */
+/** Development settings; production builds replace this file with environment.prod.ts. */
 export const environment = {
   production: false,
-  // An EmailJS public key is meant to ship to the browser: it is rate-limited and bound to the domain
+  // EmailJS public keys are meant for client-side use; they are rate-limited and domain-bound.
   emailJs: {
     serviceId: "service_cvyf4pk",
     templateId: "template_1cbxfpl",

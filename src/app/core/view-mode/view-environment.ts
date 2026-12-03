@@ -1,19 +1,19 @@
-
 import { inject, Injectable, DOCUMENT } from "@angular/core";
 
 const STORAGE_KEY = "fh.view";
 
-interface ConnectionHint {
+/** Network Information API (`navigator.connection`), which lib.dom does not type. */
+interface NavigatorConnection {
   connection?: { saveData?: boolean };
 }
 
-/** Everything the view choice reads from the browser, behind one seam. */
+/** Browser capabilities and storage that the view mode choice depends on; replaced in specs. */
 @Injectable({ providedIn: "root" })
 export class ViewEnvironment {
   private readonly document = inject(DOCUMENT);
-  private readonly window = this.document.defaultView as (Window & typeof globalThis) | null;
+  private readonly window = this.document.defaultView;
 
-  /** Only asks whether the browser has WebGL at all; creating a context to be sure would delay the first paint. */
+  /** Checks only that the WebGL API exists; creating a context would delay the first paint. */
   hasWebGL(): boolean {
     return typeof this.window?.WebGLRenderingContext === "function";
   }
@@ -26,8 +26,9 @@ export class ViewEnvironment {
     return this.matches("(pointer: fine)");
   }
 
-  savesData(): boolean {
-    return (this.window?.navigator as (Navigator & ConnectionHint) | undefined)?.connection?.saveData === true;
+  prefersReducedData(): boolean {
+    const navigator = this.window?.navigator as (Navigator & NavigatorConnection) | undefined;
+    return navigator?.connection?.saveData === true;
   }
 
   viewport(): { width: number; height: number } {
@@ -46,7 +47,7 @@ export class ViewEnvironment {
     try {
       this.window?.localStorage.setItem(STORAGE_KEY, mode);
     } catch {
-      // Private browsing may refuse storage; the choice then lasts for this visit only.
+      // Storage can throw, e.g. in private browsing; the choice then lasts for the session only.
     }
   }
 

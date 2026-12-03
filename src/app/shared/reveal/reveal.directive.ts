@@ -1,21 +1,21 @@
 import { AfterViewInit, Directive, ElementRef, OnDestroy, inject, input } from "@angular/core";
 
 /**
- * The element rests faded and slightly lowered until it scrolls into view, then settles into place.
- * The transition lives in styles.scss (.reveal-init / .reveal-in), which also honours reduced motion.
+ * Fades and slides the element in when it scrolls into view. The transitions live in styles.scss
+ * (.reveal-init, .reveal-in), which also handles reduced motion.
  */
 @Directive({
   selector: "[appReveal]",
 })
 export class RevealDirective implements AfterViewInit, OnDestroy {
-  /** Transition delay in ms, for staggering pieces within one wall. */
+  /** Transition delay in milliseconds, for staggering neighbouring elements. */
   readonly revealDelay = input(0);
 
-  private readonly el = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
   private observer?: IntersectionObserver;
 
   ngAfterViewInit(): void {
-    const node = this.el.nativeElement;
+    const node = this.element.nativeElement;
     node.classList.add("reveal-init");
     if (this.revealDelay()) {
       node.style.transitionDelay = `${this.revealDelay()}ms`;
@@ -28,7 +28,7 @@ export class RevealDirective implements AfterViewInit, OnDestroy {
           this.observer?.disconnect();
         }
       },
-      { threshold: 0.12, rootMargin: "0px 0px -8% 0px" },
+      { threshold: 0.12, rootMargin: "0px 0px -8% 0px" }
     );
     this.observer.observe(node);
   }

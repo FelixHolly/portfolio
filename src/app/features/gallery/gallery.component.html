@@ -1,28 +1,49 @@
-<canvas #canvas class="scene" [class.scene--fading]="fading()" aria-hidden="true"></canvas>
+<canvas #canvas class="scene" [class.scene--fading]="isFading()" aria-hidden="true"></canvas>
 <div class="vignette" aria-hidden="true"></div>
-<app-room-title [room]="title.room()" [shown]="title.shown()" />
+<app-room-title [room]="roomTitle.room()" [shown]="roomTitle.shown()" />
 
 <a href="#main" class="skip-link" (click)="skipToMain($event)">Skip to main content</a>
-<!-- The narrowest phones: closer spacing, or the controls on the right run off the screen -->
-<header #hud class="hud max-[359.98px]:!gap-1 max-[359.98px]:!px-2">
-  <button type="button" class="wordmark justify-self-start" aria-label="Felix Hollndonner, back to the entrance" (click)="goTo(0, true)">
+<!-- Below 360px the spacing tightens so the controls on the right stay on screen. -->
+<header #header class="hud max-[359.98px]:!gap-1 max-[359.98px]:!px-2">
+  <button
+    type="button"
+    class="wordmark justify-self-start"
+    aria-label="Felix Hollndonner, back to the entrance"
+    (click)="goTo(0, true)"
+  >
     Felix Hollndonner
   </button>
-  <app-behind-switch class="behind-header" compact [pressed]="behind()" (toggled)="toggleBehind()" />
-  <app-floor-plan [current]="currentRoom().id" (visit)="visit($event)" />
+  <app-behind-switch
+    class="behind-header"
+    compact
+    [pressed]="isConstructionView()"
+    (toggled)="toggleConstructionView()"
+  />
+  <app-floor-plan [current]="currentRoom().id" (visit)="goToPlace($event)" />
   <div class="flex items-center gap-2 max-[359.98px]:gap-1 justify-self-end">
     <app-sound-switch />
     <app-cv-link />
-    @if (activeIndex() !== letter) {
-      <button type="button" class="to-letter max-[899px]:hidden inline-flex items-center min-h-8 px-2 font-mono text-xs uppercase tracking-[0.15em] whitespace-nowrap text-gold transition-colors hover:text-bone" (click)="goTo(letter, true)">Write to me</button>
+    @if (activeIndex() !== letterIndex) {
+      <button
+        type="button"
+        class="to-letter max-[899px]:hidden inline-flex items-center min-h-8 px-2 font-mono text-xs uppercase tracking-[0.15em] whitespace-nowrap text-gold transition-colors hover:text-bone"
+        (click)="goTo(letterIndex, true)"
+      >
+        Write to me
+      </button>
     }
     <app-view-switch compact />
   </div>
 </header>
 
-<!-- Here in the page's order, so the keyboard comes to it straight from the header that switched it on -->
-@if (behind()) {
-  <app-behind-panel [readout]="meter.shown()" [room]="currentRoom()" [raised]="slow()" (closed)="closeBehind()" />
+<!-- Placed right after the header so that it follows the switch that opens it in tab order. -->
+@if (isConstructionView()) {
+  <app-behind-panel
+    [readout]="meter.readout()"
+    [room]="currentRoom()"
+    [raised]="isSlow()"
+    (closed)="closeConstructionView()"
+  />
 }
 
 <main #main id="main" tabindex="-1">
@@ -30,43 +51,70 @@
     <section
       class="stop"
       [class.stop--entrance]="stop.kind === 'entrance'"
-      [class.stop--left]="stop.kind === 'entrance' && setOff()"
+      [class.stop--left]="stop.kind === 'entrance' && hasLeftEntrance()"
       [class.stop--hop]="stop.kind === 'work'"
       [class.stop--exit]="stop.kind === 'exit'"
-      [class.stop--active]="activeIndex() === index && !title.holdsLabels()"
+      [class.stop--active]="activeIndex() === index && !roomTitle.shouldHideLabels()"
       [attr.data-stop]="index"
     >
-      <!-- A label that holds the focus shows by itself, so a room's title overrules it outright -->
-      <div class="label" [class.label--letter]="stop.kind === 'correspondence'" [class.!opacity-0]="title.holdsLabels()" [class.!pointer-events-none]="title.holdsLabels()" data-label>
+      <!-- :focus-within shows a label, so hiding it behind the room title needs !important. -->
+      <div
+        class="label"
+        [class.label--letter]="stop.kind === 'correspondence'"
+        [class.!opacity-0]="roomTitle.shouldHideLabels()"
+        [class.!pointer-events-none]="roomTitle.shouldHideLabels()"
+        data-label
+      >
         @switch (stop.kind) {
           @case ("entrance") {
-            <!-- Wires cross the scene behind the name, which then needs a dark ground of its own, as the hint has -->
-            <div class="entrance-head" [class.px-6]="behind()" [class.bg-graphite]="behind()">
+            <!-- In the wireframe view the name needs a solid background to stay readable. -->
+            <div
+              class="entrance-head"
+              [class.px-6]="isConstructionView()"
+              [class.bg-graphite]="isConstructionView()"
+            >
               <p class="eyebrow eyebrow-entrance">Technical Lead, Full Stack</p>
-              <h1 class="font-display font-medium text-bone text-center leading-none text-5xl sm:text-6xl xl:text-8xl">
+              <h1
+                class="font-display font-medium text-bone text-center leading-none text-5xl sm:text-6xl xl:text-8xl"
+              >
                 Felix Hollndonner
               </h1>
             </div>
             <div class="entrance-foot">
-              <!-- On the narrowest phones the tour's plaque drops its arrow to share a row with the catalogue's: a third row would cover the statue -->
+              <!-- Below 360px the tour button drops its icon so the buttons fit on two rows. -->
               <div class="plaques max-[359.98px]:gap-x-3">
                 <button type="button" class="plaque" (click)="goTo(1, true)">
                   Enter the gallery
                   <app-icon-arrow-down />
                 </button>
-                @if (tourOffered) {
+                @if (isTourAvailable) {
                   <button type="button" class="view-switch tour-start gap-2" (click)="startTour()">
-                    <svg class="max-[359.98px]:hidden" viewBox="0 0 12 12" width="10" height="10" fill="currentColor" aria-hidden="true">
+                    <svg
+                      class="max-[359.98px]:hidden"
+                      viewBox="0 0 12 12"
+                      width="10"
+                      height="10"
+                      fill="currentColor"
+                      aria-hidden="true"
+                    >
                       <path d="M2.5 1v10l8-5z" />
                     </svg>
                     Take the tour
                   </button>
                 }
-                <!-- Another way of seeing the gallery, so it stands under the catalogue's switch; a phone has no row to spare for it here -->
-                <app-behind-switch class="behind-entrance mt-1.5 bg-graphite/95 !col-start-3 !row-start-2 !justify-self-start" [pressed]="behind()" (toggled)="toggleBehind()" />
+                <!-- Wide viewports only; phones have no room for a row below the view switch. -->
+                <app-behind-switch
+                  class="behind-entrance mt-1.5 bg-graphite/95 !col-start-3 !row-start-2 !justify-self-start"
+                  [pressed]="isConstructionView()"
+                  (toggled)="toggleConstructionView()"
+                />
                 <app-view-switch />
               </div>
-              <p class="hint font-mono text-[0.7rem] uppercase tracking-[0.2em] text-stone text-center">Scroll<span class="keys">, or use the arrow keys,</span> to walk through</p>
+              <p
+                class="hint font-mono text-[0.7rem] uppercase tracking-[0.2em] text-stone text-center"
+              >
+                Scroll<span class="keys">, or use the arrow keys,</span> to walk through
+              </p>
             </div>
           }
           @case ("developer") {
@@ -75,13 +123,18 @@
             @for (paragraph of developer.bio; track paragraph) {
               <p class="grid-subtext mt-3">{{ paragraph }}</p>
             }
-            <p class="mt-5 font-mono uppercase tracking-[0.2em] text-xs text-gold">{{ developer.location }}</p>
+            <p class="mt-5 font-mono uppercase tracking-[0.2em] text-xs text-gold">
+              {{ developer.location }}
+            </p>
             <p class="grid-subtext mt-2">{{ developer.viennaLine }}</p>
           }
           @case ("skills") {
             <h3 class="font-display text-2xl text-bone">{{ stop.title }}</h3>
-            <p class="grid-subtext mt-3">The tools behind the works in the next room, grouped by where they sit in an application.</p>
-            <!-- The wall carries the list, and the wall is a picture: this is the same list for those who cannot see it -->
+            <p class="grid-subtext mt-3">
+              The tools behind the works in the next room, grouped by where they sit in an
+              application.
+            </p>
+            <!-- The scene renders this list as wall plaques; this copy is for screen readers. -->
             <div class="sr-only">
               <ul>
                 @for (group of developer.skills; track group.area) {
@@ -107,7 +160,9 @@
                     <button type="button" (click)="goTo(target, true)">
                       <span class="font-display text-xl text-bone">{{ work.title }}</span>
                       <span class="sr-only">, </span>
-                      <span class="font-mono text-[0.65rem] uppercase tracking-[0.2em] text-gold">{{ kindLabel[work.kind] }}</span>
+                      <span class="font-mono text-[0.65rem] uppercase tracking-[0.2em] text-gold">{{
+                        kindLabel[work.kind]
+                      }}</span>
                     </button>
                   </li>
                 }
@@ -121,72 +176,113 @@
           }
           @case ("visitors-book") {
             <app-room-label numeral="III" title="Visitors' Book" />
-            @for (entry of entries; track entry.quote) {
+            @for (entry of visitorEntries; track entry.quote) {
               <figure class="entry">
-                <blockquote class="font-display italic text-lg text-bone leading-relaxed">{{ entry.quote }}</blockquote>
-                <figcaption class="mt-3 font-mono text-[0.65rem] uppercase tracking-[0.2em] text-stone">
+                <blockquote class="font-display italic text-lg text-bone leading-relaxed">
+                  {{ entry.quote }}
+                </blockquote>
+                <figcaption
+                  class="mt-3 font-mono text-[0.65rem] uppercase tracking-[0.2em] text-stone"
+                >
                   {{ entry.role }} · {{ entry.company }}
                 </figcaption>
               </figure>
             }
           }
           @case ("correspondence") {
-            <app-letter (posted)="letterPosted()" />
-            @if (contributions.year(); as glazed) {
-              <!-- On the same dark ground as the type round the sheet: the scene lies behind this too -->
-              <p class="window-note flex items-baseline gap-3 mt-3 pt-2 border-t border-gold/30 bg-graphite/[0.88] shadow-[0_0_2rem_1rem_rgb(20_20_23/0.88)] font-generalsans text-[0.8125rem] leading-normal text-stone-light">
+            <app-letter (posted)="onLetterSent()" />
+            @if (contributions.year(); as year) {
+              <!-- The scene shows behind this text, so it gets the form's dark backing. -->
+              <p
+                class="window-note flex items-baseline gap-3 mt-3 pt-2 border-t border-gold/30 bg-graphite/[0.88] shadow-[0_0_2rem_1rem_rgb(20_20_23/0.88)] font-generalsans text-[0.8125rem] leading-normal text-stone-light"
+              >
                 <svg class="shrink-0" viewBox="0 0 53 9" width="53" height="9" aria-hidden="true">
-                  @for (tint of glass; track tint) {
+                  @for (tint of glassTints; track tint) {
                     <rect [attr.x]="$index * 11" width="9" height="9" [attr.fill]="tint" />
                   }
                 </svg>
-                <span>The window at the end of this room is my last year on GitHub: {{ glazed.total | number }} contributions, one pane for each day, the busier the day the deeper the gold.</span>
+                <span
+                  >The window at the end of this room is my last year on GitHub:
+                  {{ year.total | number }} contributions, one pane for each day, the busier the day
+                  the deeper the gold.</span
+                >
               </p>
             }
           }
           @case ("exit") {
             <h3 class="font-display text-2xl text-bone">{{ stop.title }}</h3>
-            <p class="grid-subtext mt-3">{{ farewell }}</p>
+            <p class="grid-subtext mt-3">{{ exitText }}</p>
             @if (cvHref; as cv) {
-              <a #cvLink class="plaque mt-5 whitespace-nowrap max-sm:gap-2 max-sm:px-3 max-sm:text-[0.72rem] max-sm:tracking-[0.08em]" [href]="cv" download>
+              <a
+                #cvLink
+                class="plaque mt-5 whitespace-nowrap max-sm:gap-2 max-sm:px-3 max-sm:text-[0.72rem] max-sm:tracking-[0.08em]"
+                [href]="cv"
+                download
+              >
                 Download my CV (PDF)
                 <app-icon-download />
               </a>
             }
             <p class="mt-4 flex flex-wrap gap-x-6 gap-y-2 font-mono text-sm">
               @for (link of links; track link.href) {
-                <a class="inline-flex items-center gap-2 min-h-6 text-gold transition-colors hover:text-bone" [href]="link.href" target="_blank" rel="noopener noreferrer">
+                <a
+                  class="inline-flex items-center gap-2 min-h-6 text-gold transition-colors hover:text-bone"
+                  [href]="link.href"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
                   {{ link.label }}<span class="sr-only"> (opens in a new tab)</span>
                   <app-icon-arrow-out />
                 </a>
               }
             </p>
             <p class="mt-5 flex flex-wrap gap-3">
-              <button type="button" class="view-switch" (click)="goTo(0, true)">Back to the entrance</button>
-              <app-behind-switch [pressed]="behind()" (toggled)="toggleBehind()" />
+              <button type="button" class="view-switch" (click)="goTo(0, true)">
+                Back to the entrance
+              </button>
+              <app-behind-switch
+                [pressed]="isConstructionView()"
+                (toggled)="toggleConstructionView()"
+              />
             </p>
           }
         }
-        @if (stop.work || onward[index]) {
+        @if (stop.work || nextStopLabels[index]) {
           <div class="label-foot flex flex-wrap items-center justify-between gap-x-4 gap-y-2 mt-3">
             @if (stop.work; as work) {
-              <button type="button" class="view-switch" (click)="closerLook(work)">Closer look</button>
-              @if (work.slug === filmControlFor()) {
-                <button type="button" class="film-toggle inline-flex items-center gap-1.5 min-h-6 -my-1 font-mono text-[0.7rem] text-stone transition-colors hover:text-bone" (click)="toggleFilm()">
-                  <svg viewBox="0 0 12 12" width="10" height="10" fill="currentColor" aria-hidden="true">
-                    @if (filmPaused()) {
+              <button type="button" class="view-switch" (click)="openLightbox(work)">
+                Closer look
+              </button>
+              @if (work.slug === filmControlSlug()) {
+                <button
+                  type="button"
+                  class="film-toggle inline-flex items-center gap-1.5 min-h-6 -my-1 font-mono text-[0.7rem] text-stone transition-colors hover:text-bone"
+                  (click)="toggleFilm()"
+                >
+                  <svg
+                    viewBox="0 0 12 12"
+                    width="10"
+                    height="10"
+                    fill="currentColor"
+                    aria-hidden="true"
+                  >
+                    @if (isFilmPaused()) {
                       <path d="M2.5 1v10l8-5z" />
                     } @else {
                       <path d="M2 1h3v10H2zM7 1h3v10H7z" />
                     }
                   </svg>
-                  {{ filmPaused() ? "Play the film" : "Pause the film" }}
+                  {{ isFilmPaused() ? "Play the film" : "Pause the film" }}
                 </button>
               }
             }
-            @if (onward[index]; as next) {
-              <!-- The negative margin lets the 24px target reach into the space around it, so the row is only as tall as its text needs -->
-              <button type="button" class="onward inline-flex items-center gap-1.5 min-h-6 -my-1 ml-auto font-mono text-[0.7rem] text-right text-gold transition-colors hover:text-bone" (click)="goTo(index + 1, true)">
+            @if (nextStopLabels[index]; as next) {
+              <!-- The negative margin keeps a 24px target without making the row taller. -->
+              <button
+                type="button"
+                class="onward inline-flex items-center gap-1.5 min-h-6 -my-1 ml-auto font-mono text-[0.7rem] text-right text-gold transition-colors hover:text-bone"
+                (click)="goTo(index + 1, true)"
+              >
                 {{ next }}
                 <app-icon-arrow-down />
               </button>
@@ -198,30 +294,59 @@
   }
 </main>
 
-<!-- Laid over the end of the last stop, so the page ends where that stop's label rests -->
-<footer class="exit absolute inset-x-0 bottom-0 z-[1] px-5 pt-7 pb-3.5 bg-gradient-to-b from-graphite/0 to-graphite to-30%">
-  <p class="flex flex-wrap items-center justify-center gap-x-8 gap-y-1 font-mono text-sm text-stone">
-    <a routerLink="/privacy-policy" class="inline-flex items-center min-h-6 hover:text-gold transition-colors">Privacy Policy</a>
-    <span>© {{ year }} Felix Hollndonner</span>
+<!-- Overlaps the end of the last stop, so the page does not extend past that stop's label. -->
+<footer
+  class="exit absolute inset-x-0 bottom-0 z-[1] px-5 pt-7 pb-3.5 bg-gradient-to-b from-graphite/0 to-graphite to-30%"
+>
+  <p
+    class="flex flex-wrap items-center justify-center gap-x-8 gap-y-1 font-mono text-sm text-stone"
+  >
+    <a
+      routerLink="/privacy-policy"
+      class="inline-flex items-center min-h-6 hover:text-gold transition-colors"
+      >Privacy Policy</a
+    >
+    <span>© {{ currentYear }} Felix Hollndonner</span>
   </p>
 </footer>
 
 @if (tour.running()) {
-  <app-tour-control [raised]="slow()" [paused]="tour.paused()" [at]="activeIndex()" [total]="last" (toggled)="toggleTour()" (stopped)="tour.stop()" />
+  <app-tour-control
+    [raised]="isSlow()"
+    [paused]="tour.paused()"
+    [currentStop]="activeIndex()"
+    [total]="lastIndex"
+    (toggled)="toggleTour()"
+    (stopped)="tour.stop()"
+  />
 }
 
 <p class="sr-only" aria-live="polite">{{ announcement() }}</p>
 
-@if (slow()) {
+@if (isSlow()) {
   <div class="notice" role="status">
     <p>The gallery is running slowly on this device.</p>
     <app-view-switch />
-    <button type="button" class="inline-flex items-center justify-center w-8 h-8 text-stone hover:text-bone" (click)="slow.set(false)" aria-label="Dismiss this notice">
-      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+    <button
+      type="button"
+      class="inline-flex items-center justify-center w-8 h-8 text-stone hover:text-bone"
+      (click)="isSlow.set(false)"
+      aria-label="Dismiss this notice"
+    >
+      <svg
+        viewBox="0 0 24 24"
+        width="18"
+        height="18"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.5"
+        stroke-linecap="round"
+        aria-hidden="true"
+      >
         <path d="M6 18 18 6M6 6l12 12" />
       </svg>
     </button>
   </div>
 }
 
-<app-lightbox (closed)="lookedCloser()" />
+<app-lightbox (closed)="onLightboxClosed()" />

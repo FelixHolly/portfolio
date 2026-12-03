@@ -8,10 +8,10 @@ export interface Notification {
   type: NotificationType;
 }
 
-/** Errors stay up longer: they carry something the visitor has to act on. */
+/** Errors stay longer because users usually need to act on them. */
 const DISMISS_AFTER_MS = { error: 7000, other: 5000 } as const;
 
-/** One toast at a time for the whole application; a newer notice replaces the one on show. */
+/** App-wide toast state. One notification shows at a time; a new one replaces the current one. */
 @Injectable({
   providedIn: "root",
 })
@@ -22,7 +22,7 @@ export class NotificationService {
   readonly notification = this.current.asReadonly();
 
   showNotification(title: string, message: string, type: NotificationType = "info"): void {
-    // Without this the timer of the notice being replaced would take the new one down early
+    // Otherwise the replaced notification's timer would dismiss the new one early.
     clearTimeout(this.dismissTimer);
     this.current.set({ title, message, type });
     const duration = type === "error" ? DISMISS_AFTER_MS.error : DISMISS_AFTER_MS.other;

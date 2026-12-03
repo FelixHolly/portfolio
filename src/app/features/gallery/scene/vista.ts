@@ -1,22 +1,22 @@
 import { MathUtils } from "three";
-import { FIRST_WORK_STOP } from "./film";
+import { FIRST_WORK_STOP } from "./layout";
 
-/** The last stop, after the visitors' book and the letter: the look back along the axis to the statue. */
-export function exitStop(works: number): number {
-  return FIRST_WORK_STOP + works + 2;
+/** Index of the last stop, after the visitors' book and the desk: the view back along the axis. */
+export function exitStop(workCount: number): number {
+  return FIRST_WORK_STOP + workCount + 2;
 }
 
-/** How far the closing view has opened, 0 to 1, over the last stride of a route that ends at stop `exit`. */
+/** Blend towards the closing view, 0 to 1, over the segment that ends at stop `exit`. */
 export function vistaLevel(progress: number, exit: number): number {
   return MathUtils.smoothstep(progress, exit - 1, exit);
 }
 
-/** Every light in the hall has gone out by this many stops from it. */
+/** Distance from the hall, in stops, beyond which none of its lights change. */
 const HALL_REACH = 2;
 
 /**
- * The visitor's place on the route as the hall's own lights take it: looked back at from the exit, the hall is lit
- * as it is from the entrance. Up to the stop before the exit it is `progress` itself, or as far off as makes no difference.
+ * Progress value used to light the entrance hall. Near the exit it mirrors back towards 0, so the
+ * hall is lit as seen from the entrance; up to the stop before the exit it has no visible effect.
  */
 export function hallProgress(progress: number, exit: number): number {
   return Math.min(progress, Math.max(exit - progress, 0) * HALL_REACH);

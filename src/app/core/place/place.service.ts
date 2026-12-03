@@ -1,6 +1,6 @@
 import { Injectable, signal } from "@angular/core";
 
-/** Where the visitor currently is in the collection, shared by both views. */
+/** Current place id (see places.ts), shared by the gallery and catalogue views. */
 @Injectable({ providedIn: "root" })
 export class PlaceService {
   readonly current = signal("entrance");
