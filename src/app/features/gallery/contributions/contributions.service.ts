@@ -10,7 +10,7 @@ export class ContributionsService {
   private readonly snapshot = httpResource(() => SNAPSHOT_URL, { parse: readContributionYear });
 
   /** Null until the snapshot has loaded, and permanently if it is missing or invalid. */
-  readonly year = computed(() => (this.snapshot.hasValue() ? this.snapshot.value() : null) ?? null);
+  readonly year = computed(() => (this.snapshot.hasValue() ? this.snapshot.value() : null));
 
   /** The year for the scene, which reads it once. Resolves when loading succeeds or fails. */
   readonly settled = new Promise<ContributionYear | null>((resolve) => {

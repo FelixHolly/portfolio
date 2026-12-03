@@ -2,7 +2,7 @@
   <span id="works" class="anchor"></span>
   <app-room-label numeral="II" title="The Works" appReveal />
 
-  @for (commission of commissions(); track commission.work.slug) {
+  @for (commission of commissions; track commission.work.slug) {
     @let work = commission.work;
     <article class="commission" [id]="'works-' + work.slug">
       <app-wall-label placement="page" lead [work]="work">
@@ -63,7 +63,7 @@
   <div class="plinth-rule my-12 sm:my-24" appReveal></div>
 
   <div class="plain-frames">
-    @for (work of plainFramed(); track work.slug) {
+    @for (work of plainFramed; track work.slug) {
       @let isLandscape = work.images[0].orientation === "landscape";
       @let isStudy = work.kind === "study";
       <article

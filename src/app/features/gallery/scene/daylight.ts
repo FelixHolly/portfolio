@@ -262,7 +262,8 @@ const SHAFT_VERTEX = /* glsl */ `
   }
 `;
 
-const glslFloat = (value: number) => value.toFixed(3);
+/** Formats a number as a GLSL float literal with three decimals, for interpolation into shaders. */
+export const glslFloat = (value: number) => value.toFixed(3);
 
 // Analytic in-scattering: intersects the view ray with the cone and integrates 1 - r^2 / R^2
 // along the chord. The back face adds most, so the statue inside occludes it and keeps its darks.

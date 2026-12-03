@@ -13,6 +13,7 @@ import {
 } from "three";
 import { ContributionYear } from "../contributions/contribution-year";
 import { Palette } from "./building";
+import { glslFloat } from "./daylight";
 import { letteredBoard } from "./exhibits";
 import { PANE_COLORS, panes, UNGLAZED } from "./glazing";
 import { DOOR, END_WALL_X, END_WINDOW, WALL_THICKNESS } from "./layout";
@@ -63,8 +64,6 @@ const LIGHT_VERTEX = /* glsl */ `
     #include <fog_vertex>
   }
 `;
-
-const glslFloat = (value: number) => value.toFixed(3);
 
 // Projects the glass texture, blurrier and fainter with distance from the window and soft at the
 // edges. It fades out with the fog like the other painted light.
