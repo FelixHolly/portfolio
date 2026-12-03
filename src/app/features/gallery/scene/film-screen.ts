@@ -2,71 +2,73 @@ import { SRGBColorSpace, Texture, VideoTexture } from "three";
 import { FramedPicture, hang } from "./exhibits";
 import { coverFit } from "./textures";
 
-/** Nothing is created or fetched before the first `play`, so a visitor who never reaches the work pays nothing for its film. */
+/**
+ * Plays a work's film as a video texture in its picture frame. No video is created or fetched
+ * before the first `play`, so the film costs nothing until the user reaches it.
+ */
 export class FilmScreen {
   private video?: HTMLVideoElement;
   private texture?: VideoTexture;
   private still?: Texture;
-  private failed = false;
+  private hasFailed = false;
 
   constructor(
     readonly picture: FramedPicture["picture"],
     private readonly src: string,
-    private readonly aspect: number,
+    private readonly frameAspect: number,
     private readonly onChange: () => void,
-    private readonly onLost: () => void,
+    private readonly onLost: () => void
   ) {}
 
-  /** How long the scene has to keep drawing. */
-  get playing(): boolean {
-    return !!this.video && !this.failed && !this.video.paused;
+  get isPlaying(): boolean {
+    return !!this.video && !this.hasFailed && !this.video.paused;
   }
 
-  /** The still shows until the film's first frame, and again if the film fails. */
+  /** Shows `still` until the video's first frame, and again if the video fails. */
   hangStill(still: Texture): void {
     this.still = still;
     if (!this.texture) hang(this.picture, still);
   }
 
   play(): void {
-    if (this.failed) return;
-    this.video ??= this.open();
-    if (this.video?.paused) this.video.play().catch(this.onRefused);
+    if (this.hasFailed) return;
+    this.video ??= this.createVideo();
+    if (this.video?.paused) this.video.play().catch(this.onPlayRejected);
   }
 
-  /** The frame it stopped on stays in the frame. */
+  /** Pauses on the current frame, which stays visible. */
   pause(): void {
     this.video?.pause();
   }
 
   dispose(): void {
-    this.failed = true;
-    this.release();
+    this.hasFailed = true;
+    this.releaseVideo();
     this.still?.dispose();
   }
 
-  private open(): HTMLVideoElement | undefined {
+  private createVideo(): HTMLVideoElement | undefined {
     const video = document.createElement("video");
     if (!video.canPlayType("video/webm")) {
-      this.lose();
+      this.fail();
       return undefined;
     }
     video.muted = true;
     video.loop = true;
     video.playsInline = true;
     video.addEventListener("playing", this.onPlaying);
-    video.addEventListener("error", this.lose);
+    video.addEventListener("error", this.fail);
     video.src = this.src;
     return video;
   }
 
-  private release(): void {
+  private releaseVideo(): void {
     const video = this.video;
     if (video) {
       video.removeEventListener("playing", this.onPlaying);
-      video.removeEventListener("error", this.lose);
+      video.removeEventListener("error", this.fail);
       video.pause();
-      // Without this the browser keeps the download and the decoder alive
+      // Removing src and reloading makes the browser release the download and the decoder
       video.removeAttribute("src");
       video.load();
     }
@@ -76,26 +78,30 @@ export class FilmScreen {
 
   private readonly onPlaying = (): void => {
     const video = this.video;
-    if (!video || this.texture || this.failed) return;
+    if (!video || this.texture || this.hasFailed) return;
     this.texture = new VideoTexture(video);
     this.texture.colorSpace = SRGBColorSpace;
-    coverFit(this.texture, this.aspect, video.videoWidth / video.videoHeight);
+    coverFit(this.texture, this.frameAspect, video.videoWidth / video.videoHeight);
     hang(this.picture, this.texture);
     this.onChange();
   };
 
-  /** A pause cutting a start short is routine; any other refusal would otherwise be retried on every frame. */
-  private readonly onRefused = (reason: unknown): void => {
-    if (!(reason instanceof DOMException && reason.name === "AbortError")) this.lose();
+  // AbortError means a pause interrupted the start, which is expected. Other rejections are final,
+  // as retrying would call play() again on every frame.
+  private readonly onPlayRejected = (reason: unknown): void => {
+    const isAbort = reason instanceof DOMException && reason.name === "AbortError";
+    if (!isAbort) this.fail();
   };
 
-  private readonly lose = (): void => {
-    if (this.failed) return;
-    this.failed = true;
-    const shown = !!this.texture;
-    this.release();
-    if (shown && this.still) hang(this.picture, this.still);
-    else if (shown) {
+  private readonly fail = (): void => {
+    if (this.hasFailed) return;
+    this.hasFailed = true;
+    const wasShowingVideo = this.texture !== undefined;
+    this.releaseVideo();
+    // The video texture is disposed now, so the picture must stop referencing it
+    if (wasShowingVideo && this.still) {
+      hang(this.picture, this.still);
+    } else if (wasShowingVideo) {
       this.picture.material.map = null;
       this.picture.material.needsUpdate = true;
     }
