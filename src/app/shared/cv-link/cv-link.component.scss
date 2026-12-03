@@ -2,7 +2,7 @@ a {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
   text-transform: uppercase;
   white-space: nowrap;
   transition:
@@ -12,12 +12,12 @@ a {
 
 .cv-short {
   min-width: 1.5rem;
-  /* A header with room to spare sets a taller target */
+  /* Headers can set --cv-target for a taller hit area. */
   min-height: var(--cv-target, 2rem);
   padding-inline: 0.5rem;
   font-size: 0.75rem;
   letter-spacing: 0.15em;
-  /* Makes up for the space after the last letter, so the two sit in the middle of their target */
+  /* Offsets the letter spacing after the last letter, so the text stays centred. */
   text-indent: 0.15em;
   color: #c7a44a;
 

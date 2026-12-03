@@ -1,11 +1,11 @@
 export interface Room {
-  /** Place id of the room, also its stop in the gallery */
+  /** Place id of the room; also the id of its stop in the gallery. */
   id: string;
   numeral: "" | "I" | "II" | "III" | "IV";
   name: string;
-  /** The everyday word for the room, for navigation a visitor should not have to decode */
+  /** Plain navigation label, e.g. "About" for "The Developer". */
   plain: string;
-  /** Section id of the room on the flat catalogue page */
+  /** Section id of the room in the catalogue view. */
   catalogueId: string;
 }
 
@@ -13,26 +13,49 @@ export const ROOMS = [
   { id: "entrance", numeral: "", name: "Entrance", plain: "Home", catalogueId: "home" },
   { id: "developer", numeral: "I", name: "The Developer", plain: "About", catalogueId: "about" },
   { id: "works", numeral: "II", name: "The Works", plain: "Work", catalogueId: "projects" },
-  { id: "visitors-book", numeral: "III", name: "Visitors' Book", plain: "References", catalogueId: "visitors-book" },
-  { id: "correspondence", numeral: "IV", name: "Correspondence", plain: "Contact", catalogueId: "contact" },
+  {
+    id: "visitors-book",
+    numeral: "III",
+    name: "Visitors' Book",
+    plain: "References",
+    catalogueId: "visitors-book",
+  },
+  {
+    id: "correspondence",
+    numeral: "IV",
+    name: "Correspondence",
+    plain: "Contact",
+    catalogueId: "contact",
+  },
 ] as const satisfies readonly Room[];
 
-/** A stop inside a room that has an address and a tab title of its own. */
-export const SKILLS = { id: "developer/skills", room: "developer", name: "Skills" } as const;
-/** The last stop: the look back along the rooms, and the way out. */
-export const EXIT = { id: "correspondence/exit", room: "correspondence", name: "The Exit" } as const;
-const ALCOVES = [SKILLS, EXIT] as const;
+const ENTRANCE = ROOMS[0];
+const WORKS_ROOM = ROOMS[2];
 
-/** The tab title wherever no room or work names it; index.html carries the same text for the first paint. */
+/** Place inside Room I with its own URL hash and document title. */
+export const SKILLS = { id: "developer/skills", room: "developer", name: "Skills" } as const;
+/** Last stop of the gallery, inside Room IV, with its own URL hash and document title. */
+export const EXIT = {
+  id: "correspondence/exit",
+  room: "correspondence",
+  name: "The Exit",
+} as const;
+const NESTED_PLACES = [SKILLS, EXIT] as const;
+
+/** Document title for places without their own; must match the <title> in index.html. */
 export const BASE_TITLE = "Felix Hollndonner, Technical Lead and Full-Stack Developer";
 
-const WORK_PLACE = /^works[/-](.+)$/;
+const WORK_PLACE_PATTERN = /^works[/-](.+)$/;
 
+/** Place id of a work, e.g. "works/reloo". */
 export function workPlace(slug: string): string {
   return `works/${slug}`;
 }
 
-/** Resolves any hash either view has used (gallery stops, catalogue sections, old links) to a place id. */
+/**
+ * Resolves a URL hash from either view (stop id, catalogue section id or legacy link) to a place
+ * id. Returns null for unknown or malformed hashes.
+ */
 export function placeFromHash(hash: string, workSlugs: readonly string[]): string | null {
   let id: string;
   try {
@@ -43,30 +66,32 @@ export function placeFromHash(hash: string, workSlugs: readonly string[]): strin
 
   const room = ROOMS.find((candidate) => candidate.id === id || candidate.catalogueId === id);
   if (room) return room.id;
-  if (ALCOVES.some((alcove) => alcove.id === id)) return id;
+  if (NESTED_PLACES.some((nested) => nested.id === id)) return id;
 
-  const slug = WORK_PLACE.exec(id)?.[1];
+  const slug = WORK_PLACE_PATTERN.exec(id)?.[1];
   return slug && workSlugs.includes(slug) ? workPlace(slug) : null;
 }
 
+/** Returns the room that contains a place; unknown places resolve to the entrance. */
 export function roomOf(place: string): Room {
-  if (WORK_PLACE.test(place)) return ROOMS[2];
-  const id = ALCOVES.find((alcove) => alcove.id === place)?.room ?? place;
-  return ROOMS.find((room) => room.id === id) ?? ROOMS[0];
+  if (WORK_PLACE_PATTERN.test(place)) return WORKS_ROOM;
+  const id = NESTED_PLACES.find((nested) => nested.id === place)?.room ?? place;
+  return ROOMS.find((room) => room.id === id) ?? ENTRANCE;
 }
 
-/** `workTitles` is keyed by slug. A place or work it cannot name gets the site's own title rather than a guess. */
+/** Document title for a place. `workTitles` is keyed by slug; unknown places get BASE_TITLE. */
 export function titleFor(place: string, workTitles: Readonly<Record<string, string>>): string {
-  const slug = WORK_PLACE.exec(place)?.[1];
-  // Only a numbered room names the tab: the entrance stands for the whole site
+  const slug = WORK_PLACE_PATTERN.exec(place)?.[1];
+  // The entrance has no numeral and uses the site title.
   const room = ROOMS.find((candidate) => candidate.numeral && candidate.id === place);
-  const alcove = ALCOVES.find((candidate) => candidate.id === place);
-  const name = slug && Object.hasOwn(workTitles, slug) ? workTitles[slug] : (alcove?.name ?? room?.name);
+  const nested = NESTED_PLACES.find((candidate) => candidate.id === place);
+  const name =
+    slug && Object.hasOwn(workTitles, slug) ? workTitles[slug] : (nested?.name ?? room?.name);
   return name ? `${name} - Felix Hollndonner` : BASE_TITLE;
 }
 
-/** The anchor on the flat page that shows the same place. */
+/** Catalogue section id (URL fragment) that shows the given place. */
 export function catalogueAnchor(place: string): string {
-  const slug = WORK_PLACE.exec(place)?.[1];
+  const slug = WORK_PLACE_PATTERN.exec(place)?.[1];
   return slug ? `works-${slug}` : roomOf(place).catalogueId;
 }

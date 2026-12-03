@@ -1,23 +1,27 @@
-import { Box3, Group, Mesh, MeshStandardMaterial, Vector3 } from "three";
+import { Box3, Group, Mesh, MeshStandardMaterial, Object3D, Vector3 } from "three";
 import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 
-/** Multiplied into the scan's colours: warms the pale stone and leaves headroom for the key light. */
+/** Multiplied into the texture colours: warms the stone and leaves headroom for the key light. */
 const STONE_TINT = 0xcbb893;
+const TEXTURE_ANISOTROPY = 8;
 
-/** Where the statue stands: its height in metres, the point under the middle of its base, and its turn about the vertical. */
-export interface LionStand {
+/** Statue height in metres, the centre of its base, and its rotation about y in radians. */
+export interface LionPlacement {
   height: number;
   at: readonly [x: number, y: number, z: number];
   yaw: number;
 }
 
-/** Returns a function that cancels the load and frees the decoder. */
+/**
+ * Loads the Draco-compressed lion model and passes it to `onReady`, scaled and placed. Returns a
+ * function that cancels the load and disposes of the decoder.
+ */
 export function loadLion(
   assets: { dracoPath: string; lionModel: string },
-  stand: LionStand,
+  placement: LionPlacement,
   onReady: (lion: Group) => void,
-  onFail: () => void,
+  onFail: () => void
 ): () => void {
   const draco = new DRACOLoader();
   draco.setDecoderPath(assets.dracoPath);
@@ -29,36 +33,40 @@ export function loadLion(
     assets.lionModel,
     (gltf) => {
       if (cancelled) return;
-      const model = gltf.scene;
-      const bounds = new Box3().setFromObject(model);
-      const size = bounds.getSize(new Vector3());
-      const centre = bounds.getCenter(new Vector3());
-      model.position.set(-centre.x, -bounds.min.y, -centre.z);
-      model.traverse((child) => {
-        const mesh = child as Mesh<never, MeshStandardMaterial>;
-        if (!mesh.isMesh) return;
-        mesh.castShadow = true;
-        mesh.receiveShadow = true;
-        mesh.material.color.set(STONE_TINT);
-        if (mesh.material.map) mesh.material.map.anisotropy = 8;
-        if (mesh.material.normalMap) mesh.material.normalMap.anisotropy = 8;
-      });
-
-      const lion = new Group();
-      lion.add(model);
-      lion.scale.setScalar(stand.height / size.y);
-      lion.position.set(...stand.at);
-      lion.rotation.y = stand.yaw;
-      onReady(lion);
+      onReady(placeLion(gltf.scene, placement));
     },
     undefined,
     () => {
       if (!cancelled) onFail();
-    },
+    }
   );
 
   return () => {
     cancelled = true;
     draco.dispose();
   };
+}
+
+/** Centres the model on its base, applies the stone material settings and wraps it in a group. */
+function placeLion(model: Object3D, placement: LionPlacement): Group {
+  const bounds = new Box3().setFromObject(model);
+  const size = bounds.getSize(new Vector3());
+  const centre = bounds.getCenter(new Vector3());
+  model.position.set(-centre.x, -bounds.min.y, -centre.z);
+  model.traverse((child) => {
+    const mesh = child as Mesh<never, MeshStandardMaterial>;
+    if (!mesh.isMesh) return;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    mesh.material.color.set(STONE_TINT);
+    if (mesh.material.map) mesh.material.map.anisotropy = TEXTURE_ANISOTROPY;
+    if (mesh.material.normalMap) mesh.material.normalMap.anisotropy = TEXTURE_ANISOTROPY;
+  });
+
+  const lion = new Group();
+  lion.add(model);
+  lion.scale.setScalar(placement.height / size.y);
+  lion.position.set(...placement.at);
+  lion.rotation.y = placement.yaw;
+  return lion;
 }

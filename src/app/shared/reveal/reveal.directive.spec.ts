@@ -18,12 +18,19 @@ class HostComponent {
 
 describe("RevealDirective", () => {
   let fixture: ComponentFixture<HostComponent>;
-  let observers: { callback: IntersectionObserverCallback; observe: jasmine.Spy; disconnect: jasmine.Spy }[];
+  let observers: {
+    callback: IntersectionObserverCallback;
+    observe: jasmine.Spy;
+    disconnect: jasmine.Spy;
+  }[];
   const original = window.IntersectionObserver;
 
   const node = (id: string) => fixture.nativeElement.querySelector(`#${id}`) as HTMLElement;
   const intersect = (index: number, isIntersecting: boolean) =>
-    observers[index].callback([{ isIntersecting } as IntersectionObserverEntry], {} as IntersectionObserver);
+    observers[index].callback(
+      [{ isIntersecting } as IntersectionObserverEntry],
+      {} as IntersectionObserver
+    );
 
   beforeEach(() => {
     observers = [];
@@ -41,25 +48,25 @@ describe("RevealDirective", () => {
 
   afterEach(() => (window.IntersectionObserver = original));
 
-  it("rests each element in shadow and watches it", () => {
+  it("adds reveal-init and observes each element", () => {
     expect(node("plain").classList).toContain("reveal-init");
     expect(node("plain").classList).not.toContain("reveal-in");
     expect(observers[0].observe).toHaveBeenCalledOnceWith(node("plain"));
   });
 
-  it("delays only the element that asks for it", () => {
+  it("sets a transition delay only when revealDelay is given", () => {
     expect(node("plain").style.transitionDelay).toBe("");
     expect(node("late").style.transitionDelay).toBe("120ms");
   });
 
-  it("stays in shadow while out of view", () => {
+  it("does not reveal while out of view", () => {
     intersect(0, false);
 
     expect(node("plain").classList).not.toContain("reveal-in");
     expect(observers[0].disconnect).not.toHaveBeenCalled();
   });
 
-  it("reveals once in view and stops watching, leaving its neighbour alone", () => {
+  it("reveals an element in view and disconnects only its observer", () => {
     intersect(0, true);
 
     expect(node("plain").classList).toContain("reveal-in");
@@ -67,7 +74,7 @@ describe("RevealDirective", () => {
     expect(node("late").classList).not.toContain("reveal-in");
   });
 
-  it("stops watching when the element leaves the page", () => {
+  it("disconnects when the element is destroyed", () => {
     fixture.componentInstance.shown.set(false);
     fixture.detectChanges();
 

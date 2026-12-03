@@ -2,12 +2,12 @@
 @tailwind components;
 @tailwind utilities;
 
-/* For what the browser scrolls by itself, to a focused control or a fragment. The page's own glides set every step outright. */
+/* Native smooth scrolling for focus and fragments; ScrollGlide sets each step explicitly. */
 html {
   scroll-behavior: smooth;
 }
 
-/* Anchor targets stop below the fixed navbar so room labels stay visible */
+/* Keeps anchor targets clear of the fixed header. */
 section[id] {
   scroll-margin-top: 5.5rem;
 }
@@ -25,15 +25,13 @@ section[id] {
 
 body {
   background: #141417;
-  color: #E8E5DE;
-  font-family: 'General Sans', sans-serif;
+  color: #e8e5de;
+  font-family: "General Sans", sans-serif;
 }
 
-/* Wall grain: a faint plaster texture over the whole gallery. An inline
-   SVG noise tile at ~3% opacity, fixed so it reads as material rather
-   than pattern; pointer-events none keeps it purely visual. */
+/* Fixed SVG noise overlay at 3% opacity that gives the whole page a subtle texture. */
 body::before {
-  content: '';
+  content: "";
   position: fixed;
   inset: 0;
   z-index: 9999;
@@ -60,32 +58,30 @@ body::before {
   outline-offset: 2px;
 }
 
-/* Selected text is lit gold, like a highlight on the wall label */
 ::selection {
   background: rgba(199, 164, 74, 0.4);
   color: #e8e5de;
 }
 
-/* On the letter's paper, sheet and envelope alike, keep the ink readable under the highlight */
+/* Dark selected text on the light paper of the contact form and the envelope. */
 app-letter .sheet ::selection,
 app-letter-envelope ::selection {
   background: rgba(199, 164, 74, 0.45);
   color: #141417;
 }
 
-/* In the gallery the letter is type around a sheet, not a panel: its label's own shadow would outline a box that is not there */
+/* In the gallery the contact form has no panel, so the box shadow of its label is removed. */
 html.gallery-active .label--letter {
   box-shadow: none;
 }
 
-/* Global focus styles for accessibility */
 a:focus-visible,
 button:focus-visible,
 input:focus-visible,
 textarea:focus-visible,
 select:focus-visible,
 [tabindex]:focus-visible {
-  outline: 2px solid #C7A44A;
+  outline: 2px solid #c7a44a;
   outline-offset: 2px;
   border-radius: 4px;
 }
@@ -99,12 +95,11 @@ select:focus-visible,
     @apply sm:text-5xl text-4xl font-display font-medium text-bone;
   }
 
-  /* Stone & Gold identity utilities */
   .eyebrow {
     @apply font-mono uppercase tracking-[0.25em] text-xs sm:text-sm text-stone;
   }
 
-  /* Over the entrance the line stands on the lit hall, where stone alone would sink into the shaft of light */
+  /* Lighter variant for the entrance, where text-stone lacks contrast on the lit background. */
   .eyebrow-entrance {
     @apply text-stone-light;
   }
@@ -113,8 +108,7 @@ select:focus-visible,
     @apply h-px w-full bg-gradient-to-r from-transparent via-gold/70 to-transparent;
   }
 
-  /* Gallery wall label: each section opens like a museum room.
-     ROOM numeral (mono gold) -> Boska title -> short centered gold rule. */
+  /* Section heading: room numeral, display title and a short gold rule. */
   .room-label {
     @apply flex flex-col items-center text-center gap-3 mb-14;
   }
@@ -136,17 +130,18 @@ select:focus-visible,
   }
 
   .nav-li_a {
-    @apply relative inline-flex items-center min-h-8 font-mono text-sm uppercase tracking-[0.15em] text-stone transition-colors hover:text-gold;
+    @apply relative inline-flex items-center min-h-8 font-mono text-sm uppercase
+      tracking-[0.15em] text-stone transition-colors hover:text-gold;
   }
 
-  /* Wayfinding: the current section reads gold, and is marked for eyes that cannot
-     tell it by colour: a rule under the header's link, a note beside the menu's row */
+  /* The current section is gold plus a cue that does not rely on colour: an underline in the
+     header, a "You are here" note in the menu. */
   .nav-li_a.nav-active {
     @apply text-gold;
   }
 
   .nav-li_a.nav-active::after {
-    content: '';
+    content: "";
     @apply absolute left-0 right-[0.15em] bottom-0 h-px bg-gold;
   }
 
@@ -159,7 +154,8 @@ select:focus-visible,
   }
 
   .nav-ul--sheet .nav-li_a {
-    @apply flex justify-between min-h-14 font-display text-2xl normal-case tracking-normal text-bone hover:text-gold;
+    @apply flex justify-between min-h-14 font-display text-2xl normal-case tracking-normal
+      text-bone hover:text-gold;
   }
 
   .nav-ul--sheet .nav-li_a.nav-active {
@@ -178,7 +174,7 @@ select:focus-visible,
     overflow: hidden;
   }
 
-  /* A link to a section hands focus to its heading so reading carries on there; a heading is not a control, so it shows no ring */
+  /* Section links move focus to the heading; headings are not controls, so no focus ring. */
   main :is(h1, h2)[tabindex="-1"]:focus-visible {
     outline: none !important;
   }
@@ -187,14 +183,14 @@ select:focus-visible,
     @apply text-stone text-base font-generalsans;
   }
 
-  /*  footer */
   .social-icon {
-    @apply w-12 h-12 rounded-full flex justify-center items-center bg-graphite-800 border border-graphite-700 transition-colors hover:border-gold;
+    @apply w-12 h-12 rounded-full flex justify-center items-center bg-graphite-800 border
+      border-graphite-700 transition-colors hover:border-gold;
   }
 }
 
-/* Spotlight reveal (see RevealDirective): pieces rest in shadow and settle
-   into place when scrolled into view. Gold rules draw in alongside. */
+/* RevealDirective: elements fade and slide in when scrolled into view; gold rules grow from the
+   centre. */
 .reveal-init {
   opacity: 0;
   transform: translateY(26px);
@@ -231,32 +227,31 @@ select:focus-visible,
   }
 }
 
-/* Switch between the walkable gallery and the flat catalogue */
 .view-switch {
-  @apply inline-flex items-center min-h-8 px-3 font-mono text-xs uppercase tracking-[0.15em] whitespace-nowrap text-gold border border-gold/50 rounded-sm transition-colors hover:bg-gold/10 hover:text-bone max-sm:px-2 max-sm:text-[0.65rem] max-sm:tracking-[0.08em];
+  @apply inline-flex items-center min-h-8 px-3 font-mono text-xs uppercase tracking-[0.15em]
+    whitespace-nowrap text-gold border border-gold/50 rounded-sm transition-colors
+    hover:bg-gold/10 hover:text-bone max-sm:px-2 max-sm:text-[0.65rem] max-sm:tracking-[0.08em];
 }
 
-/* The gallery's solid gold buttons: enter, and back to the entrance */
 .plaque {
-  @apply inline-flex items-center gap-2.5 min-h-11 px-6 bg-gold rounded-sm text-graphite font-mono text-[0.8rem] font-medium uppercase tracking-[0.15em] transition-colors hover:bg-bone;
+  @apply inline-flex items-center gap-2.5 min-h-11 px-6 bg-gold rounded-sm text-graphite font-mono
+    text-[0.8rem] font-medium uppercase tracking-[0.15em] transition-colors hover:bg-bone;
 }
 
-/* While the gallery is on screen, scrolling settles gently on each stop's label */
 html.gallery-active {
+  /* Scrolling settles on each stop's label. */
   scroll-snap-type: y proximity;
+  /* Keeps focused elements clear of the fixed header when tabbing backwards. */
+  scroll-padding-top: 5.25rem;
 }
 
-/* The page's foot is a resting place too, or the last label's snap pulls the visitor back up from it */
+/* A snap point at the footer; without it the last label's snap pulls the scroll back up. */
 html.gallery-active footer {
   scroll-snap-align: end;
 }
 
-/* Tabbing backwards must not park the focused control under the gallery's fixed header */
-html.gallery-active {
-  scroll-padding-top: 5.25rem;
-}
-
-/* The bar index.html keeps for Safari's status bar: taller than the 10px Safari ignores, lower than anything a header paints, and over every header so it is the one found */
+/* Bar that iOS Safari samples for the status bar colour (see index.html). Safari ignores bars under
+   10px; the z-index puts it above every header so Safari picks this one. */
 .top-edge {
   display: none;
 
@@ -271,7 +266,7 @@ html.gallery-active {
   }
 }
 
-/* The static entrance in index.html: same place and type as the real one, so the swap is invisible */
+/* Static entrance heading in index.html; matches the app's entrance so the swap is seamless. */
 .shell {
   position: absolute;
   inset: 0 0 auto;
@@ -292,12 +287,12 @@ html.gallery-active {
   }
 }
 
-/* Walking with the keys moves focus to the stop's heading for screen readers; a heading is not a control, so it shows no ring */
+/* Keyboard navigation in the gallery focuses each stop's heading; headings show no focus ring. */
 html.gallery-active main :is(h1, h2, h3)[tabindex="-1"]:focus-visible {
   outline: none !important;
 }
 
-/* A reading column of about 68 characters: ch counts in zeros, and General Sans' zero is wider than its average letter */
+/* About 68 characters per line: 1ch is the width of "0", which is wider than the average letter. */
 :root {
   --measure: 52ch;
 }

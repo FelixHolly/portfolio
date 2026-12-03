@@ -11,7 +11,7 @@ describe("ElsewhereComponent", () => {
     { label: "Mastodon", href: "https://example.com/toot" },
   ];
 
-  function sentence(links: CorrespondenceLink[], cvHref: string | null = null): string {
+  function renderSentence(links: CorrespondenceLink[], cvHref: string | null = null): string {
     fixture = TestBed.createComponent(ElsewhereComponent);
     fixture.componentRef.setInput("links", links);
     fixture.componentRef.setInput("cvHref", cvHref);
@@ -21,24 +21,30 @@ describe("ElsewhereComponent", () => {
     return copy.textContent!.replace(/\s+/g, " ").trim();
   }
 
-  it("reads as one sentence however many links there are", () => {
-    expect(sentence(LINKS.slice(0, 1))).toBe("Or find me on LinkedIn.");
-    expect(sentence(LINKS.slice(0, 2))).toBe("Or find me on LinkedIn or GitHub.");
-    expect(sentence(LINKS)).toBe("Or find me on LinkedIn, GitHub or Mastodon.");
+  it("joins any number of links into one sentence", () => {
+    expect(renderSentence(LINKS.slice(0, 1))).toBe("Or find me on LinkedIn.");
+    expect(renderSentence(LINKS.slice(0, 2))).toBe("Or find me on LinkedIn or GitHub.");
+    expect(renderSentence(LINKS)).toBe("Or find me on LinkedIn, GitHub or Mastodon.");
   });
 
-  it("offers the CV as a download once there is one", () => {
-    expect(sentence(LINKS.slice(0, 2), "assets/cv.pdf")).toBe("Or download my CV, or find me on LinkedIn or GitHub.");
+  it("adds a CV download link when a CV is given", () => {
+    expect(renderSentence(LINKS.slice(0, 2), "assets/cv.pdf")).toBe(
+      "Or download my CV, or find me on LinkedIn or GitHub."
+    );
 
-    const cv = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>("a[download]")!;
+    const cv = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>(
+      "a[download]"
+    )!;
     expect(cv.getAttribute("href")).toBe("assets/cv.pdf");
     expect(cv.target).toBe("");
   });
 
-  it("says of every outside link that it opens in a new tab", () => {
-    sentence(LINKS);
+  it("marks every external link as opening in a new tab", () => {
+    renderSentence(LINKS);
 
-    const links = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLAnchorElement>("a"));
+    const links = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLAnchorElement>("a")
+    );
     expect(links.map((link) => link.getAttribute("href"))).toEqual(LINKS.map((link) => link.href));
     for (const link of links) {
       expect(link.target).toBe("_blank");

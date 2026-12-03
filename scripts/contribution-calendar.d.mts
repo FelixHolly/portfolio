@@ -1,4 +1,4 @@
-/** The snapshot as it is written to public/assets/data/contributions.json. */
+/** Contribution data as stored in public/assets/data/contributions.json. */
 export interface Snapshot {
   from: string;
   to: string;

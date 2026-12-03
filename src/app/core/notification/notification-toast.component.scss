@@ -5,7 +5,7 @@
   }
 }
 
-/* Sits under the fixed header of either view, never behind it */
+/* Positioned below the fixed header of both views. */
 .toast {
   position: fixed;
   top: 5.75rem;

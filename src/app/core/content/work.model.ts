@@ -1,13 +1,12 @@
 export type WorkKind = "commission" | "study" | "self-portrait";
 
-/** How each kind of work is named on its label. */
 export const KIND_LABEL: Record<WorkKind, string> = {
   commission: "Commission",
   study: "Study",
   "self-portrait": "Self-portrait",
 };
 
-/** One part of a longer account of a work, shown in its closer look. */
+/** Case study section shown in a work's closer look (detail view). */
 export interface CaseStudySection {
   heading: string;
   text: string;
@@ -15,7 +14,7 @@ export interface CaseStudySection {
 
 export interface WorkFilm {
   src: string;
-  /** What the film shows, for visitors who cannot watch it. */
+  /** Text alternative for the video, used as its accessible name. */
   description: string;
 }
 
@@ -24,7 +23,7 @@ export interface WorkImage {
   alt: string;
   caption: string;
   orientation: "landscape" | "portrait";
-  /** Width over height as CSS `aspect-ratio`, for a picture that is neither a 16:10 screen nor a tall phone capture. */
+  /** CSS `aspect-ratio` for images that are neither 16:10 (landscape) nor 9:19 (portrait). */
   aspect?: string;
 }
 
@@ -41,10 +40,10 @@ export interface Work {
   href?: string;
   repo?: string;
   images: [WorkImage, ...WorkImage[]];
-  /** Extra views shown only in the closer look */
+  /** Additional images shown only in the closer look. */
   detailImages?: WorkImage[];
-  /** How it is built and why, for the closer look. */
+  /** Case study sections shown in the closer look. */
   caseStudy?: CaseStudySection[];
-  /** A short silent screen recording of the work in use. */
+  /** Short silent screen recording of the work in use. */
   film?: WorkFilm;
 }

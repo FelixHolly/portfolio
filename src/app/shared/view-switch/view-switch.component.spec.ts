@@ -36,14 +36,14 @@ describe("ViewSwitchComponent", () => {
     expect(text()).toBe("Read the catalogue");
   });
 
-  it("does not offer a gallery the browser cannot show", () => {
+  it("hides the gallery option without WebGL", () => {
     environment.webgl = false;
     fixture.detectChanges();
 
     expect(button()).toBeNull();
   });
 
-  it("always offers the way back to the catalogue, even without WebGL", () => {
+  it("offers the catalogue from the gallery even without WebGL", () => {
     environment.webgl = false;
     viewMode.active.set("gallery");
     fixture.detectChanges();
@@ -51,7 +51,7 @@ describe("ViewSwitchComponent", () => {
     expect(text()).toBe("Read the catalogue");
   });
 
-  it("keeps the full label unless asked to be compact, and then still names itself in full", () => {
+  it("hides the prefix on small screens when compact, keeping the full aria-label", () => {
     fixture.detectChanges();
     expect(button()?.querySelector("span")?.classList.contains("max-sm:hidden")).toBeFalse();
 
@@ -61,7 +61,7 @@ describe("ViewSwitchComponent", () => {
     expect(button()?.getAttribute("aria-label")).toBe("Enter the gallery");
   });
 
-  it("switches to the offered view when pressed", () => {
+  it("switches to the offered view on click", () => {
     const switchTo = spyOn(viewMode, "switchTo").and.resolveTo(true);
     fixture.detectChanges();
 

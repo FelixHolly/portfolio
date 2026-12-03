@@ -2,7 +2,10 @@ import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { WorkFilm } from "../../core/content/work.model";
 import { WorkFilmComponent } from "./work-film.component";
 
-const FILM: WorkFilm = { src: "assets/works/piece-film.webm", description: "A visit to the site, from home page to recipe." };
+const FILM: WorkFilm = {
+  src: "assets/works/piece-film.webm",
+  description: "A visit to the site, from home page to recipe.",
+};
 
 describe("WorkFilmComponent", () => {
   let fixture: ComponentFixture<WorkFilmComponent>;
@@ -16,12 +19,12 @@ describe("WorkFilmComponent", () => {
     video = fixture.nativeElement.querySelector("video");
   });
 
-  it("shows the film with the browser's own controls", () => {
+  it("renders the video with native controls", () => {
     expect(video.controls).toBeTrue();
     expect(video.getAttribute("src")).toBe(FILM.src);
   });
 
-  it("never starts by itself and fetches nothing until the visitor asks", () => {
+  it("does not autoplay, loop or preload", () => {
     expect(video.autoplay).toBeFalse();
     expect(video.hasAttribute("autoplay")).toBeFalse();
     expect(video.loop).toBeFalse();
@@ -29,37 +32,40 @@ describe("WorkFilmComponent", () => {
     expect(video.paused).toBeTrue();
   });
 
-  it("is silent and stays in the page on a phone", () => {
+  it("is muted and plays inline", () => {
     expect(video.muted).toBeTrue();
     expect(video.hasAttribute("muted")).toBeTrue();
     expect(video.hasAttribute("playsinline")).toBeTrue();
   });
 
-  it("stands on a still until played, and says what it shows to those who cannot watch", () => {
+  it("has a poster and uses the description as its accessible name", () => {
     expect(video.getAttribute("poster")).toBe("assets/works/piece.webp");
     expect(video.getAttribute("aria-label")).toBe(FILM.description);
   });
 
-  it("is captioned as a film", () => {
+  it("has a figure caption", () => {
     const figure: HTMLElement = fixture.nativeElement.querySelector("figure");
 
     expect(figure.contains(video)).toBeTrue();
     expect(figure.querySelector("figcaption")?.textContent).toContain("Film");
   });
 
-  it("follows a change of film", () => {
-    fixture.componentRef.setInput("film", { src: "assets/works/other.webm", description: "Another film." });
+  it("updates when the film input changes", () => {
+    fixture.componentRef.setInput("film", {
+      src: "assets/works/other.webm",
+      description: "Another film.",
+    });
     fixture.detectChanges();
 
     expect(video.getAttribute("src")).toBe("assets/works/other.webm");
     expect(video.getAttribute("aria-label")).toBe("Another film.");
   });
 
-  describe("where the browser cannot play the film's format", () => {
-    let asked: jasmine.Spy;
+  describe("unsupported formats", () => {
+    let canPlayType: jasmine.Spy;
 
-    function shown(film: WorkFilm, answer: CanPlayTypeResult): boolean {
-      asked = spyOn(HTMLVideoElement.prototype, "canPlayType").and.returnValue(answer);
+    function isShown(film: WorkFilm, canPlay: CanPlayTypeResult): boolean {
+      canPlayType = spyOn(HTMLVideoElement.prototype, "canPlayType").and.returnValue(canPlay);
       const other = TestBed.createComponent(WorkFilmComponent);
       other.componentRef.setInput("film", film);
       other.componentRef.setInput("poster", "assets/works/piece.webp");
@@ -67,32 +73,32 @@ describe("WorkFilmComponent", () => {
       return !other.nativeElement.classList.contains("hidden");
     }
 
-    it("is in the page here, where it can be played", () => {
+    it("is visible when the format is playable", () => {
       expect(fixture.nativeElement.classList.contains("hidden")).toBeFalse();
     });
 
-    it("is left out, player and caption, rather than standing there doing nothing", () => {
-      expect(shown(FILM, "")).toBeFalse();
-      expect(asked).toHaveBeenCalledOnceWith("video/webm");
+    it("is hidden when the format cannot be played", () => {
+      expect(isShown(FILM, "")).toBeFalse();
+      expect(canPlayType).toHaveBeenCalledOnceWith("video/webm");
     });
 
-    it("stays for a browser that can only say the format might play", () => {
-      expect(shown(FILM, "maybe")).toBeTrue();
+    it("stays visible when canPlayType returns maybe", () => {
+      expect(isShown(FILM, "maybe")).toBeTrue();
     });
 
-    it("asks about the format the film is in", () => {
-      expect(shown({ ...FILM, src: "assets/works/piece-film.mp4" }, "")).toBeFalse();
-      expect(asked).toHaveBeenCalledOnceWith("video/mp4");
+    it("checks the MIME type for the file extension", () => {
+      expect(isShown({ ...FILM, src: "assets/works/piece-film.mp4" }, "")).toBeFalse();
+      expect(canPlayType).toHaveBeenCalledOnceWith("video/mp4");
     });
 
-    it("reads the format past a query or a fragment on the address", () => {
-      expect(shown({ ...FILM, src: "assets/works/piece-film.webm?v=2#t=3" }, "")).toBeFalse();
-      expect(asked).toHaveBeenCalledOnceWith("video/webm");
+    it("ignores a query string and fragment in the URL", () => {
+      expect(isShown({ ...FILM, src: "assets/works/piece-film.webm?v=2#t=3" }, "")).toBeFalse();
+      expect(canPlayType).toHaveBeenCalledOnceWith("video/webm");
     });
 
-    it("stays when the film's format is not one it knows to ask about", () => {
-      expect(shown({ ...FILM, src: "assets/works/piece-film.ogv" }, "")).toBeTrue();
-      expect(asked).not.toHaveBeenCalled();
+    it("stays visible for an unknown extension without checking", () => {
+      expect(isShown({ ...FILM, src: "assets/works/piece-film.ogv" }, "")).toBeTrue();
+      expect(canPlayType).not.toHaveBeenCalled();
     });
   });
 });

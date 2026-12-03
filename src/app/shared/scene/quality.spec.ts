@@ -1,77 +1,95 @@
 import { QUALITY_LADDER, QualityController, QualityTier } from "./quality";
 
-const FAST = 1 / 60;
-const [MIRRORING, ...PLAIN] = QUALITY_LADDER;
-const [SHARPEST, , , LOWEST_RATIO, SHADOWLESS] = PLAIN;
-const LAST = PLAIN.length - 1;
+const FAST_FRAME_S = 1 / 60;
+const [REFLECTIVE, ...NON_REFLECTIVE] = QUALITY_LADDER;
+const [SHARPEST, , , LOWEST_RATIO, SHADOWLESS] = NON_REFLECTIVE;
+const LAST_INDEX = NON_REFLECTIVE.length - 1;
 
-/** Watches the tiers below the mirroring one, where every step is about the pace alone, unless given the whole `ladder`. */
-function watch(startAt = 0, ladder: readonly QualityTier[] = PLAIN) {
+/**
+ * Creates a controller over the non-reflective tiers, where every step depends on frame time
+ * alone, unless another `ladder` is given.
+ */
+function createController(startAt = 0, ladder: readonly QualityTier[] = NON_REFLECTIVE) {
   const steps: QualityTier[] = [];
   const tooSlow = jasmine.createSpy("tooSlow");
   const controller = new QualityController(ladder, startAt, (tier) => steps.push(tier), tooSlow);
 
-  /** One frame, drawn at the tier's ratio or at what the display has if that is less. */
+  /** Records one frame, rendered at the tier's ratio or the display's, whichever is lower. */
   const frame = (seconds: number, displayRatio = 2) =>
     controller.frame(seconds, Math.min(displayRatio, controller.tier.pixelRatio));
   const frames = (count: number, seconds: number, displayRatio = 2) => {
     for (let index = 0; index < count; index++) frame(seconds, displayRatio);
   };
-  /** Lets the scene run for `duration` seconds at `seconds` a frame. */
+  /** Records frames of `seconds` each for `duration` seconds of scene time. */
   const run = (seconds: number, duration: number, displayRatio = 2) =>
     frames(Math.ceil(duration / seconds), seconds, displayRatio);
-  const watchDisplay = (...beats: number[]) => beats.forEach((beat) => controller.displayFrame(beat));
+  const recordDisplayIntervals = (...intervals: number[]) => {
+    for (const interval of intervals) controller.displayFrame(interval);
+  };
 
-  return { controller, steps, tooSlow, frame, frames, run, watchDisplay };
+  return { controller, steps, tooSlow, frame, frames, run, recordDisplayIntervals };
 }
 
 describe("QUALITY_LADDER", () => {
-  it("brings the pixel ratio down first and takes the statue's shadow last", () => {
-    expect(PLAIN.map((tier) => tier.pixelRatio)).toEqual([2, 1.5, 1.25, 1, 1]);
-    expect(PLAIN.map((tier) => tier.statueShadow)).toEqual([true, true, true, true, false]);
+  it("lowers the pixel ratio first and drops the statue shadow last", () => {
+    expect(NON_REFLECTIVE.map((tier) => tier.pixelRatio)).toEqual([2, 1.5, 1.25, 1, 1]);
+    expect(NON_REFLECTIVE.map((tier) => tier.statueShadow)).toEqual([
+      true,
+      true,
+      true,
+      true,
+      false,
+    ]);
   });
 
-  it("mirrors the room in the floor at the top only, and gives nothing else up with it", () => {
-    expect(QUALITY_LADDER.map((tier) => tier.reflections)).toEqual([true, false, false, false, false, false]);
-    expect({ ...MIRRORING, reflections: false }).toEqual(SHARPEST);
+  it("has reflections only on the top tier, which otherwise matches the next", () => {
+    expect(QUALITY_LADDER.map((tier) => tier.reflections)).toEqual([
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+    ]);
+    expect({ ...REFLECTIVE, reflections: false }).toEqual(SHARPEST);
   });
 });
 
 describe("QualityController", () => {
-  describe("where it starts", () => {
-    it("starts at the top, where costly effects are allowed", () => {
-      const { controller } = watch(0, QUALITY_LADDER);
+  describe("initial tier", () => {
+    it("starts at the top tier with costly effects allowed", () => {
+      const { controller } = createController(0, QUALITY_LADDER);
 
-      expect(controller.tier).toBe(MIRRORING);
+      expect(controller.tier).toBe(REFLECTIVE);
       expect(controller.allowsCostlyEffects).toBeTrue();
     });
 
-    it("starts lower when the visit has already settled there, and allows no costly effects", () => {
-      const { controller } = watch(1, QUALITY_LADDER);
+    it("starts at a lower tier when asked, without costly effects", () => {
+      const { controller } = createController(1, QUALITY_LADDER);
 
       expect(controller.tier).toBe(SHARPEST);
       expect(controller.allowsCostlyEffects).toBeFalse();
     });
 
-    it("keeps to the ladder when asked to start beyond either end", () => {
-      expect(watch(99).controller.tier).toBe(SHADOWLESS);
-      expect(watch(-1).controller.tier).toBe(SHARPEST);
+    it("clamps the start index to the ladder", () => {
+      expect(createController(99).controller.tier).toBe(SHADOWLESS);
+      expect(createController(-1).controller.tier).toBe(SHARPEST);
     });
   });
 
-  describe("when it steps", () => {
-    it("leaves quality alone while frames are fast", () => {
-      const { steps, tooSlow, run } = watch();
+  describe("stepping down", () => {
+    it("keeps the tier while frames are fast", () => {
+      const { steps, tooSlow, run } = createController();
 
-      run(FAST, 60);
+      run(FAST_FRAME_S, 60);
 
       expect(steps).toEqual([]);
       expect(tooSlow).not.toHaveBeenCalled();
     });
 
-    it("leaves quality alone at a pace inside the limit and steps just beyond it", () => {
-      const inside = watch();
-      const beyond = watch();
+    it("keeps the tier just under the limit and steps just over it", () => {
+      const inside = createController();
+      const beyond = createController();
 
       inside.run(0.021, 30);
       beyond.run(0.023, 30);
@@ -80,19 +98,19 @@ describe("QualityController", () => {
       expect(beyond.steps.length).toBeGreaterThan(0);
     });
 
-    it("steps after a second of slow frames, once the first four have been left out", () => {
-      const { steps, frames, frame } = watch();
+    it("steps after one second of slow frames, excluding the first four", () => {
+      const { steps, frames, frame } = createController();
 
-      // 4 left out, then 34 frames of 30 ms are the first to add up to a second
+      // 4 skipped, then 34 frames of 30 ms are the first to reach one second.
       frames(37, 0.03);
       expect(steps).toEqual([]);
 
       frame(0.03);
-      expect(steps).toEqual([PLAIN[1]]);
+      expect(steps).toEqual([NON_REFLECTIVE[1]]);
     });
 
-    it("waits for eight frames however slow they are", () => {
-      const { steps, frames, frame } = watch();
+    it("waits for at least eight frames however slow they are", () => {
+      const { steps, frames, frame } = createController();
 
       frames(4 + 7, 0.2);
       expect(steps).toEqual([]);
@@ -101,10 +119,10 @@ describe("QualityController", () => {
       expect(steps.length).toBe(1);
     });
 
-    it("judges a new tier on frames of its own: none carried over, the first four left out again", () => {
-      const { steps, frames, frame } = watch();
+    it("measures a new tier from scratch, skipping its first four frames", () => {
+      const { steps, frames, frame } = createController();
 
-      // An eighth of a second a frame: eight of them make the second
+      // 125 ms frames: eight of them make one second.
       frames(4 + 8, 0.125);
       expect(steps.length).toBe(1);
 
@@ -116,18 +134,18 @@ describe("QualityController", () => {
     });
 
     it("never steps back up", () => {
-      const { controller, steps, frames, run } = watch();
+      const { controller, steps, frames, run } = createController();
 
       frames(4 + 34, 0.03);
-      run(FAST, 300);
+      run(FAST_FRAME_S, 300);
 
-      expect(steps).toEqual([PLAIN[1]]);
-      expect(controller.tier).toBe(PLAIN[1]);
+      expect(steps).toEqual([NON_REFLECTIVE[1]]);
+      expect(controller.tier).toBe(NON_REFLECTIVE[1]);
       expect(controller.allowsCostlyEffects).toBeFalse();
     });
 
-    it("reports the tier it hands to its listener", () => {
-      const { controller, steps, run } = watch();
+    it("exposes the tier passed to onStep", () => {
+      const { controller, steps, run } = createController();
 
       run(0.05, 3);
 
@@ -136,27 +154,27 @@ describe("QualityController", () => {
     });
   });
 
-  describe("how far it steps", () => {
-    it("takes the tiers one at a time when the pace is only a little off", () => {
-      const { steps, tooSlow, run } = watch();
+  describe("step size", () => {
+    it("steps one tier at a time when frames are slightly slow", () => {
+      const { steps, tooSlow, run } = createController();
 
       run(0.025, 60);
 
-      expect(steps).toEqual(PLAIN.slice(1));
+      expect(steps).toEqual(NON_REFLECTIVE.slice(1));
       expect(tooSlow).not.toHaveBeenCalled();
     });
 
-    it("lands on the ratio the pace can afford", () => {
-      const { steps, run } = watch();
+    it("jumps to the pixel ratio the frame time allows", () => {
+      const { steps, run } = createController();
 
-      // 50 ms where 22 would do: 44% of the pixels, a ratio of 1.33
+      // 50 ms against a 22 ms limit: 44% of the pixels, a ratio of 1.33.
       run(0.05, 1.5);
 
-      expect(steps).toEqual([PLAIN[2]]);
+      expect(steps).toEqual([NON_REFLECTIVE[2]]);
     });
 
-    it("drops every ratio at once when the pace is far off, but the shadow in a step of its own", () => {
-      const { steps, run } = watch();
+    it("jumps to the lowest ratio when very slow, then drops the shadow separately", () => {
+      const { steps, run } = createController();
 
       run(0.25, 3.5);
       expect(steps).toEqual([LOWEST_RATIO]);
@@ -165,35 +183,35 @@ describe("QualityController", () => {
       expect(steps).toEqual([LOWEST_RATIO, SHADOWLESS]);
     });
 
-    it("passes over tiers that would not lower what the display already draws", () => {
-      const { steps, run } = watch();
+    it("skips tiers that would not lower the rendered ratio", () => {
+      const { steps, run } = createController();
 
       run(0.025, 1.5, 1.25);
 
       expect(steps).toEqual([LOWEST_RATIO]);
     });
 
-    it("takes the shadow straight away where the ratio cannot come down", () => {
-      const { steps, run } = watch();
+    it("drops the shadow directly when the ratio cannot go lower", () => {
+      const { steps, run } = createController();
 
       run(0.025, 1.5, 1);
 
       expect(steps).toEqual([SHADOWLESS]);
     });
 
-    it("counts a ratio that drops fewer than 15% of the pixels as no step", () => {
-      const { steps, run } = watch();
+    it("skips a ratio that removes less than 15% of the pixels", () => {
+      const { steps, run } = createController();
 
-      // 1.5 after 1.6 would drop 12%
+      // 1.5 after 1.6 removes 12% of the pixels.
       run(0.025, 1.5, 1.6);
 
-      expect(steps).toEqual([PLAIN[2]]);
+      expect(steps).toEqual([NON_REFLECTIVE[2]]);
     });
   });
 
-  describe("the mirroring floor", () => {
-    it("goes first and alone, however far off the pace is", () => {
-      const { controller, steps, run } = watch(0, QUALITY_LADDER);
+  describe("reflections", () => {
+    it("are dropped first and alone, however slow the frames", () => {
+      const { controller, steps, run } = createController(0, QUALITY_LADDER);
 
       run(0.25, 3.5);
 
@@ -201,37 +219,37 @@ describe("QualityController", () => {
       expect(controller.allowsCostlyEffects).toBeFalse();
     });
 
-    it("goes even where the display leaves no pixel ratio to bring down", () => {
-      const { steps, run } = watch(0, QUALITY_LADDER);
+    it("are dropped even when the pixel ratio cannot go lower", () => {
+      const { steps, run } = createController(0, QUALITY_LADDER);
 
       run(0.025, 1.5, 1);
 
       expect(steps).toEqual([SHARPEST]);
     });
 
-    it("costs nothing else when the pace recovers without it", () => {
-      const { controller, steps, frames, run } = watch(0, QUALITY_LADDER);
+    it("cost nothing else when frames recover without them", () => {
+      const { controller, steps, frames, run } = createController(0, QUALITY_LADDER);
 
       frames(4 + 34, 0.03);
-      run(FAST, 300);
+      run(FAST_FRAME_S, 300);
 
       expect(steps).toEqual([SHARPEST]);
-      expect(controller.tier.pixelRatio).toBe(MIRRORING.pixelRatio);
+      expect(controller.tier.pixelRatio).toBe(REFLECTIVE.pixelRatio);
     });
 
-    it("is followed by the ratios when the pace stays off without it", () => {
-      const { steps, tooSlow, run } = watch(0, QUALITY_LADDER);
+    it("are followed by the ratio steps when frames stay slow", () => {
+      const { steps, tooSlow, run } = createController(0, QUALITY_LADDER);
 
       run(0.025, 60);
 
-      expect(steps).toEqual(PLAIN);
+      expect(steps).toEqual(NON_REFLECTIVE);
       expect(tooSlow).not.toHaveBeenCalled();
     });
   });
 
-  describe("what it leaves out", () => {
-    it("leaves out the four frames after settle()", () => {
-      const { controller, steps, frames } = watch();
+  describe("excluded frames", () => {
+    it("skips the four frames after settle()", () => {
+      const { controller, steps, frames } = createController();
 
       for (let rest = 0; rest < 500; rest++) {
         controller.settle();
@@ -241,10 +259,10 @@ describe("QualityController", () => {
       expect(steps).toEqual([]);
     });
 
-    it("keeps what it has seen across a rest, so short bursts add up", () => {
-      const { controller, steps, frames } = watch();
+    it("keeps its sample across settle(), so short bursts add up", () => {
+      const { controller, steps, frames } = createController();
 
-      // Each burst: 4 left out, 6 counted
+      // Each burst: 4 skipped, 6 counted.
       frames(10, 0.1);
       expect(steps).toEqual([]);
 
@@ -253,10 +271,10 @@ describe("QualityController", () => {
       expect(steps.length).toBe(1);
     });
 
-    it("takes one long frame for a hitch, not for the pace", () => {
-      const { steps, frames, frame } = watch();
+    it("ignores the single longest frame of a sample", () => {
+      const { steps, frames, frame } = createController();
 
-      // 20 ms is inside the limit; with the hitch counted the second would average 26 ms
+      // 20 ms is under the limit; counting the 250 ms frame would average 26 ms.
       for (let second = 0; second < 30; second++) {
         frames(38, 0.02);
         frame(0.25);
@@ -265,19 +283,19 @@ describe("QualityController", () => {
       expect(steps).toEqual([]);
     });
 
-    it("does not let one stall stand in for a second of frames", () => {
-      const { steps, frames, frame, run } = watch();
+    it("caps a single long frame so it cannot fill a sample", () => {
+      const { steps, frames, frame, run } = createController();
 
-      run(FAST, 2);
+      run(FAST_FRAME_S, 2);
       frame(1.2);
       frames(3, 0.033);
-      run(FAST, 2);
+      run(FAST_FRAME_S, 2);
 
       expect(steps).toEqual([]);
     });
 
-    it("counts a machine that stalls on every frame as slow all the same", () => {
-      const { steps, tooSlow, run } = watch();
+    it("still steps down when every frame stalls", () => {
+      const { steps, tooSlow, run } = createController();
 
       run(3, 120);
 
@@ -286,24 +304,24 @@ describe("QualityController", () => {
     });
   });
 
-  describe("the display's own pace", () => {
-    const beats = (seconds: number) => Array.from({ length: 20 }, () => seconds);
+  describe("display refresh rate", () => {
+    const intervals = (seconds: number) => Array.from({ length: 20 }, () => seconds);
 
-    it("does not step when the display itself shows thirty frames a second", () => {
-      const { steps, tooSlow, run, watchDisplay } = watch();
+    it("does not step on a 30 Hz display rendering at its full rate", () => {
+      const { steps, tooSlow, run, recordDisplayIntervals } = createController();
 
-      watchDisplay(...beats(1 / 30));
+      recordDisplayIntervals(...intervals(1 / 30));
       run(1 / 30, 60);
 
       expect(steps).toEqual([]);
       expect(tooSlow).not.toHaveBeenCalled();
     });
 
-    it("still steps on such a display when frames are late for it", () => {
-      const inside = watch();
-      const beyond = watch();
-      inside.watchDisplay(...beats(1 / 30));
-      beyond.watchDisplay(...beats(1 / 30));
+    it("steps on a 30 Hz display when frames are late for it", () => {
+      const inside = createController();
+      const beyond = createController();
+      inside.recordDisplayIntervals(...intervals(1 / 30));
+      beyond.recordDisplayIntervals(...intervals(1 / 30));
 
       inside.run(0.04, 30);
       beyond.run(0.05, 30);
@@ -312,11 +330,11 @@ describe("QualityController", () => {
       expect(beyond.steps.length).toBeGreaterThan(0);
     });
 
-    it("holds a slow display to its own pace before telling the visitor", () => {
-      const inside = watch(LAST);
-      const beyond = watch(LAST);
-      inside.watchDisplay(...beats(1 / 30));
-      beyond.watchDisplay(...beats(1 / 30));
+    it("reports too slow on a 30 Hz display only past its own limit", () => {
+      const inside = createController(LAST_INDEX);
+      const beyond = createController(LAST_INDEX);
+      inside.recordDisplayIntervals(...intervals(1 / 30));
+      beyond.recordDisplayIntervals(...intervals(1 / 30));
 
       inside.run(0.04, 30);
       beyond.run(0.05, 30);
@@ -325,29 +343,29 @@ describe("QualityController", () => {
       expect(beyond.tooSlow).toHaveBeenCalledTimes(1);
     });
 
-    it("does not take one stray short beat for the display's pace", () => {
-      const { steps, run, watchDisplay } = watch();
+    it("ignores a single short display interval", () => {
+      const { steps, run, recordDisplayIntervals } = createController();
 
-      watchDisplay(...beats(1 / 30), 1 / 60);
+      recordDisplayIntervals(...intervals(1 / 30), 1 / 60);
       run(1 / 30, 30);
 
       expect(steps).toEqual([]);
     });
 
-    it("takes long beats for a busy start, not for a slow display", () => {
-      const { steps, run, watchDisplay } = watch();
+    it("ignores long display intervals from a busy start", () => {
+      const { steps, run, recordDisplayIntervals } = createController();
 
-      watchDisplay(...beats(0.1), 1 / 60, 1 / 60);
+      recordDisplayIntervals(...intervals(0.1), 1 / 60, 1 / 60);
       run(1 / 30, 30);
 
       expect(steps.length).toBeGreaterThan(0);
     });
 
-    it("asks no more of a faster display than of a 60 Hz one", () => {
-      const inside = watch();
-      const beyond = watch();
-      inside.watchDisplay(...beats(1 / 120));
-      beyond.watchDisplay(...beats(1 / 120));
+    it("applies the 60 Hz limit on faster displays", () => {
+      const inside = createController();
+      const beyond = createController();
+      inside.recordDisplayIntervals(...intervals(1 / 120));
+      beyond.recordDisplayIntervals(...intervals(1 / 120));
 
       inside.run(0.02, 30);
       beyond.run(0.025, 30);
@@ -356,8 +374,8 @@ describe("QualityController", () => {
       expect(beyond.steps.length).toBeGreaterThan(0);
     });
 
-    it("judges by the 60 Hz limit when the display was never watched", () => {
-      const { steps, run } = watch();
+    it("applies the 60 Hz limit when no display intervals were recorded", () => {
+      const { steps, run } = createController();
 
       run(1 / 30, 30);
 
@@ -365,21 +383,21 @@ describe("QualityController", () => {
     });
   });
 
-  describe("telling the visitor", () => {
-    it("tells only at the lowest tier, after every step, and only once", () => {
-      const { controller, steps, tooSlow, run } = watch();
-      const tiersWhenTold: QualityTier[] = [];
-      tooSlow.and.callFake(() => tiersWhenTold.push(controller.tier));
+  describe("too slow report", () => {
+    it("reports once, only at the lowest tier after all steps", () => {
+      const { controller, steps, tooSlow, run } = createController();
+      const tiersWhenReported: QualityTier[] = [];
+      tooSlow.and.callFake(() => tiersWhenReported.push(controller.tier));
 
       run(0.05, 120);
 
-      expect(steps).toEqual([PLAIN[2], LOWEST_RATIO, SHADOWLESS]);
-      expect(tiersWhenTold).toEqual([SHADOWLESS]);
+      expect(steps).toEqual([NON_REFLECTIVE[2], LOWEST_RATIO, SHADOWLESS]);
+      expect(tiersWhenReported).toEqual([SHADOWLESS]);
     });
 
-    it("tells nobody while the lowest tier keeps a pace of 35 ms or better", () => {
-      const inside = watch(LAST);
-      const beyond = watch(LAST);
+    it("does not report while the lowest tier stays at or under 35 ms", () => {
+      const inside = createController(LAST_INDEX);
+      const beyond = createController(LAST_INDEX);
 
       inside.run(0.034, 60);
       beyond.run(0.036, 60);
@@ -388,24 +406,24 @@ describe("QualityController", () => {
       expect(beyond.tooSlow).toHaveBeenCalledTimes(1);
     });
 
-    it("does not call a steady thirty frames a second too slow", () => {
-      const { tooSlow, run } = watch(LAST);
+    it("does not report a steady 30 fps", () => {
+      const { tooSlow, run } = createController(LAST_INDEX);
 
       run(1 / 30, 120);
 
       expect(tooSlow).not.toHaveBeenCalled();
     });
 
-    it("has nowhere left to step at the lowest tier", () => {
-      const { steps, run } = watch(LAST);
+    it("does not step below the lowest tier", () => {
+      const { steps, run } = createController(LAST_INDEX);
 
       run(0.2, 60);
 
       expect(steps).toEqual([]);
     });
 
-    it("needs a full second there too before it tells", () => {
-      const { tooSlow, frames, frame } = watch(LAST);
+    it("needs a full sample at the lowest tier before reporting", () => {
+      const { tooSlow, frames, frame } = createController(LAST_INDEX);
 
       frames(4 + 7, 0.125);
       expect(tooSlow).not.toHaveBeenCalled();

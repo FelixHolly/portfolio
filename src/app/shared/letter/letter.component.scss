@@ -1,12 +1,18 @@
 $bone: #e8e5de;
-$ground: rgba(20, 20, 23, 0.88);
+$backdrop: rgba(20, 20, 23, 0.88);
 $hairline: rgba(31, 42, 68, 0.2);
-$firm: rgba(42, 33, 26, 0.55);
+$field-end-rule: rgba(42, 33, 26, 0.55);
 $grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='1.4' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .3 0 0 0 0 .24 0 0 0 0 .16 0 0 0 .22 -.06'/></filter><rect width='100%25' height='100%25' filter='url(%23g)'/></svg>");
-/* One writing line: the rule sits a little above the foot of each line of text */
-$rules: linear-gradient(to bottom, transparent calc(var(--line) - 5px), $hairline 0, $hairline calc(var(--line) - 4px), transparent 0) 0 0 / 100% var(--line);
+/* Ruled paper: a 1px rule 4px above the bottom of each text line. */
+$rules: linear-gradient(
+    to bottom,
+    transparent calc(var(--line) - 5px),
+    $hairline 0,
+    $hairline calc(var(--line) - 4px),
+    transparent 0
+  )
+  0 0 / 100% var(--line);
 
-/* The sheet is the only paper; everything around it is the page's own type on its dark ground */
 :host {
   --paper: #{$bone};
   --pen: #1f2a44;
@@ -15,9 +21,9 @@ $rules: linear-gradient(to bottom, transparent calc(var(--line) - 5px), $hairlin
   --grain: #{$grain};
   display: block;
   container-type: inline-size;
-  /* In the gallery the scene lies behind the type around the sheet: this is the page's dark ground again, fading out at its edges */
-  background: $ground;
-  box-shadow: 0 0 2rem 1rem $ground;
+  /* Dark backdrop with soft edges, so text around the sheet stays readable over the 3D scene. */
+  background: $backdrop;
+  box-shadow: 0 0 2rem 1rem $backdrop;
   font-size: 0.875rem;
   line-height: 1.5;
   color: #a8a59d;
@@ -25,7 +31,7 @@ $rules: linear-gradient(to bottom, transparent calc(var(--line) - 5px), $hairlin
 
 .title,
 .sent-title {
-  font-family: 'Boska', Georgia, serif;
+  font-family: "Boska", Georgia, serif;
   font-weight: 500;
   color: $bone;
 }
@@ -42,7 +48,10 @@ $rules: linear-gradient(to bottom, transparent calc(var(--line) - 5px), $hairlin
   box-shadow:
     0 1px 2px rgba(0, 0, 0, 0.45),
     0 20px 40px -16px rgba(0, 0, 0, 0.7);
-  font: 400 1.125rem / var(--line) 'Boska', Georgia, serif;
+  font:
+    400 1.125rem / var(--line) "Boska",
+    Georgia,
+    serif;
   font-variant-numeric: lining-nums;
   color: var(--pen);
 }
@@ -66,26 +75,28 @@ input {
     color: var(--soft);
   }
 
-  /* No box round a line of a letter: the rule the field is written on turns to pen ink and thickens */
+  /* Focus darkens and thickens the field's underline instead of drawing an outline. */
   &:focus-visible {
-    --end: var(--pen);
-    --thick: 2px;
+    --underline-color: var(--pen);
+    --underline-extra: 2px;
     border-radius: 0;
     outline: none;
   }
 }
 
-/* Writing paper: one rule under every line of text, moving with the text when it scrolls */
+/* Ruled lines scroll with the text (background-attachment: local). */
 textarea {
-  /* The lines the screen has left for the message once the page's header and the rest of the letter are counted */
-  --room: round(down, 100vh - 31rem, var(--line));
-  min-height: clamp(var(--line) * 3, var(--room), var(--line) * 4);
-  max-height: clamp(var(--line) * 4, var(--room), var(--line) * 8);
+  /* Viewport height left after the header and the rest of the form, in whole lines. */
+  --available-height: round(down, 100vh - 31rem, var(--line));
+  min-height: clamp(var(--line) * 3, var(--available-height), var(--line) * 4);
+  max-height: clamp(var(--line) * 4, var(--available-height), var(--line) * 8);
   resize: none;
   field-sizing: content;
-  /* The last rule stays put and is firm enough to show where the field ends */
+  /* A fixed, darker bottom rule marks the end of the field. */
   background:
-    linear-gradient(var(--end, $firm) 0 0) 0 calc(100% - 4px + var(--thick, 0px)) / 100% calc(1px + var(--thick, 0px)) no-repeat,
+    linear-gradient(var(--underline-color, $field-end-rule) 0 0) 0
+      calc(100% - 4px + var(--underline-extra, 0px)) / 100% calc(1px + var(--underline-extra, 0px))
+      no-repeat,
     $rules local;
 }
 
@@ -95,15 +106,15 @@ textarea {
 
 input {
   height: var(--line);
-  border-bottom: 1px solid var(--end, $firm);
+  border-bottom: 1px solid var(--underline-color, $field-end-rule);
   background: none;
   box-shadow:
-    0 var(--thick, 0) 0 var(--pen),
-    inset 0 0 0 var(--filled, 0) var(--paper);
+    0 var(--underline-extra, 0) 0 var(--pen),
+    inset 0 0 0 var(--autofill-cover, 0) var(--paper);
 
-  /* A browser that fills the line in keeps to the paper and the pen */
+  /* Keeps autofilled fields on the paper colour with pen-coloured text. */
   &:autofill {
-    --filled: 3rem;
+    --autofill-cover: 3rem;
     -webkit-text-fill-color: var(--pen);
   }
 }
@@ -111,7 +122,9 @@ input {
 .closing label,
 .error {
   display: block;
-  font: 400 0.75rem / 1.2 'General Sans', sans-serif;
+  font:
+    400 0.75rem / 1.2 "General Sans",
+    sans-serif;
 }
 
 .closing label {
@@ -145,7 +158,7 @@ input {
   margin-top: 0.9rem;
 }
 
-/* The button follows the signing lines for the keyboard, and stands to the right of the sentence for the eye */
+/* The button comes first in tab order but is displayed to the right of the links. */
 form .foot {
   flex-direction: row-reverse;
 }
@@ -164,7 +177,7 @@ form .foot {
   font-size: 0.9375rem;
 }
 
-/* The confirmation takes focus so that it is read out; it is not a control, so it shows no ring */
+/* Focused programmatically so it is announced; it is not a control, so it has no focus ring. */
 .sent:focus-visible {
   outline: none;
 }
@@ -188,7 +201,7 @@ form .foot {
   }
 }
 
-/* A narrow sheet: the closing starts further left to keep its lines long enough, and the button takes the full width */
+/* Narrow form: longer signature lines and a full-width button. */
 @container (max-width: 30rem) {
   .sheet {
     padding: 1.4rem 1.25rem 1.5rem 1.5rem;
@@ -205,7 +218,7 @@ form .foot {
   }
 }
 
-/* A finger needs a taller target than a line of the letter; the writing still rests on its rule */
+/* Taller touch targets; the top padding keeps the text on its rule. */
 @media (pointer: coarse) {
   input {
     height: 2.75rem;

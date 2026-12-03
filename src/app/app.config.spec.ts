@@ -13,29 +13,34 @@ import { HERO_SCENE_FACTORY } from "./features/catalogue/entrance/statue/hero-sc
 import { FakeScrollGlide } from "./shared/scroll/fake-scroll-glide";
 import { ScrollGlide } from "./shared/scroll/scroll-glide";
 
-// The app with the router it really has: the catalogue's links scroll only because that router says where each one led.
-describe("the app as configured", () => {
+/** scroll-margin-top of section[id] in styles.scss (5.5rem). */
+const SCROLL_MARGIN_PX = 88;
+
+// Uses the real router config: catalogue links scroll only via the router's Scroll events.
+describe("appConfig anchor scrolling", () => {
   let glide: FakeScrollGlide;
-  let walk: jasmine.Spy<FakeScrollGlide["to"]>;
+  let glideTo: jasmine.Spy<FakeScrollGlide["to"]>;
   let scrollTo: jasmine.Spy;
   let router: Router;
   let host: HTMLElement;
 
-  /** The router's word on where a navigation led, which it gives a moment after the navigation has ended. */
-  const led = () => firstValueFrom(router.events.pipe(filter((event) => event instanceof Scroll)));
-  const restOf = (id: string) => document.getElementById(id)!.getBoundingClientRect().top + window.scrollY - 88;
+  /** Resolves with the router's next Scroll event, emitted shortly after a navigation ends. */
+  const nextScrollEvent = () =>
+    firstValueFrom(router.events.pipe(filter((event) => event instanceof Scroll)));
+  const sectionScrollTop = (id: string) =>
+    document.getElementById(id)!.getBoundingClientRect().top + window.scrollY - SCROLL_MARGIN_PX;
 
-  /** Starts the app the way the browser does, on a phone so that the catalogue is the view, at the address given. */
-  async function start(address: string): Promise<void> {
-    (TestBed.inject(Location) as SpyLocation).setInitialPath(address);
+  /** Bootstraps the app at `url` and waits for the router's first Scroll event. */
+  async function bootstrapAt(url: string): Promise<void> {
+    (TestBed.inject(Location) as SpyLocation).setInitialPath(url);
     router = TestBed.inject(Router);
-    const arrived = led();
+    const arrived = nextScrollEvent();
     TestBed.inject(ApplicationRef).bootstrap(AppComponent, host);
     await arrived;
   }
 
-  async function follow(fragment: string): Promise<void> {
-    const arrived = led();
+  async function navigateToFragment(fragment: string): Promise<void> {
+    const arrived = nextScrollEvent();
     await router.navigate(["/"], { fragment });
     await arrived;
   }
@@ -44,19 +49,22 @@ describe("the app as configured", () => {
     const environment = new FakeViewEnvironment();
     environment.finePointer = false;
     glide = new FakeScrollGlide();
-    walk = spyOn(glide, "to").and.callThrough();
+    glideTo = spyOn(glide, "to").and.callThrough();
     scrollTo = spyOn(window, "scrollTo");
-    // Angular announces development mode on every bootstrap
+    // Silences Angular's development mode message on each bootstrap.
     spyOn(console, "log");
     TestBed.configureTestingModule({
       providers: [
         ...appConfig.providers,
-        // The app must not rewrite the test runner's own address
+        // Keeps the app from changing the test runner's URL.
         provideLocationMocks(),
         { provide: ViewEnvironment, useValue: environment },
         { provide: ScrollGlide, useValue: glide },
         { provide: HERO_SCENE_FACTORY, useValue: () => new Promise(() => undefined) },
-        { provide: EmailService, useValue: jasmine.createSpyObj<EmailService>("EmailService", ["sendContactEmail"]) },
+        {
+          provide: EmailService,
+          useValue: jasmine.createSpyObj<EmailService>("EmailService", ["sendContactEmail"]),
+        },
       ],
     });
     host = document.body.appendChild(document.createElement("app-root"));
@@ -64,34 +72,34 @@ describe("the app as configured", () => {
 
   afterEach(() => host.remove());
 
-  it("has the catalogue glide to the section a followed link names, and the router move nothing by itself", async () => {
-    await start("/");
+  it("glides to the linked section without the router scrolling by itself", async () => {
+    await bootstrapAt("/");
     expect(document.querySelector("app-catalogue")).not.toBeNull();
-    expect(walk).not.toHaveBeenCalled();
+    expect(glideTo).not.toHaveBeenCalled();
 
-    await follow("contact");
+    await navigateToFragment("contact");
 
-    expect(walk).toHaveBeenCalledTimes(1);
-    expect(glide.target).toBeCloseTo(restOf("contact"), 3);
+    expect(glideTo).toHaveBeenCalledTimes(1);
+    expect(glide.target).toBeCloseTo(sectionScrollTop("contact"), 3);
     expect(scrollTo).not.toHaveBeenCalled();
   });
 
-  it("glides to the same section again when its link is followed from elsewhere on the page", async () => {
-    await start("/");
-    await follow("projects");
+  it("glides to the same section again when its link is followed a second time", async () => {
+    await bootstrapAt("/");
+    await navigateToFragment("projects");
     await glide.arrive();
 
-    await follow("projects");
+    await navigateToFragment("projects");
 
-    expect(walk).toHaveBeenCalledTimes(2);
-    expect(glide.target).toBeCloseTo(restOf("projects"), 3);
+    expect(glideTo).toHaveBeenCalledTimes(2);
+    expect(glide.target).toBeCloseTo(sectionScrollTop("projects"), 3);
   });
 
-  it("lands an old deep link on its room once the lazy page has rendered", async () => {
-    await start("/#projects");
+  it("scrolls a legacy deep link to its section once the lazy route has rendered", async () => {
+    await bootstrapAt("/#projects");
 
-    expect(walk).toHaveBeenCalledTimes(1);
-    expect(glide.target).toBeCloseTo(restOf("projects"), 3);
+    expect(glideTo).toHaveBeenCalledTimes(1);
+    expect(glide.target).toBeCloseTo(sectionScrollTop("projects"), 3);
     expect(scrollTo).not.toHaveBeenCalled();
   });
 });

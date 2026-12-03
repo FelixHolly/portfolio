@@ -2,7 +2,7 @@ import { booleanAttribute, ChangeDetectionStrategy, Component, input } from "@an
 import { CORRESPONDENCE } from "../../core/content/correspondence.content";
 import { DownloadIconComponent } from "../icons/download.icon";
 
-/** The CV as a download: two letters in a header, or spelled out as a row of a menu. Without a CV it renders nothing. */
+/** CV download link: compact "CV" for headers or a full menu row. Renders nothing without a CV. */
 @Component({
   selector: "app-cv-link",
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -20,7 +20,7 @@ import { DownloadIconComponent } from "../icons/download.icon";
   styleUrl: "./cv-link.component.scss",
 })
 export class CvLinkComponent {
-  /** Says what the link does in full, where there is a line to itself for it. */
+  /** Renders the full label and icon as a menu row instead of the compact "CV". */
   readonly spelledOut = input(false, { transform: booleanAttribute });
 
   protected readonly href = CORRESPONDENCE.cvHref;

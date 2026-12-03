@@ -9,17 +9,23 @@ import {
   signal,
   viewChild,
 } from "@angular/core";
-import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from "@angular/forms";
+import {
+  AbstractControl,
+  FormBuilder,
+  ReactiveFormsModule,
+  ValidationErrors,
+  Validators,
+} from "@angular/forms";
 import { CORRESPONDENCE } from "../../core/content/correspondence.content";
 import { EmailService } from "../../core/email/email.service";
 import { ElsewhereComponent } from "./elsewhere.component";
 import { EnvelopeComponent } from "./envelope.component";
 
-type Field = "name" | "email" | "message";
+type FieldName = "name" | "email" | "message";
 
-/** Blank space is not a message. */
-function written(control: AbstractControl<string>): ValidationErrors | null {
-  return control.value.trim() ? null : { unwritten: true };
+/** Like Validators.required, but also rejects whitespace-only text. */
+function notBlank(control: AbstractControl<string>): ValidationErrors | null {
+  return control.value.trim() ? null : { blank: true };
 }
 
 @Component({
@@ -35,27 +41,26 @@ export class LetterComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly formElement = viewChild<ElementRef<HTMLFormElement>>("letter");
   private readonly messageField = viewChild<ElementRef<HTMLTextAreaElement>>("message");
-  private readonly sent = viewChild<ElementRef<HTMLElement>>("sent");
+  private readonly sentStatus = viewChild<ElementRef<HTMLElement>>("sentStatus");
 
   readonly posted = output<void>();
 
   readonly content = CORRESPONDENCE;
-  /** As a letter-writer dates a letter: the day in full, in the visitor's own language. */
   readonly date = new Intl.DateTimeFormat(undefined, { dateStyle: "long" }).format(new Date());
   readonly loading = signal(false);
   readonly submitted = signal(false);
-  /** True after a send that the mail service refused, until the next attempt. */
+  /** True after a failed send, until the next attempt. */
   readonly failed = signal(false);
-  /** The address a sent letter will be answered at; while set, the envelope stands in for the sheet. */
+  /** Email address of the sent message; while set, the envelope replaces the form. */
   readonly repliesTo = signal<string | null>(null);
 
   readonly form = inject(FormBuilder).nonNullable.group({
-    message: ["", written],
+    message: ["", notBlank],
     name: ["", Validators.required],
     email: ["", [Validators.required, Validators.email]],
   });
 
-  showError(field: Field): boolean {
+  showError(field: FieldName): boolean {
     const control = this.form.controls[field];
     return control.invalid && (control.touched || this.submitted());
   }
@@ -65,8 +70,10 @@ export class LetterComponent {
 
     if (this.form.invalid) {
       this.form.markAllAsTouched();
-      // Focus after the error text exists, so it is read out with the field
-      this.focusNext(() => this.formElement()?.nativeElement.querySelector<HTMLElement>(".ng-invalid[formControlName]"));
+      // Focus after render, so screen readers announce the field together with its error.
+      this.focusAfterRender(() =>
+        this.formElement()?.nativeElement.querySelector<HTMLElement>(".ng-invalid[formControlName]")
+      );
       return;
     }
 
@@ -79,14 +86,18 @@ export class LetterComponent {
       this.submitted.set(false);
       this.repliesTo.set(letter.email);
       this.posted.emit();
-      // The sheet is gone, so focus moves to what replaced it
-      this.focusNext(() => this.sent()?.nativeElement);
-      // The envelope is shorter than the sheet was, which can leave it half under the page header
-      afterNextRender(() => this.host.nativeElement.scrollIntoView({ block: "nearest" }), { injector: this.injector });
+      // The form is removed, so focus moves to the confirmation.
+      this.focusAfterRender(() => this.sentStatus()?.nativeElement);
+      // The envelope is shorter than the form and can end up partly under the fixed header.
+      afterNextRender(() => this.host.nativeElement.scrollIntoView({ block: "nearest" }), {
+        injector: this.injector,
+      });
     } catch {
       this.failed.set(true);
-      // The button was disabled under the visitor's focus while sending
-      this.focusNext(() => this.formElement()?.nativeElement.querySelector<HTMLElement>("button[type=submit]"));
+      // Disabling the submit button during the send removed its focus.
+      this.focusAfterRender(() =>
+        this.formElement()?.nativeElement.querySelector<HTMLElement>("button[type=submit]")
+      );
     } finally {
       this.loading.set(false);
     }
@@ -94,10 +105,10 @@ export class LetterComponent {
 
   writeAnother(): void {
     this.repliesTo.set(null);
-    this.focusNext(() => this.messageField()?.nativeElement);
+    this.focusAfterRender(() => this.messageField()?.nativeElement);
   }
 
-  private focusNext(find: () => HTMLElement | null | undefined): void {
-    afterNextRender(() => find()?.focus(), { injector: this.injector });
+  private focusAfterRender(findTarget: () => HTMLElement | null | undefined): void {
+    afterNextRender(() => findTarget()?.focus(), { injector: this.injector });
   }
 }

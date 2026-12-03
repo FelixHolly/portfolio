@@ -41,9 +41,10 @@
   </style>
 </head>
 <body>
-  <!-- iOS Safari colours the status bar from the fixed bar it finds at the top edge on load, and only while that element lives; a view switch replaces each view's own header -->
+  <!-- iOS Safari takes the status bar colour from a fixed element at the top edge on load, and only
+       while it exists. It lives here because switching views replaces each view's header. -->
   <div class="top-edge" aria-hidden="true"></div>
-  <!-- Painted before any script runs; the app removes it once its own entrance is on screen -->
+  <!-- Static entrance heading for the first paint; the app removes it once its entrance renders. -->
   <div id="shell" class="shell" aria-hidden="true">
     <p class="eyebrow eyebrow-entrance">Technical Lead, Full Stack</p>
     <p class="font-display font-medium text-bone text-center leading-none text-5xl sm:text-6xl xl:text-8xl">Felix Hollndonner</p>

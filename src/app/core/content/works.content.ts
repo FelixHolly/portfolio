@@ -1,6 +1,6 @@
 import { Work } from "./work.model";
 
-/** Hanging order of Room II. Küchenschelle, the finished commission, stays first. */
+/** Display order in Room II and the catalogue; Küchenschelle must stay first. */
 export const WORKS: readonly Work[] = [
   {
     slug: "kuechenschelle",
