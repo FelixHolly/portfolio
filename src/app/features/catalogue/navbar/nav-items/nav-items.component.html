@@ -1,6 +1,6 @@
 <ul class="nav-ul" [class.nav-ul--sheet]="sheet()">
   @for (item of rooms(); track item.id) {
-    @let current = activeId() === item.id;
+    @let isCurrent = activeId() === item.id;
     <li class="nav-li">
       <a
         routerLink="/"
@@ -8,12 +8,12 @@
         queryParamsHandling="preserve"
         appSectionLink
         class="nav-li_a"
-        [class.nav-active]="current"
-        [attr.aria-current]="current ? 'location' : null"
+        [class.nav-active]="isCurrent"
+        [attr.aria-current]="isCurrent ? 'location' : null"
         (click)="linkClick.emit()"
       >
         {{ item.plain }}
-        @if (sheet() && current) {
+        @if (sheet() && isCurrent) {
           <span class="nav-here" aria-hidden="true">You are here</span>
         }
       </a>

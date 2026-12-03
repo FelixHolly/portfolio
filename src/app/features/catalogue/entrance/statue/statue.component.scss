@@ -1,21 +1,23 @@
 $graphite: #141417;
 $clear: rgba(20, 20, 23, 0);
 
-/* The host is the band the statue stands in; `--lion` is the statue's own height within it */
+/* `--lion` is the statue's rendered height within the host. */
 :host {
   position: relative;
   display: block;
   pointer-events: none;
 }
 
-/* Measured here and not on the host: a height that comes from flex growth answers container units with zero */
+/* The size container, rather than the host: the host's height comes from flex growth, and there
+   container query units resolve to 0. */
 .band {
   position: absolute;
   inset: 0;
   container-type: size;
 }
 
-/* The scene's camera decides both numbers: it sees twice the statue's height, and statue and plinth centre 69% of the way down */
+/* Both factors follow from the scene camera: it frames twice the statue's height and centres the
+   statue and plinth 69% of the way down. */
 .frame {
   --tall: calc(var(--lion, 70cqh) * 2);
   position: absolute;
@@ -25,9 +27,9 @@ $clear: rgba(20, 20, 23, 0);
   height: var(--tall);
   translate: -50% 0;
 
-  /* Every edge gives way to the wall, and the plinth's foot to shadow, so the picture never shows as a rectangle */
+  /* Fades every edge into the background so the image never reads as a rectangle. */
   &::after {
-    content: '';
+    content: "";
     position: absolute;
     inset: 0;
     background:
@@ -40,7 +42,7 @@ $clear: rgba(20, 20, 23, 0);
     --wide: 1;
   }
 
-  /* A browser from before container units cannot size it by the statue: there it stands in the band, the statue half as tall */
+  /* Without container units the frame fills the host, so the statue is half the host's height. */
   @supports not (height: 1cqh) {
     top: 0;
     width: auto;

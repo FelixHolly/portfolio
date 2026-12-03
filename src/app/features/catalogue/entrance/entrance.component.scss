@@ -1,4 +1,5 @@
-/* The statue's height where the foot row stands either side of its plinth: what the height allows, and what the row leaves of the width */
+/* Statue height in the layout where the bottom row splits around the plinth: limited by the height
+   and by the width the row leaves free. */
 $flanked-lion: min(77cqh, calc((100cqw - 54rem) / 1.2));
 
 :host {
@@ -9,7 +10,7 @@ $flanked-lion: min(77cqh, calc((100cqw - 54rem) / 1.2));
 .entrance {
   min-height: 100vh;
   min-height: 100svh;
-  /* Where the statue's picture cannot be sized by container units it may be wider than a narrow screen */
+  /* Without container query units the statue image can be wider than a narrow viewport. */
   overflow-x: clip;
 }
 
@@ -26,7 +27,7 @@ app-entrance-statue {
   flex: 1 1 auto;
   width: 100%;
   min-height: 13rem;
-  /* The statue, its plinth down to where it goes into shadow, and a little air under the name fill the height */
+  /* The statue, its visible plinth and a gap below the heading together fill the host. */
   --lion: min(76cqh, 84cqw, 40rem);
 }
 
@@ -76,7 +77,7 @@ app-entrance-statue {
   }
 }
 
-/* Tighter type keeps both rows whole at 320px */
+/* Tighter type keeps each row on a single line at 320px. */
 @media (max-width: 22.49rem) {
   .stack {
     font-size: 0.7rem;
@@ -100,9 +101,10 @@ app-entrance-statue {
   }
 }
 
-/* A wide, low window, as the gallery's own entrance: the statue takes the whole height and the foot row parts round its plinth */
+/* Wide, short viewports, as in the gallery entrance: the statue fills the height and the bottom row
+   splits around the plinth. */
 @media (min-width: 1280px) and (max-height: 800px) {
-  /* The row's gap is the plinth's width, which only container units can give it */
+  /* The gap between the row's halves matches the plinth width, which needs container units. */
   @supports (height: 1cqh) {
     .stage {
       position: relative;
@@ -134,7 +136,7 @@ app-entrance-statue {
 
     .stack {
       padding-inline-end: calc(#{$flanked-lion} * 0.6);
-      /* As tall as the plaques across the plinth, so the line stands level with their lettering */
+      /* Matches the plaque height so the text lines up with the plaque labels. */
       line-height: 2.75rem;
       text-align: end;
     }
@@ -151,10 +153,18 @@ app-entrance-statue {
 }
 
 @keyframes settle {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: none; }
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .intro-item { animation: none; }
+  .intro-item {
+    animation: none;
+  }
 }

@@ -1,52 +1,94 @@
 <section class="c-space my-24" id="projects">
-    <span id="works" class="anchor"></span>
-    <app-room-label numeral="II" title="The Works" appReveal />
+  <span id="works" class="anchor"></span>
+  <app-room-label numeral="II" title="The Works" appReveal />
 
-    @for (hung of commissions(); track hung.work.slug) {
-        @let work = hung.work;
-        <article class="commission" [id]="'works-' + work.slug">
-            <app-wall-label placement="page" lead [work]="work">
-                <div class="pictures" appReveal [class.pictures--phone-led]="hung.phoneLed">
-                    <app-framed-image class="lead-picture" [class.lead-picture--upright]="hung.lead.orientation === 'portrait'" [image]="hung.lead" [sizes]="hung.phoneLed ? '(min-width: 768px) 14rem, 55vw' : '(min-width: 1024px) 60vw, 100vw'" />
-                    @if (hung.others.length) {
-                        <div class="picture-row" tabindex="0" role="group" [attr.aria-label]="'More pictures of ' + work.title">
-                            @for (image of hung.others; track image.src) {
-                                <app-framed-image [image]="image" sizes="(min-width: 1024px) 50vw, 80vw" />
-                            }
-                        </div>
-                    }
-                </div>
-            </app-wall-label>
-            @if (work.caseStudy || work.film) {
-                <details class="account" appReveal>
-                    <summary>
-                        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <path d="m9 5 7 7-7 7" />
-                        </svg>
-                        Read the case study
-                    </summary>
-                    @if (work.film; as film) {
-                        <app-work-film class="mt-5" [film]="film" [poster]="work.images[0].src" />
-                    }
-                    @if (work.caseStudy; as sections) {
-                        <app-case-study class="mt-6" [sections]="sections" [headingLevel]="4" />
-                    }
-                </details>
-            }
-        </article>
+  @for (commission of commissions(); track commission.work.slug) {
+    @let work = commission.work;
+    <article class="commission" [id]="'works-' + work.slug">
+      <app-wall-label placement="page" lead [work]="work">
+        <div class="pictures" appReveal [class.pictures--phone-led]="commission.hasPhoneLead">
+          <app-framed-image
+            class="lead-picture"
+            [class.lead-picture--upright]="commission.leadImage.orientation === 'portrait'"
+            [image]="commission.leadImage"
+            [sizes]="
+              commission.hasPhoneLead
+                ? '(min-width: 768px) 14rem, 55vw'
+                : '(min-width: 1024px) 60vw, 100vw'
+            "
+          />
+          @if (commission.otherImages.length) {
+            <div
+              class="picture-row"
+              tabindex="0"
+              role="group"
+              [attr.aria-label]="'More pictures of ' + work.title"
+            >
+              @for (image of commission.otherImages; track image.src) {
+                <app-framed-image [image]="image" sizes="(min-width: 1024px) 50vw, 80vw" />
+              }
+            </div>
+          }
+        </div>
+      </app-wall-label>
+      @if (work.caseStudy || work.film) {
+        <details class="account" appReveal>
+          <summary>
+            <svg
+              viewBox="0 0 24 24"
+              width="14"
+              height="14"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="m9 5 7 7-7 7" />
+            </svg>
+            Read the case study
+          </summary>
+          @if (work.film; as film) {
+            <app-work-film class="mt-5" [film]="film" [poster]="work.images[0].src" />
+          }
+          @if (work.caseStudy; as sections) {
+            <app-case-study class="mt-6" [sections]="sections" [headingLevel]="4" />
+          }
+        </details>
+      }
+    </article>
+  }
+
+  <div class="plinth-rule my-12 sm:my-24" appReveal></div>
+
+  <div class="plain-frames">
+    @for (work of plainFramed(); track work.slug) {
+      @let isLandscape = work.images[0].orientation === "landscape";
+      @let isStudy = work.kind === "study";
+      <article
+        class="plain-work"
+        [id]="'works-' + work.slug"
+        appReveal
+        [revealDelay]="$index * 120"
+      >
+        <app-wall-label
+          placement="page"
+          [class.label--beside]="isStudy"
+          [compact]="isStudy"
+          [work]="work"
+        >
+          <app-framed-image
+            class="plain-frame"
+            [class.plain-frame--wide]="isLandscape"
+            [image]="work.images[0]"
+            variant="plain"
+            [sizes]="
+              isLandscape ? '(min-width: 768px) 22rem, 90vw' : '(min-width: 768px) 14rem, 8rem'
+            "
+          />
+        </app-wall-label>
+      </article>
     }
-
-    <div class="plinth-rule my-12 sm:my-24" appReveal></div>
-
-    <div class="plain-frames">
-        @for (work of plainFramed(); track work.slug) {
-            @let wide = work.images[0].orientation === 'landscape';
-            @let study = work.kind === 'study';
-            <article class="plain-work" [id]="'works-' + work.slug" appReveal [revealDelay]="$index * 120">
-                <app-wall-label placement="page" [class.label--beside]="study" [compact]="study" [work]="work">
-                    <app-framed-image class="plain-frame" [class.plain-frame--wide]="wide" [image]="work.images[0]" variant="plain" [sizes]="wide ? '(min-width: 768px) 22rem, 90vw' : '(min-width: 768px) 14rem, 8rem'" />
-                </app-wall-label>
-            </article>
-        }
-    </div>
+  </div>
 </section>

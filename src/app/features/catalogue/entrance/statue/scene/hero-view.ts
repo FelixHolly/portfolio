@@ -1,10 +1,16 @@
-/** What the entrance needs from its live statue; keeps three.js out of the catalogue's own chunk. */
+/**
+ * The live statue scene as the entrance uses it. This module has no three.js imports, so the
+ * catalogue chunk does not depend on three.js.
+ */
 export interface HeroView {
-  /** The mouse in -1..1 across and down the window. */
+  /** Pointer position normalized to -1..1 across the window (left to right, top to bottom). */
   setPointer(x: number, y: number): void;
-  /** How far the statue has scrolled away, 0 to 1. */
-  setScroll(share: number): void;
-  /** Call when the canvas changes size. Dust drifts only below `ceiling`, a share of the way down the canvas, 0 to 1. */
+  /** Scroll progress of the entrance out of the viewport, 0 to 1. */
+  setScroll(progress: number): void;
+  /**
+   * Call when the canvas changes size. Dust is drawn only below `ceiling`, a fraction of the canvas
+   * height measured from the top (0 to 1).
+   */
   resize(ceiling: number): void;
   setPaused(paused: boolean): void;
   dispose(): void;
@@ -12,42 +18,48 @@ export interface HeroView {
 
 export interface HeroViewOptions {
   assets: { dracoPath: string; lionModel: string };
-  /** Called once, after the first frame with the statue in it has been drawn. */
+  /** Called once, after the first frame that shows the statue has rendered. */
   onReady(): void;
-  /** Called once if the scene cannot go on: the statue did not load, the graphics context went, or frames stayed too slow. */
+  /**
+   * Called once if the scene cannot continue: the model failed to load, the WebGL context was lost,
+   * or frames stayed too slow.
+   */
   onLost(): void;
 }
 
-export type HeroSceneFactory = (canvas: HTMLCanvasElement, options: HeroViewOptions) => Promise<HeroView>;
+export type HeroSceneFactory = (
+  canvas: HTMLCanvasElement,
+  options: HeroViewOptions
+) => Promise<HeroView>;
 
-/** The walk round the statue, in radians: for the mouse at the window's edge, and for the statue scrolled wholly away. */
-export const TURN = { pointer: 0.1, scroll: 0.3 } as const;
-/** How far the eye rises or sinks with the mouse at the window's top or bottom, in metres. */
-export const LIFT = 0.22;
-/** The light left on the statue once it has scrolled away, and the stretch of the scroll over which it goes. */
-const SHADOW = { level: 0.1, from: 0.12, to: 0.85 } as const;
+/** Maximum camera orbit in radians: from the pointer at the window edge, and from full scroll. */
+export const CAMERA_ORBIT = { pointer: 0.1, scroll: 0.3 } as const;
+/** Maximum vertical camera offset in metres, with the pointer at the top or bottom edge. */
+export const CAMERA_LIFT = 0.22;
+/** The statue's light fades from 1 to `floor` between these scroll progress values. */
+const LIGHT_FADE = { floor: 0.1, start: 0.12, end: 0.85 } as const;
 
 function clamp(value: number, low: number, high: number): number {
   return Math.min(Math.max(value, low), high);
 }
 
-/** `reach` is how far the page must scroll for the statue to be gone; a bounce above the top counts as the top. */
-export function scrollShare(scrollY: number, reach: number): number {
-  return reach > 0 ? clamp(scrollY / reach, 0, 1) : 0;
+/** Fraction of `exitScrollY` scrolled, clamped to 0..1 so overscroll above the top counts as 0. */
+export function scrollProgress(scrollY: number, exitScrollY: number): number {
+  return exitScrollY > 0 ? clamp(scrollY / exitScrollY, 0, 1) : 0;
 }
 
-/** The camera's place on its arc round the statue, in radians: towards the mouse, and on round as the page scrolls. */
-export function turnFor(pointerX: number, scroll: number): number {
-  return clamp(pointerX, -1, 1) * TURN.pointer + clamp(scroll, 0, 1) * TURN.scroll;
+/** Camera orbit angle in radians: towards the pointer, plus a further turn as the page scrolls. */
+export function orbitAngleFor(pointerX: number, scroll: number): number {
+  return clamp(pointerX, -1, 1) * CAMERA_ORBIT.pointer + clamp(scroll, 0, 1) * CAMERA_ORBIT.scroll;
 }
 
-/** How far the eye rises, in metres: it sinks as the mouse rises, so the statue seems to lift its head towards it. */
-export function liftFor(pointerY: number): number {
-  return clamp(pointerY, -1, 1) * LIFT;
+/** Vertical camera offset in metres. It drops as the pointer moves up (y is -1 at the top). */
+export function cameraLiftFor(pointerY: number): number {
+  return clamp(pointerY, -1, 1) * CAMERA_LIFT;
 }
 
-/** The light on the statue, 1 to `SHADOW.level`: it recedes into shadow as the visitor scrolls on. */
-export function levelFor(scroll: number): number {
-  const gone = clamp((scroll - SHADOW.from) / (SHADOW.to - SHADOW.from), 0, 1);
-  return 1 - (1 - SHADOW.level) * gone * gone * (3 - 2 * gone);
+/** Light level on the statue: 1 near the top of the page, easing down to `LIGHT_FADE.floor`. */
+export function lightLevelFor(scroll: number): number {
+  const fade = clamp((scroll - LIGHT_FADE.start) / (LIGHT_FADE.end - LIGHT_FADE.start), 0, 1);
+  return 1 - (1 - LIGHT_FADE.floor) * fade * fade * (3 - 2 * fade);
 }

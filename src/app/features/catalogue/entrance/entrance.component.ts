@@ -8,7 +8,13 @@ import { StatueComponent } from "./statue/statue.component";
 @Component({
   selector: "app-entrance",
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, ArrowDownIconComponent, GalleryDoorComponent, SectionLinkDirective, StatueComponent],
+  imports: [
+    RouterLink,
+    ArrowDownIconComponent,
+    GalleryDoorComponent,
+    SectionLinkDirective,
+    StatueComponent,
+  ],
   templateUrl: "./entrance.component.html",
   styleUrl: "./entrance.component.scss",
 })

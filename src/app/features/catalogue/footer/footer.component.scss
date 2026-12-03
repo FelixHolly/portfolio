@@ -1,5 +1,4 @@
-/* Render brand social icons monochrome so they hold the single-accent palette;
-   they lift toward bone on hover alongside the gold border. */
+/* Brand icons are greyscale to keep to the single-accent palette, and brighten on hover. */
 .social-icon img {
   filter: grayscale(1) brightness(1.5);
   opacity: 0.7;

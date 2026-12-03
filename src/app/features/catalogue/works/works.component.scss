@@ -18,7 +18,7 @@
   margin-inline: auto;
 }
 
-/* Swiped sideways on a phone: each picture stops at the edge and the next one shows its side */
+/* Scrolls sideways on small screens; each image snaps to the edge with the next partly visible. */
 .picture-row {
   --gutter: 1.25rem;
   display: flex;
@@ -40,7 +40,7 @@
     scroll-snap-align: start;
   }
 
-  /* The row runs to both screen edges, where a ring drawn outside it would be cut off */
+  /* The row spans the full viewport width, where an outer focus ring would be clipped. */
   &:focus-visible {
     outline-offset: -2px;
   }
@@ -65,7 +65,8 @@
     margin-inline: auto;
   }
 
-  /* Four tracks in these shares hang the wide view and the phone view at about one height, over two equal views */
+  /* Track ratios that give the wide image and the phone image about the same height, above two
+     equal images. */
   .pictures--phone-led {
     grid-template-columns: 1.15fr 1.15fr 1fr 1.3fr;
 
@@ -107,7 +108,7 @@
 .plain-work {
   display: grid;
 
-  /* Every part of a label shares its row with its neighbours', so titles, frames and text start level */
+  /* Subgrid rows align titles, frames and text across neighbouring labels. */
   @media (min-width: 768px) {
     &,
     app-wall-label {
@@ -117,7 +118,7 @@
     }
   }
 
-  /* Alone on the last row of two columns, a work would otherwise sit under an empty half of the wall */
+  /* Centres a work left alone on the last row of the two-column layout. */
   @media (min-width: 768px) and (max-width: 1023.98px) {
     &:last-child:nth-child(odd) {
       grid-column: 1 / -1;
@@ -133,7 +134,7 @@
   margin-block: 1.25rem 0.5rem;
   justify-self: center;
 
-  /* Hung on one centre line, as on the gallery wall */
+  /* Frames in a row share one centre line, as on the gallery wall. */
   @media (min-width: 768px) {
     justify-self: start;
     align-self: center;
@@ -148,11 +149,11 @@
   width: min(100%, 22rem);
 }
 
-/* An unfinished study takes less of a phone: a small frame with its label beside it */
+/* On small screens a study shows a small frame beside its label. */
 @media (max-width: 767.98px) {
   .plain-work .label--beside {
     grid-template-columns: 6.75rem minmax(0, 1fr);
-    /* The last row takes up a frame taller than its label, so the label's lines stay together */
+    /* The last row absorbs a frame taller than the label, so the label's lines stay together. */
     grid-template-rows: repeat(5, auto) 1fr;
     column-gap: 1rem;
 
@@ -176,7 +177,7 @@
     align-items: center;
     gap: 0.75rem;
     min-height: 2.75rem;
-    font-family: 'JetBrains Mono', monospace;
+    font-family: "JetBrains Mono", monospace;
     font-size: 0.8rem;
     letter-spacing: 0.15em;
     text-transform: uppercase;

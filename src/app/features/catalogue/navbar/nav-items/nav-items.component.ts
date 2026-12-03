@@ -1,4 +1,12 @@
-import { booleanAttribute, ChangeDetectionStrategy, Component, computed, inject, input, output } from "@angular/core";
+import {
+  booleanAttribute,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+} from "@angular/core";
 import { RouterLink } from "@angular/router";
 import { roomOf, ROOMS } from "../../../../core/place/places";
 import { PlaceService } from "../../../../core/place/place.service";
@@ -13,7 +21,7 @@ import { SectionLinkDirective } from "../section-link.directive";
 export class NavItemsComponent {
   private readonly place = inject(PlaceService);
 
-  /** The phone menu's rows. They add the way home, which the wordmark beside the header's links already is. */
+  /** True for the mobile menu's rows, which add a Home link (the header has the wordmark). */
   readonly sheet = input(false, { transform: booleanAttribute });
   readonly linkClick = output<void>();
 

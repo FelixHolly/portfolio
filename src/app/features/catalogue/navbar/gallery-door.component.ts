@@ -1,7 +1,10 @@
 import { ChangeDetectionStrategy, Component, inject } from "@angular/core";
 import { ViewModeService } from "../../../core/view-mode/view-mode.service";
 
-/** Beside the shared view switch because that one's label is fixed: on a phone the gallery is the heavy view and is named as such. */
+/**
+ * Gallery button for small screens. Unlike the shared view switch, whose label is fixed, it names
+ * the gallery as the 3D view, which is the heavier one on a phone.
+ */
 @Component({
   selector: "app-gallery-door",
   changeDetection: ChangeDetectionStrategy.OnPush,
