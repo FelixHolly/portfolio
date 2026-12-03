@@ -9,7 +9,7 @@ describe("Post", () => {
   let desk: Group;
   let post: Post;
 
-  /** Plays the flight from `start`, returning where the envelope was at each step. */
+  /** Steps the flight from `start` in 20 ms frames and returns the envelope position per frame. */
   function fly(start: number): Vector3[] {
     const trail: Vector3[] = [];
     for (let now = start; now < start + 10_000; now += 20) {
@@ -17,7 +17,7 @@ describe("Post", () => {
       trail.push(post.envelope.position.clone());
       if (!flying) return trail;
     }
-    throw new Error("the envelope never landed");
+    throw new Error("the envelope flight did not finish");
   }
 
   beforeEach(() => {
@@ -27,7 +27,7 @@ describe("Post", () => {
     post = new Post(createPalette(), desk);
   });
 
-  it("leaves the envelope lying on the desk until a letter is sent", () => {
+  it("keeps the envelope on the desk until a letter is sent", () => {
     const { position } = post.envelope;
 
     expect(post.envelope.visible).toBeTrue();
@@ -38,14 +38,21 @@ describe("Post", () => {
     expect(post.envelope.visible).toBeTrue();
   });
 
-  it("carries the envelope up to the slot, slides it in and hides it", () => {
+  it("flies the envelope to the slot, slides it in and hides it", () => {
     const rest = post.envelope.position.clone();
     post.send(1000, false);
     const trail = fly(1000);
     const last = trail[trail.length - 1];
 
     expect(trail[0].distanceTo(rest)).toBeLessThan(1e-6);
-    expect(trail.some((point) => Math.abs(point.x - slot.x) < 0.01 && Math.abs(point.y - slot.y) < 0.01 && point.z > boxFront)).toBeTrue();
+    expect(
+      trail.some(
+        (point) =>
+          Math.abs(point.x - slot.x) < 0.01 &&
+          Math.abs(point.y - slot.y) < 0.01 &&
+          point.z > boxFront
+      )
+    ).toBeTrue();
     expect(last.x).toBeCloseTo(slot.x, 3);
     expect(last.y).toBeCloseTo(slot.y, 3);
     expect(last.z).toBeLessThan(boxFront - 0.08);
@@ -62,7 +69,7 @@ describe("Post", () => {
     expect(seconds).toBeLessThan(3);
   });
 
-  it("never dips under the desk top or passes through the box on the way up", () => {
+  it("stays above the desk top and in front of the box while rising", () => {
     const rest = post.envelope.position.clone();
     post.send(0, false);
 
@@ -72,14 +79,14 @@ describe("Post", () => {
     }
   });
 
-  it("is simply gone for a visitor who asked for less motion", () => {
+  it("hides the envelope immediately with reduced motion", () => {
     post.send(0, true);
 
     expect(post.envelope.visible).toBeFalse();
     expect(post.update(10)).toBeFalse();
   });
 
-  it("starts again from the desk when another letter is sent", () => {
+  it("restarts from the desk when another letter is sent", () => {
     const rest = post.envelope.position.clone();
     post.send(0, false);
     fly(0);
@@ -91,7 +98,7 @@ describe("Post", () => {
     expect(post.update(50_000)).toBeTrue();
   });
 
-  it("restarts cleanly when a second letter goes while the first is still in the air", () => {
+  it("restarts from the desk when a letter is sent mid-flight", () => {
     const rest = post.envelope.position.clone();
     post.send(0, false);
     post.update(600);

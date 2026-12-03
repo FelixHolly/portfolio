@@ -1,17 +1,30 @@
 import { HemisphereLight, MathUtils, Object3D, SpotLight } from "three";
 import { FIRST_WORK_STOP } from "./film";
-import { DESK, HANG_Z, LECTERN, PieceSlot, PORTRAIT, ROTUNDA, SKILL_PLAQUES, STAND } from "./layout";
+import {
+  DESK,
+  HANG_Z,
+  LECTERN,
+  PieceSlot,
+  PORTRAIT,
+  ROTUNDA,
+  SKILL_PLAQUES,
+  STAND,
+} from "./layout";
 import { exitStop, hallProgress } from "./vista";
 
-interface PieceLight {
+/** Piece light settings: peak intensity, and beam angle in radians from afar and at its stop. */
+interface Beam {
+  maxIntensity: number;
+  wideAngle: number;
+  narrowAngle: number;
+}
+
+interface PieceLight extends Beam {
   light: SpotLight;
-  /** Stops from which this piece should read as lit. */
+  /** Stops from which the piece is lit. */
   stops: number[];
-  /** The stop where the visitor stands in front of it and the beam tightens. */
+  /** The stop in front of the piece, where the beam is narrowest. */
   focus: number;
-  full: number;
-  wide: number;
-  tight: number;
 }
 
 type Point = [number, number, number];
@@ -20,31 +33,59 @@ const WARM = 0xffe7c2;
 const COOL = 0x9fb2d0;
 const AMBER = 0xffd9a0;
 
-function spot(from: Point, to: Point, angle: number, color = WARM): SpotLight {
+const LARGE_PIECE_BEAM: Beam = { maxIntensity: 110, wideAngle: 0.66, narrowAngle: 0.56 };
+const SMALL_PIECE_BEAM: Beam = { maxIntensity: 75, wideAngle: 0.44, narrowAngle: 0.32 };
+/** Statue light intensities at full level. */
+const STATUE_INTENSITY = { key: 560, rim: 330 } as const;
+/** Share of full intensity a light keeps when the camera is out of its reach. */
+const STATUE_MIN_LEVEL = 0.35;
+const PIECE_MIN_LEVEL = 0.3;
+/** Distance in stops over which a light brightens as the camera approaches it. */
+const LIGHT_REACH = 1.6;
+
+function createSpot(from: Point, to: Point, angle: number, color = WARM): SpotLight {
   const light = new SpotLight(color, 0, 18, angle, 0.75, 2);
   light.position.set(...from);
   light.target.position.set(...to);
   return light;
 }
 
+/** Spotlight on the hanging wall, high in front of the point it lights. */
+function createWallSpot(x: number, y: number, angle: number): SpotLight {
+  return createSpot([x, 4.9, HANG_Z + 3.2], [x, y, HANG_Z], angle);
+}
+
+/** 1 at `stop`, falling linearly to 0 at `reach` stops away. */
 function nearness(progress: number, stop: number, reach: number): number {
   return MathUtils.clamp(1 - Math.abs(progress - stop) / reach, 0, 1);
 }
 
-/** Museum lighting: a dim ambient wash and one spotlight per piece that brightens as the visitor nears it. */
+/**
+ * Gallery lighting: a dim ambient fill, a key and a rim light on the statue, and one spotlight per
+ * piece that brightens as the camera approaches.
+ */
 export class GalleryLights {
   readonly objects: Object3D[] = [];
   private readonly pieces: PieceLight[] = [];
-  // From over the arriving visitor's left shoulder, and a cool edge from behind on the other side
-  private readonly lionKey = spot([ROTUNDA.x - 4.4, 6.6, -3.6], [ROTUNDA.x, 2.5, 0], 0.44, AMBER);
-  private readonly lionRim = spot([ROTUNDA.x + 1.6, 4.6, 4.8], [ROTUNDA.x, 2.6, 0], 0.46, COOL);
+  // Warm key from the front left as seen on arrival, cool rim from behind on the right
+  private readonly lionKey = createSpot(
+    [ROTUNDA.x - 4.4, 6.6, -3.6],
+    [ROTUNDA.x, 2.5, 0],
+    0.44,
+    AMBER
+  );
+  private readonly lionRim = createSpot(
+    [ROTUNDA.x + 1.6, 4.6, 4.8],
+    [ROTUNDA.x, 2.6, 0],
+    0.46,
+    COOL
+  );
   private readonly exit: number;
 
-  constructor(slots: readonly PieceSlot[], stand = false) {
+  constructor(slots: readonly PieceSlot[], hasStand = false) {
     this.exit = exitStop(slots.length);
-    const firstPiece = FIRST_WORK_STOP;
-    const overview = firstPiece - 1;
-    const visitorsBook = firstPiece + slots.length;
+    const overview = FIRST_WORK_STOP - 1;
+    const visitorsBook = FIRST_WORK_STOP + slots.length;
 
     this.lionKey.penumbra = 1;
     this.lionKey.castShadow = true;
@@ -54,67 +95,93 @@ export class GalleryLights {
     this.addLight(this.lionKey);
     this.addLight(this.lionRim);
 
-    this.addPiece(spot([PORTRAIT.x, 4.9, HANG_Z + 3.2], [PORTRAIT.x, PORTRAIT.y, HANG_Z], 0.5), [1], 1, 95, 0.5, 0.4);
-    this.addPiece(spot([SKILL_PLAQUES.x, 4.9, HANG_Z + 3.2], [SKILL_PLAQUES.x, SKILL_PLAQUES.y, HANG_Z], 0.62), [2], 2, 110, 0.66, 0.56);
+    this.addPiece(createWallSpot(PORTRAIT.x, PORTRAIT.y, 0.5), {
+      stops: [1],
+      focus: 1,
+      maxIntensity: 95,
+      wideAngle: 0.5,
+      narrowAngle: 0.4,
+    });
+    this.addPiece(createWallSpot(SKILL_PLAQUES.x, SKILL_PLAQUES.y, 0.62), {
+      stops: [2],
+      focus: 2,
+      ...LARGE_PIECE_BEAM,
+    });
 
     slots.forEach((slot, index) => {
-      const commission = slot.frames.length > 1 || slot.frames[0].gilded;
-      this.addPiece(
-        spot([slot.centre.x, 4.9, HANG_Z + 3.2], [slot.centre.x, slot.centre.y, HANG_Z], 0.62),
-        [overview, firstPiece + index],
-        firstPiece + index,
-        commission ? 110 : 75,
-        commission ? 0.66 : 0.44,
-        commission ? 0.56 : 0.32,
-      );
+      const stop = FIRST_WORK_STOP + index;
+      const isCommission = slot.frames.length > 1 || slot.frames[0].gilded;
+      this.addPiece(createWallSpot(slot.centre.x, slot.centre.y, 0.62), {
+        stops: [overview, stop],
+        focus: stop,
+        ...(isCommission ? LARGE_PIECE_BEAM : SMALL_PIECE_BEAM),
+      });
     });
 
     this.addPiece(
-      spot([LECTERN.x - 0.3, 4.7, LECTERN.z + 1.8], [LECTERN.x, 1, LECTERN.z], 0.6),
-      [visitorsBook],
-      visitorsBook,
-      110,
-      0.62,
-      0.5,
+      createSpot([LECTERN.x - 0.3, 4.7, LECTERN.z + 1.8], [LECTERN.x, 1, LECTERN.z], 0.6),
+      {
+        stops: [visitorsBook],
+        focus: visitorsBook,
+        maxIntensity: 110,
+        wideAngle: 0.62,
+        narrowAngle: 0.5,
+      }
     );
-    this.addPiece(
-      spot([DESK.x - 0.2, 4.7, DESK.z + 1.6], [DESK.x, 0.8, DESK.z], 0.62),
-      [visitorsBook + 1],
-      visitorsBook + 1,
-      110,
-      0.64,
-      0.52,
-    );
-    if (stand) {
-      this.addPiece(spot([STAND.x + 1.6, 4.7, STAND.z + 0.3], [STAND.x, 0.95, STAND.z], 0.3), [this.exit], this.exit, 60, 0.34, 0.27);
+    this.addPiece(createSpot([DESK.x - 0.2, 4.7, DESK.z + 1.6], [DESK.x, 0.8, DESK.z], 0.62), {
+      stops: [visitorsBook + 1],
+      focus: visitorsBook + 1,
+      maxIntensity: 110,
+      wideAngle: 0.64,
+      narrowAngle: 0.52,
+    });
+    if (hasStand) {
+      this.addPiece(
+        createSpot([STAND.x + 1.6, 4.7, STAND.z + 0.3], [STAND.x, 0.95, STAND.z], 0.3),
+        {
+          stops: [this.exit],
+          focus: this.exit,
+          maxIntensity: 60,
+          wideAngle: 0.34,
+          narrowAngle: 0.27,
+        }
+      );
     }
   }
 
-  /** `lionLevel` runs 0..1 as the lights come up on the statue. */
+  /** `lionLevel` (0 to 1) fades the statue lights in while the intro runs. */
   update(progress: number, lionLevel: number): void {
-    const atEntrance = 0.35 + 0.65 * nearness(hallProgress(progress, this.exit), 0, 1.6);
-    this.lionKey.intensity = 560 * lionLevel * atEntrance;
-    this.lionRim.intensity = 330 * lionLevel * atEntrance;
+    const hallNearness = nearness(hallProgress(progress, this.exit), 0, LIGHT_REACH);
+    const hallLevel = STATUE_MIN_LEVEL + (1 - STATUE_MIN_LEVEL) * hallNearness;
+    this.lionKey.intensity = STATUE_INTENSITY.key * lionLevel * hallLevel;
+    this.lionRim.intensity = STATUE_INTENSITY.rim * lionLevel * hallLevel;
 
     for (const piece of this.pieces) {
-      let lit = 0;
-      for (const stop of piece.stops) lit = Math.max(lit, nearness(progress, stop, 1.6));
-      piece.light.intensity = piece.full * (0.3 + 0.7 * lit);
-      piece.light.angle = MathUtils.lerp(piece.wide, piece.tight, nearness(progress, piece.focus, 1));
+      let pieceNearness = 0;
+      for (const stop of piece.stops) {
+        pieceNearness = Math.max(pieceNearness, nearness(progress, stop, LIGHT_REACH));
+      }
+      const level = PIECE_MIN_LEVEL + (1 - PIECE_MIN_LEVEL) * pieceNearness;
+      piece.light.intensity = piece.maxIntensity * level;
+      piece.light.angle = MathUtils.lerp(
+        piece.wideAngle,
+        piece.narrowAngle,
+        nearness(progress, piece.focus, 1)
+      );
     }
+  }
+
+  /** Turns the statue's shadow on or off; the lowest quality tier renders without it. */
+  setStatueShadow(enabled: boolean): void {
+    this.lionKey.castShadow = enabled;
   }
 
   private addLight(light: SpotLight): void {
     this.objects.push(light, light.target);
   }
 
-  private addPiece(light: SpotLight, stops: number[], focus: number, full: number, wide: number, tight: number): void {
+  private addPiece(light: SpotLight, settings: Omit<PieceLight, "light">): void {
     this.addLight(light);
-    this.pieces.push({ light, stops, focus, full, wide, tight });
-  }
-
-  /** The lowest tier of quality lights the statue without a shadow. */
-  setStatueShadow(cast: boolean): void {
-    this.lionKey.castShadow = cast;
+    this.pieces.push({ light, ...settings });
   }
 }
