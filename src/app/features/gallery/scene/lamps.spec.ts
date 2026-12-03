@@ -85,7 +85,7 @@ function everyLevel(cascade: LampCascade): number[] {
 describe("LampCascade", () => {
   let cascade: LampCascade;
   /** Updates the cascade at `at` for `seconds`, heading for `at` unless told otherwise. */
-  const stand = (seconds: number, at: { progress: number; x: number }, heading = at.progress) =>
+  const updateAt = (seconds: number, at: { progress: number; x: number }, heading = at.progress) =>
     cascade.update(seconds, at, heading);
 
   beforeEach(() => {
@@ -93,7 +93,7 @@ describe("LampCascade", () => {
   });
 
   it("keeps every room dark and requests no frames while the camera is in the hall", () => {
-    expect(stand(1, ENTRANCE)).toBeFalse();
+    expect(updateAt(1, ENTRANCE)).toBeFalse();
     expect(everyLevel(cascade)).toEqual(new Array(10).fill(0));
     expect(cascade.litRooms).toBe(0);
   });
@@ -101,11 +101,11 @@ describe("LampCascade", () => {
   it("starts a room's lamps once the camera is within reach of its doorway", () => {
     const short = { progress: 0.6, x: ROOMS[0].door - LAMP_REACH - 0.01 };
 
-    expect(stand(1, short)).toBeFalse();
+    expect(updateAt(1, short)).toBeFalse();
     expect(levels(cascade, 0)).toEqual([0, 0]);
 
-    expect(stand(FRAME, INTO[0])).toBeTrue();
-    stand(ramp / 2, INTO[0]);
+    expect(updateAt(FRAME, INTO[0])).toBeTrue();
+    updateAt(ramp / 2, INTO[0]);
     expect(cascade.level(0, 0)).toBeCloseTo(0.5, 5);
     expect(levels(cascade, 1)).toEqual([0, 0, 0, 0, 0]);
   });
@@ -114,19 +114,19 @@ describe("LampCascade", () => {
     const onShow = jasmine.createSpy("onShow");
     cascade = new LampCascade(ROOMS, 0, onShow);
 
-    stand(1, ENTRANCE);
+    updateAt(1, ENTRANCE);
     expect(onShow).not.toHaveBeenCalled();
 
-    stand(FRAME, INTO[0]);
-    for (let frame = 0; frame < 120; frame++) stand(FRAME, INSIDE[0]);
+    updateAt(FRAME, INTO[0]);
+    for (let frame = 0; frame < 120; frame++) updateAt(FRAME, INSIDE[0]);
     expect(onShow.calls.allArgs()).toEqual([[2]]);
 
     // Heading for the last room: the two rooms on the way are lit before they are visible
-    stand(FRAME, INSIDE[0], ROOMS[3].first);
+    updateAt(FRAME, INSIDE[0], ROOMS[3].first);
     cascade.arrive(INSIDE[2]);
     expect(onShow).toHaveBeenCalledTimes(1);
 
-    stand(FRAME, INTO[3], ROOMS[3].first);
+    updateAt(FRAME, INTO[3], ROOMS[3].first);
     expect(onShow.calls.allArgs()).toEqual([[2], [2]]);
   });
 
@@ -134,18 +134,20 @@ describe("LampCascade", () => {
     const beside = { progress: ROOMS[2].first - 1, x: ROOMS[2].door - 0.5 };
     cascade.arrive(beside);
 
-    expect(stand(1, beside)).toBeFalse();
+    expect(updateAt(1, beside)).toBeFalse();
     expect(levels(cascade, 2)).toEqual([0]);
 
     expect(
-      stand(FRAME, { ...beside, progress: beside.progress + LAMP_START_OFFSET - 0.01 })
+      updateAt(FRAME, { ...beside, progress: beside.progress + LAMP_START_OFFSET - 0.01 })
     ).toBeFalse();
-    expect(stand(FRAME, { ...beside, progress: beside.progress + LAMP_START_OFFSET })).toBeTrue();
+    expect(
+      updateAt(FRAME, { ...beside, progress: beside.progress + LAMP_START_OFFSET })
+    ).toBeTrue();
   });
 
   it("switches the lamps on in turn, nearest the doorway first", () => {
-    stand(0, INTO[1]);
-    stand(stagger * 2 + ramp / 2, INTO[1]);
+    updateAt(0, INTO[1]);
+    updateAt(stagger * 2 + ramp / 2, INTO[1]);
     const [first, second, third, fourth, fifth] = levels(cascade, 1);
 
     expect(first).toBe(1);
@@ -167,11 +169,11 @@ describe("LampCascade", () => {
   });
 
   it("only brightens, in steps small enough to avoid visible flicker", () => {
-    stand(0, INTO[1]);
+    updateAt(0, INTO[1]);
     let before = levels(cascade, 1);
     let largest = 0;
     for (let frame = 0; frame < 120; frame++) {
-      stand(FRAME, INTO[1]);
+      updateAt(FRAME, INTO[1]);
       const now = levels(cascade, 1);
       now.forEach((level, lamp) => {
         expect(level).toBeGreaterThanOrEqual(before[lamp]);
@@ -188,78 +190,78 @@ describe("LampCascade", () => {
     const longest = Math.max(...ROOMS.map((room) => (room.lampCount - 1) * stagger + ramp));
 
     expect(longest).toBeLessThan(1.5);
-    stand(0, INTO[1]);
-    stand(1.49, INTO[1]);
+    updateAt(0, INTO[1]);
+    updateAt(1.49, INTO[1]);
     expect(levels(cascade, 1)).toEqual([1, 1, 1, 1, 1]);
   });
 
   it("requests frames while a lamp is fading in, and stops once the last one is on", () => {
     const whole = stagger + ramp;
 
-    expect(stand(0, INTO[0])).toBeTrue();
-    expect(stand(whole - 0.01, INTO[0])).toBeTrue();
-    expect(stand(0.02, INTO[0])).toBeFalse();
-    expect(stand(FRAME, INSIDE[0])).toBeFalse();
+    expect(updateAt(0, INTO[0])).toBeTrue();
+    expect(updateAt(whole - 0.01, INTO[0])).toBeTrue();
+    expect(updateAt(0.02, INTO[0])).toBeFalse();
+    expect(updateAt(FRAME, INSIDE[0])).toBeFalse();
     expect(levels(cascade, 0)).toEqual([1, 1]);
   });
 
   it("lights a room only once, even when the camera leaves and returns", () => {
-    stand(0, INTO[0]);
-    stand(2, INSIDE[0]);
-    stand(1, ENTRANCE);
+    updateAt(0, INTO[0]);
+    updateAt(2, INSIDE[0]);
+    updateAt(1, ENTRANCE);
     expect(levels(cascade, 0)).toEqual([1, 1]);
 
-    expect(stand(FRAME, INTO[0])).toBeFalse();
+    expect(updateAt(FRAME, INTO[0])).toBeFalse();
     expect(levels(cascade, 0)).toEqual([1, 1]);
     expect(cascade.litRooms).toBe(1);
   });
 
   it("keeps fading in when the camera turns back in the doorway", () => {
-    stand(0, INTO[1]);
-    stand(0.1, INTO[1]);
+    updateAt(0, INTO[1]);
+    updateAt(0.1, INTO[1]);
     const turned = cascade.level(1, 0);
 
-    expect(stand(0.1, INSIDE[0], INSIDE[0].progress)).toBeTrue();
+    expect(updateAt(0.1, INSIDE[0], INSIDE[0].progress)).toBeTrue();
     expect(cascade.level(1, 0)).toBeGreaterThan(turned);
-    stand(2, INSIDE[0]);
+    updateAt(2, INSIDE[0]);
     expect(levels(cascade, 1)).toEqual([1, 1, 1, 1, 1]);
   });
 
   it("stays dark when the camera turns back short of the doorway, and animates next time", () => {
     const short = { progress: 2.2, x: ROOMS[1].door - LAMP_REACH - 1 };
-    stand(0.5, short);
-    stand(1, INSIDE[0]);
+    updateAt(0.5, short);
+    updateAt(1, INSIDE[0]);
     expect(levels(cascade, 1)).toEqual([0, 0, 0, 0, 0]);
 
-    expect(stand(0, INTO[1])).toBeTrue();
-    stand(ramp / 2, INTO[1]);
+    expect(updateAt(0, INTO[1])).toBeTrue();
+    updateAt(ramp / 2, INTO[1]);
     expect(cascade.level(1, 0)).toBeCloseTo(0.5, 5);
   });
 
   it("lights passed rooms at once and animates the room the glide ends in", () => {
     const bound = ROOMS[3].first;
 
-    expect(stand(FRAME, ENTRANCE, bound)).toBeFalse();
+    expect(updateAt(FRAME, ENTRANCE, bound)).toBeFalse();
     expect([0, 1, 2].flatMap((room) => levels(cascade, room))).toEqual(new Array(8).fill(1));
     expect(levels(cascade, 3)).toEqual([0, 0]);
 
-    expect(stand(FRAME, INTO[3], bound)).toBeTrue();
-    stand(ramp / 2, INTO[3], bound);
+    expect(updateAt(FRAME, INTO[3], bound)).toBeTrue();
+    updateAt(ramp / 2, INTO[3], bound);
     expect(cascade.level(3, 0)).toBeGreaterThan(0.4);
     expect(cascade.level(3, 0)).toBeLessThan(1);
   });
 
   it("animates a room whichever of its stops is the destination", () => {
-    stand(FRAME, ENTRANCE, 6);
+    updateAt(FRAME, ENTRANCE, 6);
     expect(levels(cascade, 0)).toEqual([1, 1]);
     expect(levels(cascade, 1)).toEqual([0, 0, 0, 0, 0]);
 
-    expect(stand(0, INTO[1], 6)).toBeTrue();
+    expect(updateAt(0, INTO[1], 6)).toBeTrue();
   });
 
   it("lets a started animation finish when the destination moves further on", () => {
-    stand(0, INTO[2]);
-    stand(0.1, INTO[2], 9);
+    updateAt(0, INTO[2]);
+    updateAt(0.1, INTO[2], 9);
 
     expect(cascade.level(2, 0)).toBeGreaterThan(0);
     expect(cascade.level(2, 0)).toBeLessThan(1);
@@ -268,8 +270,8 @@ describe("LampCascade", () => {
   it("keeps rooms ahead dark when the camera moves back", () => {
     cascade.arrive(INSIDE[1]);
 
-    expect(stand(1, INSIDE[0], 0)).toBeFalse();
-    expect(stand(1, ENTRANCE, 0)).toBeFalse();
+    expect(updateAt(1, INSIDE[0], 0)).toBeFalse();
+    expect(updateAt(1, ENTRANCE, 0)).toBeFalse();
     expect(levels(cascade, 2)).toEqual([0]);
     expect(levels(cascade, 3)).toEqual([0, 0]);
   });
@@ -285,18 +287,18 @@ describe("LampCascade", () => {
     expect(levels(cascade, 1)).toEqual([1, 1, 1, 1, 1]);
     expect(levels(cascade, 2)).toEqual([0]);
     expect(cascade.litRooms).toBe(2);
-    expect(stand(FRAME, INSIDE[1])).toBeFalse();
+    expect(updateAt(FRAME, INSIDE[1])).toBeFalse();
   });
 
   it("keeps the next room dark after arriving at the stop before it, then animates it", () => {
     cascade.arrive({ progress: 7, x: ROOMS[2].door - 0.5 });
     expect(levels(cascade, 2)).toEqual([0]);
 
-    expect(stand(0, { progress: 7.2, x: ROOMS[2].door - 0.4 })).toBeTrue();
+    expect(updateAt(0, { progress: 7.2, x: ROOMS[2].door - 0.4 })).toBeTrue();
   });
 
   it("leaves no room dark behind a camera that passes several doorways in one frame", () => {
-    expect(stand(0.25, INSIDE[2], INSIDE[2].progress)).toBeTrue();
+    expect(updateAt(0.25, INSIDE[2], INSIDE[2].progress)).toBeTrue();
 
     expect(levels(cascade, 0)).toEqual([1, 1]);
     expect(levels(cascade, 1)).toEqual([1, 1, 1, 1, 1]);
@@ -465,7 +467,7 @@ describe("lamps along the camera path", () => {
       let before = all();
       for (let frame = 0; frame < 60 * 25; frame++) {
         target = Math.min(target + pace * FRAME, last);
-        // The scene's glide towards the scroll target
+        // The scene's easing towards the scroll target
         progress += (target - progress) * (1 - Math.exp(-FRAME * 4.5));
         cascade.update(FRAME, at(progress), target);
         const now = all();

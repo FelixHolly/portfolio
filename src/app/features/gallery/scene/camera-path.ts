@@ -88,8 +88,9 @@ const SKILL_VIEW = { rise: 0.1, margin: 0.06, aside: 0.2, nearest: 3.4 } as cons
  * for the look-around, and nearest camera distance.
  */
 const PORTRAIT_VIEW = { surround: 0.15, rise: 0.17, aside: 0.2, nearest: 2.8 } as const;
-/** Aim height, width to fit and nearest camera distance at the lectern and at the desk. */
+/** Lectern: aim height, width to fit, and nearest camera distance. */
 const LECTERN_VIEW = { y: 1.3, span: 3, nearest: 4.2 } as const;
+/** Desk: aim height, width to fit, and nearest camera distance. */
 const DESK_VIEW = { y: 1.25, span: 3.4, nearest: 4.4 } as const;
 /**
  * Closing view: largest height share for the nearest doorway, margin beside the stand, zoom range,
@@ -119,8 +120,9 @@ function wallPose(
   tall = 0
 ): Pose {
   const tan = tanHalfFov(framing.aspect);
-  const freeWidth = MAX_WIDTH_FILL * (1 - framing.labelShare) * 2 * tan * framing.aspect;
-  const fitDistance = Math.max(span / freeWidth, tall / (MAX_HEIGHT_FILL * 2 * tan));
+  const fillableWidthPerMetre =
+    MAX_WIDTH_FILL * (1 - framing.labelShare) * 2 * tan * framing.aspect;
+  const fitDistance = Math.max(span / fillableWidthPerMetre, tall / (MAX_HEIGHT_FILL * 2 * tan));
   const distance = MathUtils.clamp(fitDistance, nearest, MAX_WALL_DISTANCE);
   const shift = framing.labelShare * halfViewWidth(distance, framing.aspect);
   return {
@@ -194,8 +196,9 @@ function vistaPose(framing: Framing): Pose {
   const toDoor = EXIT_X - (DOOR_XS[3] + WALL_THICKNESS / 2);
   const zoomForDoor = (VISTA.doorFill * 2 * tan * toDoor) / DOOR.height;
   // Longest zoom that still shows the stand beside the doorway, in the width the label leaves free
-  const freeWidth = (1 - framing.labelShare) * tan * framing.aspect;
-  const zoomForStand = (freeWidth * (EXIT_X - STAND.x)) / (STAND.z + STAND.half + VISTA.aside);
+  const freeHalfWidthPerMetre = (1 - framing.labelShare) * tan * framing.aspect;
+  const zoomForStand =
+    (freeHalfWidthPerMetre * (EXIT_X - STAND.x)) / (STAND.z + STAND.half + VISTA.aside);
   return {
     position: new Vector3(EXIT_X, EYE, 0),
     target: new Vector3(EXIT_X - VISTA.ahead, EYE, 0),

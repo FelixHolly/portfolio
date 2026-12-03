@@ -12,7 +12,7 @@ export interface FilmPlacement {
   src: string;
 }
 
-/** Places the film of the first work that has one. Only one film exists, so one decoder runs. */
+/** Places the film of the first work that has one. Only one is placed, so one decoder runs. */
 export function filmPlacement(
   works: readonly SceneWork[],
   allowed: boolean

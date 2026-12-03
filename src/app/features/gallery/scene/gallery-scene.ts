@@ -85,17 +85,17 @@ const MAX_DRAWING_BUFFER_PIXELS = 1920 * 1080 * MAX_PIXEL_RATIO ** 2;
 const DISPLAY_SAMPLE_FRAMES = 20;
 /** Longest time step applied in one frame, so a stall does not make animations jump. */
 const MAX_FRAME_STEP_S = 0.25;
-/** Rate, per second, at which progress approaches the scroll target; higher is faster. */
-const GLIDE_RATE = 4.5;
-/** Distance in stops below which the glide snaps to its target. */
-const GLIDE_SNAP = 0.0004;
+/** Rate, per second, at which progress eases towards the scroll target; higher is faster. */
+const PROGRESS_EASE_RATE = 4.5;
+/** Distance in stops below which progress snaps to its target. */
+const PROGRESS_SNAP = 0.0004;
 /** Look-around rotation in radians at the edge of the canvas, and its easing rate per second. */
 const LOOK_AROUND = { yaw: 0.06, pitch: 0.035, ease: 6 } as const;
 /** Squared offset below which the look-around counts as settled. */
 const LOOK_SNAP_SQ = 0.000004;
 /** Distance in stops from the target above which the camera counts as moving; picking pauses. */
 const MOVING_THRESHOLD = 0.004;
-/** Duration of the statue lights' fade-in once the model has loaded. */
+/** Duration of the statue lights' fade-in, which starts once the model loads or fails to. */
 const INTRO_MS = 2200;
 /** Statue light level before the model has loaded. */
 const EMPTY_PLINTH_LEVEL = 0.3;
@@ -347,7 +347,7 @@ export class GalleryScene implements GalleryView {
     if (report) this.wireframe ??= new WireframeOverlay();
     // A frame takes several render calls; with autoReset on, info would count only the last one
     this.renderer.info.autoReset = !report;
-    // The floor mirror pauses while the wireframe is shown, to keep the frame cost down
+    // The floor reflection is off while the wireframe is shown, to keep the frame cost down
     this.mirror.resting = !!report;
     this.quality.settle();
     this.invalidate();
@@ -389,7 +389,7 @@ export class GalleryScene implements GalleryView {
     if (this.reportReading) this.renderer.info.reset();
     this.updateQuality(elapsed);
 
-    const isGliding = this.advanceGlide(seconds);
+    const isProgressEasing = this.easeProgress(seconds);
     const isLooking = this.easeLookAround(seconds);
     const isIntroRunning = this.advanceIntro(now);
     const isEnvelopeFlying = this.envelopeFlight.update(now);
@@ -410,7 +410,7 @@ export class GalleryScene implements GalleryView {
     this.reportFrame(this.isAnimating ? elapsed * 1000 : undefined);
 
     this.isAnimating =
-      isGliding ||
+      isProgressEasing ||
       isLooking ||
       isIntroRunning ||
       isEnvelopeFlying ||
@@ -433,7 +433,8 @@ export class GalleryScene implements GalleryView {
 
   private updateQuality(elapsed: number): void {
     const isWarmingUp = this.shadowlessWarmup !== undefined;
-    if (this.shadowlessWarmup?.advance()) {
+    const isWarmupDone = this.shadowlessWarmup?.advance() ?? false;
+    if (isWarmupDone) {
       this.shadowlessWarmup = undefined;
       this.lights.setStatueShadow(false);
     }
@@ -442,13 +443,13 @@ export class GalleryScene implements GalleryView {
   }
 
   /** Moves progress towards the target. Returns true while it is still moving. */
-  private advanceGlide(seconds: number): boolean {
+  private easeProgress(seconds: number): boolean {
     const gap = this.target - this.progress;
-    const isGliding = Math.abs(gap) > GLIDE_SNAP;
-    this.progress = isGliding
-      ? this.progress + gap * (1 - Math.exp(-seconds * GLIDE_RATE))
+    const isEasing = Math.abs(gap) > PROGRESS_SNAP;
+    this.progress = isEasing
+      ? this.progress + gap * (1 - Math.exp(-seconds * PROGRESS_EASE_RATE))
       : this.target;
-    return isGliding;
+    return isEasing;
   }
 
   /** Eases the look-around offset towards the pointer. Returns true while it is still moving. */
@@ -563,7 +564,7 @@ export class GalleryScene implements GalleryView {
       Math.abs(this.progress - this.pickedAtProgress) > MOVING_THRESHOLD
     ) {
       const stop = this.pickStop();
-      // The glide may have moved a text label under the pointer, which only the component knows
+      // Scrolling may have moved a text label under the pointer, which only the component knows
       this.setPointedStop(this.options.mouseOnScene() ? stop : null);
     }
     return this.pointedLight.update(seconds);
@@ -830,11 +831,11 @@ export class GalleryScene implements GalleryView {
   }
 
   private addSkillPlaques(): void {
-    const slots = skillPlaqueSlots();
+    const plaqueSlots = skillPlaqueSlots();
     const { width, lines, count } = SKILL_PLAQUES;
     this.options.skills.slice(0, count).forEach((group, index) => {
       const texture = plaqueTexture(group.area, group.tools, lines, width / SKILL_PLAQUE_HEIGHT);
-      const { x, y } = slots[index];
+      const { x, y } = plaqueSlots[index];
       this.scene.add(letteredBoard(x, y, width, SKILL_PLAQUE_HEIGHT, texture, this.palette));
     });
   }

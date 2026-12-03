@@ -28,7 +28,7 @@ import { WallRect } from "./picking";
 export const LAMP_OFF_LEVEL = 0.3;
 /** Seconds a lamp takes to fade in, and the delay between neighbouring lamps in a room. */
 export const LAMP_TIMING = { ramp: 0.35, stagger: 0.22 } as const;
-/** Distance short of a room's doorway, in metres, at which the camera switches its lamps on. */
+/** Distance short of a room's doorway, in metres, at which the room's lamps switch on. */
 export const LAMP_REACH = 1.2;
 /** Progress past the stop before a room at which its lamps may start; the camera faces the door. */
 export const LAMP_START_OFFSET = 0.12;
@@ -44,8 +44,9 @@ const READING_LAMP_OFFSET = 0.55;
 export interface LampRoom {
   /** X position of the room's doorway. */
   door: number;
-  /** First and last stop in the room. */
+  /** First stop in the room. */
   first: number;
+  /** Last stop in the room. */
   last: number;
   /** Number of lamps, counted from the doorway. */
   lampCount: number;
@@ -98,7 +99,7 @@ export class LampCascade {
   }
 
   /**
-   * Advances by `seconds`. Dark rooms passed on the glide to `destination` are lit at once; a room
+   * Advances by `seconds`. Dark rooms passed on the way to `destination` are lit at once; a room
    * the camera reaches is animated. Returns true while a lamp is fading in.
    */
   update(seconds: number, location: CameraLocation, destination: number): boolean {

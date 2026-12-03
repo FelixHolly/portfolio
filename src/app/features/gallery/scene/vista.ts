@@ -15,7 +15,7 @@ export function vistaLevel(progress: number, exit: number): number {
 const HALL_REACH = 2;
 
 /**
- * Progress as the entrance hall's lights read it. Near the exit it mirrors back towards 0, so the
+ * Progress value used to light the entrance hall. Near the exit it mirrors back towards 0, so the
  * hall is lit as seen from the entrance; up to the stop before the exit it has no visible effect.
  */
 export function hallProgress(progress: number, exit: number): number {

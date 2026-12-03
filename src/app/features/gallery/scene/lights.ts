@@ -33,15 +33,14 @@ const WARM = 0xffe7c2;
 const COOL = 0x9fb2d0;
 const AMBER = 0xffd9a0;
 
-const LARGE_PIECE_BEAM: Beam = { maxIntensity: 110, wideAngle: 0.66, narrowAngle: 0.56 };
-const SMALL_PIECE_BEAM: Beam = { maxIntensity: 75, wideAngle: 0.44, narrowAngle: 0.32 };
+const COMMISSION_BEAM: Beam = { maxIntensity: 110, wideAngle: 0.66, narrowAngle: 0.56 };
+const PLAIN_FRAME_BEAM: Beam = { maxIntensity: 75, wideAngle: 0.44, narrowAngle: 0.32 };
 /** Statue light intensities at full level. */
 const STATUE_INTENSITY = { key: 560, rim: 330 } as const;
-/** Share of full intensity a light keeps when the camera is out of its reach. */
-const STATUE_MIN_LEVEL = 0.35;
-const PIECE_MIN_LEVEL = 0.3;
-/** Distance in stops over which a light brightens as the camera approaches it. */
-const LIGHT_REACH = 1.6;
+/** Share of full intensity a light keeps while the camera is out of its reach. */
+const MIN_LEVEL = { statue: 0.35, piece: 0.3 } as const;
+/** Distance in stops over which a light brightens as the camera approaches. */
+const LIGHT_REACH = { statue: 1.6, piece: 1.6 } as const;
 
 function createSpot(from: Point, to: Point, angle: number, color = WARM): SpotLight {
   const light = new SpotLight(color, 0, 18, angle, 0.75, 2);
@@ -105,7 +104,9 @@ export class GalleryLights {
     this.addPiece(createWallSpot(SKILL_PLAQUES.x, SKILL_PLAQUES.y, 0.62), {
       stops: [2],
       focus: 2,
-      ...LARGE_PIECE_BEAM,
+      maxIntensity: 110,
+      wideAngle: 0.66,
+      narrowAngle: 0.56,
     });
 
     slots.forEach((slot, index) => {
@@ -114,7 +115,7 @@ export class GalleryLights {
       this.addPiece(createWallSpot(slot.centre.x, slot.centre.y, 0.62), {
         stops: [overview, stop],
         focus: stop,
-        ...(isCommission ? LARGE_PIECE_BEAM : SMALL_PIECE_BEAM),
+        ...(isCommission ? COMMISSION_BEAM : PLAIN_FRAME_BEAM),
       });
     });
 
@@ -151,17 +152,17 @@ export class GalleryLights {
 
   /** `lionLevel` (0 to 1) fades the statue lights in while the intro runs. */
   update(progress: number, lionLevel: number): void {
-    const hallNearness = nearness(hallProgress(progress, this.exit), 0, LIGHT_REACH);
-    const hallLevel = STATUE_MIN_LEVEL + (1 - STATUE_MIN_LEVEL) * hallNearness;
+    const hallNearness = nearness(hallProgress(progress, this.exit), 0, LIGHT_REACH.statue);
+    const hallLevel = MIN_LEVEL.statue + (1 - MIN_LEVEL.statue) * hallNearness;
     this.lionKey.intensity = STATUE_INTENSITY.key * lionLevel * hallLevel;
     this.lionRim.intensity = STATUE_INTENSITY.rim * lionLevel * hallLevel;
 
     for (const piece of this.pieces) {
       let pieceNearness = 0;
       for (const stop of piece.stops) {
-        pieceNearness = Math.max(pieceNearness, nearness(progress, stop, LIGHT_REACH));
+        pieceNearness = Math.max(pieceNearness, nearness(progress, stop, LIGHT_REACH.piece));
       }
-      const level = PIECE_MIN_LEVEL + (1 - PIECE_MIN_LEVEL) * pieceNearness;
+      const level = MIN_LEVEL.piece + (1 - MIN_LEVEL.piece) * pieceNearness;
       piece.light.intensity = piece.maxIntensity * level;
       piece.light.angle = MathUtils.lerp(
         piece.wideAngle,

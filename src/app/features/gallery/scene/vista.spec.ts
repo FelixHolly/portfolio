@@ -3,7 +3,7 @@ import { exitStop, hallProgress, vistaLevel } from "./vista";
 
 describe("closing view", () => {
   describe("exitStop", () => {
-    it("is two stops after the last work: visitors' book, then desk, then exit", () => {
+    it("is the third stop after the last work: visitors' book, desk, then exit", () => {
       expect(exitStop(4)).toBe(FIRST_WORK_STOP + 4 + 2);
       expect(exitStop(4)).toBe(10);
     });

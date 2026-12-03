@@ -112,8 +112,9 @@ export function hang(picture: FramedPicture["picture"], map: Texture): void {
 
 /** Picture light dimensions, in metres unless noted. */
 const PICTURE_LIGHT = {
-  /** Height of the hood above the frame, and its distance out from the frame. */
+  /** Height of the hood above the frame. */
   rise: 0.1,
+  /** Distance of the hood out from the frame. */
   reach: 0.12,
   hoodRadius: 0.03,
   /** Forward tilt of the hood, in radians. */
