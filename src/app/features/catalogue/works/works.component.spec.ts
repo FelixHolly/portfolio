@@ -242,7 +242,7 @@ describe("WorksComponent", () => {
 
     expect(links).toEqual([
       "works-kuechenschelle https://kuechenschelle.at",
-      "works-this-gallery https://github.com/FelixHolly/treejs-portfolio",
+      "works-this-gallery https://github.com/FelixHolly/portfolio",
     ]);
   });
 

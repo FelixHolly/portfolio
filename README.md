@@ -1,6 +1,6 @@
 # Felix Hollndonner: Portfolio
 
-[![Deploy](https://github.com/FelixHolly/treejs-portfolio/actions/workflows/deploy.yml/badge.svg)](https://github.com/FelixHolly/treejs-portfolio/actions/workflows/deploy.yml)
+[![Deploy](https://github.com/FelixHolly/portfolio/actions/workflows/deploy.yml/badge.svg)](https://github.com/FelixHolly/portfolio/actions/workflows/deploy.yml)
 
 Source of [felixhollndonner.com](https://felixhollndonner.com), a portfolio presented as a small
 museum that you walk through in the browser. Built with Angular, three.js and Tailwind CSS.

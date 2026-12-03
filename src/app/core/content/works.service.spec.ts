@@ -44,7 +44,7 @@ describe("WorksService", () => {
     expect(selfPortraits.length).toBe(1);
     expect(gallery.slug).toBe("this-gallery");
     expect(gallery.title).toBe("This Gallery");
-    expect(gallery.repo).toBe("https://github.com/FelixHolly/treejs-portfolio");
+    expect(gallery.repo).toBe("https://github.com/FelixHolly/portfolio");
     expect(gallery.href).toBeUndefined();
     expect(gallery.outcome).toBeTruthy();
     expect(gallery.materials).toEqual(["Angular", "Three.js", "TypeScript"]);

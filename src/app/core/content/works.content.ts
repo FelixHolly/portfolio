@@ -122,7 +122,7 @@ export const WORKS: readonly Work[] = [
       "A small museum you walk through by scrolling: a building drawn with Three.js inside an Angular app, and a flat catalogue of the same content for phones, reduced motion and slower devices.",
     outcome:
       "Every stop has its own link, the keyboard walks the whole route, automated accessibility checks find no violations, and the scene draws nothing while you stand still.",
-    repo: "https://github.com/FelixHolly/treejs-portfolio",
+    repo: "https://github.com/FelixHolly/portfolio",
     images: [
       {
         src: "assets/works/this-gallery-entrance.webp",

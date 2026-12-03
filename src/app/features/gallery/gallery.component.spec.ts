@@ -326,7 +326,7 @@ describe("GalleryComponent", () => {
         Array.from(element.querySelectorAll("app-wall-label a")).map((link) =>
           link.getAttribute("href")
         )
-      ).toEqual(["https://kuechenschelle.at", "https://github.com/FelixHolly/treejs-portfolio"]);
+      ).toEqual(["https://kuechenschelle.at", "https://github.com/FelixHolly/portfolio"]);
     });
 
     it("renders a next-stop button naming its target in all labels but entrance and exit", () => {
@@ -1053,7 +1053,7 @@ describe("GalleryComponent", () => {
 
       expect(links.length).toBe(1);
       expect(links[0].textContent).toContain("View the code");
-      expect(links[0].getAttribute("href")).toBe("https://github.com/FelixHolly/treejs-portfolio");
+      expect(links[0].getAttribute("href")).toBe("https://github.com/FelixHolly/portfolio");
       expect(links[0].target).toBe("_blank");
       expect(links[0].rel).toContain("noopener");
     });

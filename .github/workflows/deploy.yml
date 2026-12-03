@@ -48,11 +48,11 @@ jobs:
         run: npm run build
 
       - name: Add SPA fallback for deep links
-        run: cp dist/treejs-portfolio/browser/index.html dist/treejs-portfolio/browser/404.html
+        run: cp dist/portfolio/browser/index.html dist/portfolio/browser/404.html
 
       - name: Deploy to GitHub Pages
         uses: JamesIves/github-pages-deploy-action@v4
         with:
           branch: gh-pages
-          folder: dist/treejs-portfolio/browser
+          folder: dist/portfolio/browser
           cname: felixhollndonner.com
