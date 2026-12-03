@@ -1,14 +1,17 @@
 import { ChangeDetectionStrategy, Component, computed, input } from "@angular/core";
 import { Room } from "../../../core/place/places";
 
-/** A room's numeral and name over the walk, like a chapter title. The header and the label say the same to assistive technology. */
+/**
+ * Full-screen card with a room's numeral and name, shown on entering the room. It is hidden from
+ * assistive technology because the header and the stop's label give the same information.
+ */
 @Component({
   selector: "app-room-title",
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: "./room-title.component.scss",
   host: { "aria-hidden": "true", "[class.shown]": "shown()" },
   template: `
-    @for (room of lettered(); track room.id) {
+    @for (room of rooms(); track room.id) {
       <div class="card" animate.enter="arrives" animate.leave="leaves">
         <p class="numeral">{{ room.numeral }}</p>
         <span class="rule"></span>
@@ -20,8 +23,8 @@ import { Room } from "../../../core/place/places";
 export class RoomTitleComponent {
   readonly room = input<Room | null>(null);
   readonly shown = input(false);
-  /** A list, so that the title of the next room is a card of its own and the two can cross-fade. */
-  readonly lettered = computed(() => {
+  /** An array, so a room change renders a new card and the old and new titles can cross-fade. */
+  readonly rooms = computed(() => {
     const room = this.room();
     return room ? [room] : [];
   });

@@ -5,10 +5,14 @@ import { SoundSwitchComponent } from "./sound-switch.component";
 
 describe("SoundSwitchComponent", () => {
   let fixture: ComponentFixture<SoundSwitchComponent>;
-  let sound: { offered: boolean; on: WritableSignal<boolean>; toggle: jasmine.Spy };
+  let sound: { isSupported: boolean; isOn: WritableSignal<boolean>; toggle: jasmine.Spy };
 
-  function mount(offered = true): HTMLButtonElement | null {
-    sound = { offered, on: signal(false), toggle: jasmine.createSpy("toggle").and.callFake(() => sound.on.update((on) => !on)) };
+  function mount(isSupported = true): HTMLButtonElement | null {
+    sound = {
+      isSupported,
+      isOn: signal(false),
+      toggle: jasmine.createSpy("toggle").and.callFake(() => sound.isOn.update((on) => !on)),
+    };
     TestBed.configureTestingModule({ providers: [{ provide: GallerySound, useValue: sound }] });
     fixture = TestBed.createComponent(SoundSwitchComponent);
     document.body.append(fixture.nativeElement);
@@ -18,7 +22,7 @@ describe("SoundSwitchComponent", () => {
 
   afterEach(() => fixture.nativeElement.remove());
 
-  it("is a button named Sound that says it is not pressed", () => {
+  it("renders a button named Sound that is not pressed", () => {
     const button = mount()!;
 
     expect(button.type).toBe("button");
@@ -26,9 +30,9 @@ describe("SoundSwitchComponent", () => {
     expect(button.getAttribute("aria-pressed")).toBe("false");
   });
 
-  it("switches the sound with a click and says so in its state and its icon", () => {
+  it("toggles the sound on click and updates its pressed state and icon", () => {
     const button = mount()!;
-    const crossed = button.querySelector("svg")!.innerHTML;
+    const mutedIcon = button.querySelector("svg")!.innerHTML;
 
     button.click();
     fixture.detectChanges();
@@ -36,10 +40,10 @@ describe("SoundSwitchComponent", () => {
     expect(sound.toggle).toHaveBeenCalledTimes(1);
     expect(button.getAttribute("aria-pressed")).toBe("true");
     expect(button.classList).toContain("on");
-    expect(button.querySelector("svg")!.innerHTML).not.toBe(crossed);
+    expect(button.querySelector("svg")!.innerHTML).not.toBe(mutedIcon);
   });
 
-  it("draws its icon, hidden from assistive technology, and is large enough to press", () => {
+  it("has an aria-hidden icon and a target of at least 24 by 24 pixels", () => {
     const button = mount()!;
     const box = button.getBoundingClientRect();
 
@@ -49,7 +53,7 @@ describe("SoundSwitchComponent", () => {
     expect(box.height).toBeGreaterThanOrEqual(24);
   });
 
-  it("renders nothing where the browser has no audio", () => {
+  it("renders nothing without the Web Audio API", () => {
     expect(mount(false)).toBeNull();
     expect(fixture.nativeElement.classList).toContain("hidden");
   });

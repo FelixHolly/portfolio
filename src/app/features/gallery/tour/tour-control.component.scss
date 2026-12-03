@@ -10,7 +10,7 @@
   bottom: 7.5rem;
 }
 
-/* Beside a label the bar keeps to the wordmark's edge, clear of the piece and of the text */
+/* Where labels sit beside the scene, the bar aligns with the wordmark instead of centring. */
 @media (min-width: 900px) {
   :host {
     left: clamp(1.25rem, 3vw, 2.5rem);
@@ -55,7 +55,7 @@
   align-items: baseline;
   gap: 0.75rem;
   padding-inline: 0.5rem;
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
   font-size: 0.7rem;
   letter-spacing: 0.15em;
   text-transform: uppercase;

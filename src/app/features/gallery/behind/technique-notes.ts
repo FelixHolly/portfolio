@@ -2,7 +2,7 @@ import { ROOMS } from "../../../core/place/places";
 
 type RoomId = (typeof ROOMS)[number]["id"];
 
-/** How the room the visitor stands in is made. Every sentence says what the scene's code does, and no more than that. */
+/** Notes on how each room's scene is built, shown in the panel. Each must match the scene code. */
 export const TECHNIQUE_NOTES = {
   entrance: [
     "A frame is drawn only when something changes. Here the dust keeps the hall drawing until you are still for a minute.",
@@ -30,6 +30,10 @@ export const TECHNIQUE_NOTES = {
   ],
 } as const satisfies Record<RoomId, readonly string[]>;
 
-export function notesFor(room: string): readonly string[] {
-  return Object.hasOwn(TECHNIQUE_NOTES, room) ? TECHNIQUE_NOTES[room as RoomId] : [];
+function isRoomId(id: string): id is RoomId {
+  return Object.hasOwn(TECHNIQUE_NOTES, id);
+}
+
+export function notesFor(roomId: string): readonly string[] {
+  return isRoomId(roomId) ? TECHNIQUE_NOTES[roomId] : [];
 }

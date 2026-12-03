@@ -4,14 +4,17 @@ import { WORKS } from "../../../core/content/works.content";
 import { LightboxComponent } from "./lightbox.component";
 
 const PLAIN: Work = { ...WORKS[1], caseStudy: undefined, film: undefined };
-const WITH_ACCOUNT: Work = {
+const WITH_CASE_STUDY: Work = {
   ...PLAIN,
   caseStudy: [
     { heading: "How it is built", text: "One app." },
     { heading: "In numbers", text: "Many tests." },
   ],
 };
-const WITH_FILM: Work = { ...PLAIN, film: { src: "assets/works/piece-film.webm", description: "A visit to the site." } };
+const WITH_FILM: Work = {
+  ...PLAIN,
+  film: { src: "assets/works/piece-film.webm", description: "A visit to the site." },
+};
 
 describe("LightboxComponent", () => {
   let fixture: ComponentFixture<LightboxComponent>;
@@ -40,37 +43,43 @@ describe("LightboxComponent", () => {
     expect(dialog.querySelector("img")).toBeNull();
   });
 
-  it("opens as a modal titled with the work, showing its pictures and the extra phone view", async () => {
+  it("opens as a modal titled with the work and shows all its images", async () => {
     fixture.componentInstance.open(WORKS[0]);
     await settle();
 
     expect(dialog.open).toBeTrue();
     expect(dialog.matches(":modal")).toBeTrue();
-    expect(dialog.querySelector("h2")?.textContent).toBe("Küchenschelle");
-    expect(dialog.getAttribute("aria-labelledby")).toBe(dialog.querySelector("h2")?.id ?? "missing");
+    expect(dialog.querySelector("h2")?.textContent?.trim()).toBe("Küchenschelle");
+    expect(dialog.getAttribute("aria-labelledby")).toBe(
+      dialog.querySelector("h2")?.id ?? "missing"
+    );
     expect(dialog.querySelectorAll("img").length).toBe(4);
-    expect(Array.from(dialog.querySelectorAll("img")).every((image) => image.alt.length > 10)).toBeTrue();
+    expect(
+      Array.from(dialog.querySelectorAll("img")).every((image) => image.alt.length > 10)
+    ).toBeTrue();
   });
 
-  it("puts keyboard focus on the close button", async () => {
+  it("moves focus to the close button", async () => {
     fixture.componentInstance.open(WORKS[1]);
     await settle();
 
     expect(document.activeElement?.getAttribute("aria-label")).toBe("Close the closer look");
   });
 
-  it("shows only the work's own pictures when it has no extra views", async () => {
+  it("shows only the main images of a work without detail images", async () => {
     fixture.componentInstance.open(WORKS[1]);
     await settle();
 
     expect(dialog.querySelectorAll("img").length).toBe(1);
   });
 
-  it("closes from its button and forgets the work", async () => {
+  it("closes from its button and clears the work", async () => {
     fixture.componentInstance.open(WORKS[0]);
     await settle();
 
-    const closed = new Promise((resolve) => dialog.addEventListener("close", resolve, { once: true }));
+    const closed = new Promise((resolve) =>
+      dialog.addEventListener("close", resolve, { once: true })
+    );
     dialog.querySelector<HTMLButtonElement>("button")!.click();
     await closed;
     await settle();
@@ -80,7 +89,7 @@ describe("LightboxComponent", () => {
     expect(dialog.querySelector("img")).toBeNull();
   });
 
-  it("closes on a click on the backdrop but not on a click inside", async () => {
+  it("closes on a backdrop click but not on a click inside", async () => {
     fixture.componentInstance.open(WORKS[0]);
     await settle();
 
@@ -92,8 +101,8 @@ describe("LightboxComponent", () => {
     expect(dialog.open).toBeFalse();
   });
 
-  describe("a work's account and film", () => {
-    it("shows neither for a work that has none", async () => {
+  describe("case study and film", () => {
+    it("shows neither for a work without them", async () => {
       fixture.componentInstance.open(PLAIN);
       await settle();
 
@@ -102,34 +111,38 @@ describe("LightboxComponent", () => {
       expect(dialog.querySelectorAll("h3").length).toBe(0);
     });
 
-    it("gives the account after the title and before the pictures, under headings one level below the title", async () => {
-      fixture.componentInstance.open(WITH_ACCOUNT);
+    it("places the case study between title and images, with h3 headings", async () => {
+      fixture.componentInstance.open(WITH_CASE_STUDY);
       await settle();
 
-      const order = Array.from(dialog.querySelectorAll("h2, app-case-study, img")).map((node) => node.tagName);
+      const order = Array.from(dialog.querySelectorAll("h2, app-case-study, img")).map(
+        (node) => node.tagName
+      );
       expect(order).toEqual(["H2", "APP-CASE-STUDY", "IMG"]);
-      expect(Array.from(dialog.querySelectorAll("h1, h2, h3, h4")).map((heading) => `${heading.tagName} ${heading.textContent}`)).toEqual([
-        `H2 ${WITH_ACCOUNT.title}`,
-        "H3 How it is built",
-        "H3 In numbers",
-      ]);
+      expect(
+        Array.from(dialog.querySelectorAll("h1, h2, h3, h4")).map(
+          (heading) => `${heading.tagName} ${heading.textContent?.trim()}`
+        )
+      ).toEqual([`H2 ${WITH_CASE_STUDY.title}`, "H3 How it is built", "H3 In numbers"]);
       expect(dialog.querySelector("video")).toBeNull();
     });
 
-    it("scrolls the account with the rest of the dialog rather than in a box of its own", async () => {
-      fixture.componentInstance.open(WITH_ACCOUNT);
+    it("scrolls the case study with the dialog rather than separately", async () => {
+      fixture.componentInstance.open(WITH_CASE_STUDY);
       await settle();
 
       expect(getComputedStyle(dialog).overflowY).toBe("auto");
       expect(getComputedStyle(dialog.querySelector("app-case-study")!).overflowY).toBe("visible");
     });
 
-    it("offers the film before the pictures with its own controls, standing on the first picture, never playing by itself", async () => {
+    it("shows the film before the images, with controls, a poster and no autoplay", async () => {
       fixture.componentInstance.open(WITH_FILM);
       await settle();
 
       const video = dialog.querySelector("video")!;
-      const order = Array.from(dialog.querySelectorAll(".sheet video, .sheet img")).map((node) => node.tagName);
+      const order = Array.from(dialog.querySelectorAll(".sheet video, .sheet img")).map(
+        (node) => node.tagName
+      );
 
       expect(order).toEqual(["VIDEO", "IMG"]);
       expect(video.controls).toBeTrue();
@@ -144,34 +157,28 @@ describe("LightboxComponent", () => {
       expect(dialog.querySelector("app-case-study")).toBeNull();
     });
 
-    it("gives the commission both: four headed parts, then its film, then its four pictures", async () => {
+    it("shows the commission's four-part case study, then its film, then four images", async () => {
       fixture.componentInstance.open(WORKS[0]);
       await settle();
 
-      expect(Array.from(dialog.querySelectorAll("h3")).map((heading) => heading.textContent)).toEqual([
-        "How it is built",
-        "From video to recipe",
-        "Two decisions",
-        "In numbers",
-      ]);
-      expect(Array.from(dialog.querySelectorAll("app-case-study, video, img")).map((node) => node.tagName)).toEqual([
-        "APP-CASE-STUDY",
-        "VIDEO",
-        "IMG",
-        "IMG",
-        "IMG",
-        "IMG",
-      ]);
+      expect(
+        Array.from(dialog.querySelectorAll("h3")).map((heading) => heading.textContent)
+      ).toEqual(["How it is built", "From video to recipe", "Two decisions", "In numbers"]);
+      expect(
+        Array.from(dialog.querySelectorAll("app-case-study, video, img")).map(
+          (node) => node.tagName
+        )
+      ).toEqual(["APP-CASE-STUDY", "VIDEO", "IMG", "IMG", "IMG", "IMG"]);
     });
 
-    it("still puts keyboard focus on the close button when a film is offered", async () => {
+    it("moves focus to the close button when a film is present", async () => {
       fixture.componentInstance.open(WITH_FILM);
       await settle();
 
       expect(document.activeElement?.getAttribute("aria-label")).toBe("Close the closer look");
     });
 
-    it("drops the account and film when the next work has none", async () => {
+    it("removes the case study and film when the next work has none", async () => {
       fixture.componentInstance.open(WORKS[0]);
       await settle();
       fixture.componentInstance.close();
@@ -185,7 +192,7 @@ describe("LightboxComponent", () => {
     });
   });
 
-  it("says when it has closed, however it was closed", async () => {
+  it("emits closed however the dialog is closed", async () => {
     const closed = jasmine.createSpy("closed");
     fixture.componentInstance.closed.subscribe(closed);
 
@@ -193,14 +200,16 @@ describe("LightboxComponent", () => {
     await settle();
     expect(closed).not.toHaveBeenCalled();
 
-    const gone = new Promise((resolve) => dialog.addEventListener("close", resolve, { once: true }));
+    const closeEvent = new Promise((resolve) =>
+      dialog.addEventListener("close", resolve, { once: true })
+    );
     dialog.close();
-    await gone;
+    await closeEvent;
 
     expect(closed).toHaveBeenCalledTimes(1);
   });
 
-  it("replaces the pictures when another work is opened after closing", async () => {
+  it("replaces the images when another work is opened after closing", async () => {
     fixture.componentInstance.open(WORKS[0]);
     await settle();
     fixture.componentInstance.close();
@@ -209,7 +218,7 @@ describe("LightboxComponent", () => {
     fixture.componentInstance.open(WORKS[2]);
     await settle();
 
-    expect(dialog.querySelector("h2")?.textContent).toBe("ReLoo");
+    expect(dialog.querySelector("h2")?.textContent?.trim()).toBe("ReLoo");
     expect(dialog.querySelectorAll("img").length).toBe(1);
   });
 });

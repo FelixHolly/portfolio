@@ -1,11 +1,11 @@
 import { ChangeDetectionStrategy, Component, inject } from "@angular/core";
 import { GallerySound } from "./gallery-sound";
 
-/** Renders nothing in a browser that cannot make a sound. */
+/** Header toggle for the gallery sound; hidden where the browser has no Web Audio API. */
 @Component({
   selector: "app-sound-switch",
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: "inline-flex", "[class.hidden]": "!sound.offered" },
+  host: { class: "inline-flex", "[class.hidden]": "!sound.isSupported" },
   templateUrl: "./sound-switch.component.html",
   styleUrl: "./sound-switch.component.scss",
 })

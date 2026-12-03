@@ -1,33 +1,34 @@
 import { signal } from "@angular/core";
 import { SceneReading } from "../scene/gallery-view";
 
-/** What the panel shows: the last frame's reading, and how the frames of the last second went. */
+/** Statistics shown in the "Behind the wall" panel. */
 export interface Readout {
+  /** Renderer statistics of the latest frame. */
   reading: SceneReading;
-  /** Frames drawn in the last second. */
+  /** Frames rendered in the last second. */
   frames: number;
-  /** The average time from one of those frames to the next, in milliseconds; undefined when none followed another. */
-  pace?: number;
+  /** Mean interval between those frames; undefined if no frame followed another. */
+  averageIntervalMs?: number;
 }
 
-/** How long a frame counts as recent, and how often the panel is brought up to date, in milliseconds. */
-export const METER = { span: 1000, every: 500 } as const;
+/** Frames within `windowMs` count towards the readout, which is published every `intervalMs`. */
+export const METER = { windowMs: 1000, intervalMs: 500 } as const;
 
 /**
- * Counts the frames the scene reports and publishes them twice a second, never once a frame:
- * the panel must not cost the walk it measures, and a still scene must be seen going quiet.
+ * Collects the frames the scene reports and publishes statistics twice a second rather than per
+ * frame, so the panel adds little cost and shows the frame rate falling to zero when idle.
  */
 export class FrameMeter {
-  /** Null until the scene has drawn a frame since the meter was started. */
-  readonly shown = signal<Readout | null>(null);
+  /** Null until the scene renders a frame after `start`. */
+  readonly readout = signal<Readout | null>(null);
 
-  private frames: { at: number; interval?: number }[] = [];
+  private frames: { time: number; interval?: number }[] = [];
   private latest?: SceneReading;
   private timer?: number;
 
   constructor(
     private readonly window: Window | null,
-    private readonly now: () => number = () => performance.now(),
+    private readonly now: () => number = () => performance.now()
   ) {}
 
   get running(): boolean {
@@ -36,7 +37,7 @@ export class FrameMeter {
 
   start(): void {
     if (this.running || !this.window) return;
-    this.timer = this.window.setInterval(() => this.publish(), METER.every);
+    this.timer = this.window.setInterval(() => this.publish(), METER.intervalMs);
   }
 
   stop(): void {
@@ -44,27 +45,36 @@ export class FrameMeter {
     this.timer = undefined;
     this.frames = [];
     this.latest = undefined;
-    this.shown.set(null);
+    this.readout.set(null);
   }
 
-  frame(reading: SceneReading): void {
+  recordFrame(reading: SceneReading): void {
     if (!this.running) return;
-    const first = !this.latest;
-    this.frames.push({ at: this.now(), interval: reading.interval });
+    const isFirst = !this.latest;
+    this.frames.push({ time: this.now(), interval: reading.interval });
     this.latest = reading;
-    // The first frame is shown as it comes, so the panel does not open empty
-    if (first) this.publish();
+    // Published at once, so the panel does not open empty.
+    if (isFirst) this.publish();
   }
 
   private publish(): void {
     if (!this.latest) return;
-    const since = this.now() - METER.span;
-    this.frames = this.frames.filter((frame) => frame.at > since);
-    const intervals = this.frames.flatMap((frame) => (frame.interval === undefined ? [] : [frame.interval]));
-    const pace = intervals.length ? intervals.reduce((sum, interval) => sum + interval, 0) / intervals.length : undefined;
+    const windowStart = this.now() - METER.windowMs;
+    this.frames = this.frames.filter((frame) => frame.time > windowStart);
+    const intervals = this.frames.flatMap((frame) =>
+      frame.interval === undefined ? [] : [frame.interval]
+    );
+    const averageIntervalMs = intervals.length
+      ? intervals.reduce((sum, interval) => sum + interval, 0) / intervals.length
+      : undefined;
 
-    const shown = this.shown();
-    if (shown?.reading === this.latest && shown.frames === this.frames.length && shown.pace === pace) return;
-    this.shown.set({ reading: this.latest, frames: this.frames.length, pace });
+    // An unchanged readout is not set again, so an idle scene triggers no change detection.
+    const current = this.readout();
+    const isUnchanged =
+      current?.reading === this.latest &&
+      current.frames === this.frames.length &&
+      current.averageIntervalMs === averageIntervalMs;
+    if (isUnchanged) return;
+    this.readout.set({ reading: this.latest, frames: this.frames.length, averageIntervalMs });
   }
 }

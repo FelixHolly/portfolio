@@ -4,14 +4,14 @@
   color: #e8e5de;
 }
 
-/* In the header it is set small, as the catalogue's switch is on a phone */
+/* Smaller header variant, matching the catalogue's view switch on phones. */
 .compact {
   gap: 0.375rem;
   padding-inline: 0.5rem;
   font-size: 0.65rem;
   letter-spacing: 0.08em;
 
-  /* Below this width the words could reach the floor plan; they stay as the button's name */
+  /* Below this width the text could overlap the floor plan, so it is visually hidden. */
   @media (max-width: 1639px) {
     justify-content: center;
     width: 1.5rem;
@@ -28,19 +28,20 @@
   }
 }
 
-/* Beside the wordmark and out of the header's grid: its columns are full, and one thing more would move the floor plan */
+/* Placed beside the wordmark, outside the header grid, which has no free column. */
 :host(.behind-header) {
   position: absolute;
   top: 1rem;
   left: calc(clamp(1.25rem, 3vw, 2.5rem) + 13rem);
 
-  /* A narrow header has no room at all: there the switch is in the exit's label */
+  /* No room in a narrow header; the exit's label has its own switch. */
   @media (max-width: 899px) {
     display: none;
   }
 }
 
-/* At the entrance it stands beside the statue; a phone stacks the plaques there, and one more row would cover the statue */
+/* At the entrance the switch sits among the plaques. On phones they stack, and one more row
+   would cover the statue. */
 :host(.behind-entrance) {
   display: none;
 

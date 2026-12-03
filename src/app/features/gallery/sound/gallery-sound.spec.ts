@@ -1,17 +1,17 @@
 import { TestBed } from "@angular/core/testing";
 import { AUDIO_CONTEXT, GallerySound } from "./gallery-sound";
-import { SILENT_AFTER, SoundEngine } from "./sound-engine";
+import { SILENT_AFTER_S, SoundEngine } from "./sound-engine";
 
-const QUIET_MS = SILENT_AFTER * 1000;
+const FADE_OUT_MS = SILENT_AFTER_S * 1000;
 
 describe("GallerySound", () => {
   let sound: GallerySound;
-  let open: jasmine.Spy<() => AudioContext>;
+  let createContext: jasmine.Spy<() => AudioContext>;
   let contexts: AudioContext[];
   let hidden: jasmine.Spy;
   let now: number;
 
-  function context(): AudioContext {
+  function latestContext(): AudioContext {
     return contexts[contexts.length - 1];
   }
 
@@ -20,11 +20,11 @@ describe("GallerySound", () => {
     document.dispatchEvent(new Event("visibilitychange"));
   }
 
-  /** Walks a stop on, in moves a sixtieth of a second apart on the audio clock. */
-  function walkOn(from: number): void {
+  /** Advances progress by one stop in 36 updates, 1/60 s apart on the audio clock. */
+  function moveOneStop(from: number): void {
     for (let frame = 1; frame <= 36; frame++) {
       now += 1 / 60;
-      sound.walked(from + frame / 36);
+      sound.updateProgress(from + frame / 36);
     }
   }
 
@@ -33,216 +33,220 @@ describe("GallerySound", () => {
     contexts = [];
     now = 5;
     hidden = spyOnProperty(document, "hidden").and.returnValue(false);
-    open = jasmine.createSpy("open").and.callFake(() => {
-      const made = new AudioContext();
-      spyOn(made, "suspend").and.callThrough();
-      spyOn(made, "resume").and.callThrough();
-      spyOn(made, "close").and.callThrough();
-      spyOnProperty(made, "currentTime").and.callFake(() => now);
-      contexts.push(made);
-      return made;
+    createContext = jasmine.createSpy("createContext").and.callFake(() => {
+      const created = new AudioContext();
+      spyOn(created, "suspend").and.callThrough();
+      spyOn(created, "resume").and.callThrough();
+      spyOn(created, "close").and.callThrough();
+      spyOnProperty(created, "currentTime").and.callFake(() => now);
+      contexts.push(created);
+      return created;
     });
-    TestBed.configureTestingModule({ providers: [GallerySound, { provide: AUDIO_CONTEXT, useValue: open }] });
+    TestBed.configureTestingModule({
+      providers: [GallerySound, { provide: AUDIO_CONTEXT, useValue: createContext }],
+    });
     sound = TestBed.inject(GallerySound);
   });
 
   afterEach(() => {
     TestBed.resetTestingModule();
-    jasmine.clock().tick(QUIET_MS);
+    jasmine.clock().tick(FADE_OUT_MS);
     jasmine.clock().uninstall();
   });
 
-  it("is off, and has opened nothing, until the switch is pressed: not for a room, a walk, a lamp or a letter", () => {
-    const built = spyOn(window, "AudioContext").and.callThrough();
-    sound.enter("works");
-    walkOn(1);
-    sound.lampsLit(4, 0.22);
-    sound.posted(0);
-    sound.hush(true);
-    sound.hush(false);
+  it("stays off and creates no AudioContext until toggled", () => {
+    const audioContextConstructor = spyOn(window, "AudioContext").and.callThrough();
+    sound.setRoom("works");
+    moveOneStop(1);
+    sound.playLampSwitches(4, 0.22);
+    sound.playLetter(0);
+    sound.setMuted(true);
+    sound.setMuted(false);
     setHidden(true);
     setHidden(false);
     jasmine.clock().tick(5000);
 
-    expect(sound.on()).toBeFalse();
-    expect(open).not.toHaveBeenCalled();
-    expect(built).not.toHaveBeenCalled();
+    expect(sound.isOn()).toBeFalse();
+    expect(createContext).not.toHaveBeenCalled();
+    expect(audioContextConstructor).not.toHaveBeenCalled();
   });
 
-  it("opens one context on the first press and fades up in the room the visitor stands in", () => {
-    const enter = spyOn(SoundEngine.prototype, "enter").and.callThrough();
-    const fade = spyOn(SoundEngine.prototype, "fade").and.callThrough();
-    sound.enter("works");
+  it("creates one context on the first toggle and fades in with the room's acoustics", () => {
+    const setAcoustics = spyOn(SoundEngine.prototype, "setAcoustics").and.callThrough();
+    const setAudible = spyOn(SoundEngine.prototype, "setAudible").and.callThrough();
+    sound.setRoom("works");
 
     sound.toggle();
 
-    expect(sound.on()).toBeTrue();
-    expect(open).toHaveBeenCalledTimes(1);
-    expect(enter.calls.mostRecent().args[0].bed).toBe(270);
-    expect(fade.calls.allArgs()).toEqual([[true]]);
+    expect(sound.isOn()).toBeTrue();
+    expect(createContext).toHaveBeenCalledTimes(1);
+    expect(setAcoustics.calls.mostRecent().args[0].toneCutoffHz).toBe(270);
+    expect(setAudible.calls.allArgs()).toEqual([[true]]);
   });
 
-  it("fades out and closes the context when switched off, and opens a new one the next time", () => {
-    const fade = spyOn(SoundEngine.prototype, "fade").and.callThrough();
+  it("fades out and closes the context when toggled off, and creates a new one next time", () => {
+    const setAudible = spyOn(SoundEngine.prototype, "setAudible").and.callThrough();
     const dispose = spyOn(SoundEngine.prototype, "dispose").and.callThrough();
     sound.toggle();
-    const first = context();
+    const first = latestContext();
 
     sound.toggle();
-    expect(sound.on()).toBeFalse();
-    expect(fade.calls.mostRecent().args).toEqual([false]);
+    expect(sound.isOn()).toBeFalse();
+    expect(setAudible.calls.mostRecent().args).toEqual([false]);
     expect(first.close).not.toHaveBeenCalled();
 
-    jasmine.clock().tick(QUIET_MS);
+    jasmine.clock().tick(FADE_OUT_MS);
     expect(dispose).toHaveBeenCalledTimes(1);
     expect(first.close).toHaveBeenCalledTimes(1);
 
     sound.toggle();
-    expect(open).toHaveBeenCalledTimes(2);
-    expect(context()).not.toBe(first);
+    expect(createContext).toHaveBeenCalledTimes(2);
+    expect(latestContext()).not.toBe(first);
   });
 
-  it("keeps the context when it is switched on again before the fade is over", () => {
+  it("keeps the context when toggled on again during the fade-out", () => {
     sound.toggle();
     sound.toggle();
-    jasmine.clock().tick(QUIET_MS / 2);
+    jasmine.clock().tick(FADE_OUT_MS / 2);
     sound.toggle();
-    jasmine.clock().tick(QUIET_MS * 2);
+    jasmine.clock().tick(FADE_OUT_MS * 2);
 
-    expect(open).toHaveBeenCalledTimes(1);
-    expect(context().close).not.toHaveBeenCalled();
-    expect(context().suspend).not.toHaveBeenCalled();
+    expect(createContext).toHaveBeenCalledTimes(1);
+    expect(latestContext().close).not.toHaveBeenCalled();
+    expect(latestContext().suspend).not.toHaveBeenCalled();
   });
 
-  it("puts the context to sleep in a hidden tab and wakes it when the tab is shown again", () => {
-    const fade = spyOn(SoundEngine.prototype, "fade").and.callThrough();
+  it("suspends the context while the tab is hidden and resumes it when visible", () => {
+    const setAudible = spyOn(SoundEngine.prototype, "setAudible").and.callThrough();
     sound.toggle();
 
     setHidden(true);
-    expect(fade.calls.mostRecent().args).toEqual([false]);
-    jasmine.clock().tick(QUIET_MS);
-    expect(context().suspend).toHaveBeenCalledTimes(1);
-    expect(context().close).not.toHaveBeenCalled();
+    expect(setAudible.calls.mostRecent().args).toEqual([false]);
+    jasmine.clock().tick(FADE_OUT_MS);
+    expect(latestContext().suspend).toHaveBeenCalledTimes(1);
+    expect(latestContext().close).not.toHaveBeenCalled();
 
-    const woken = (context().resume as jasmine.Spy).calls.count();
+    const resumeCount = (latestContext().resume as jasmine.Spy).calls.count();
     setHidden(false);
-    expect(context().resume).toHaveBeenCalledTimes(woken + 1);
-    expect(fade.calls.mostRecent().args).toEqual([true]);
+    expect(latestContext().resume).toHaveBeenCalledTimes(resumeCount + 1);
+    expect(setAudible.calls.mostRecent().args).toEqual([true]);
   });
 
-  it("stops listening for the tab once it is off", () => {
-    const fade = spyOn(SoundEngine.prototype, "fade");
+  it("removes its visibilitychange listener once switched off", () => {
+    const setAudible = spyOn(SoundEngine.prototype, "setAudible");
     const unlisten = spyOn(document, "removeEventListener").and.callThrough();
     sound.toggle();
     sound.toggle();
-    jasmine.clock().tick(QUIET_MS);
-    fade.calls.reset();
+    jasmine.clock().tick(FADE_OUT_MS);
+    setAudible.calls.reset();
 
     setHidden(true);
 
     expect(unlisten.calls.allArgs()).toEqual([["visibilitychange", jasmine.any(Function)]]);
-    expect(fade).not.toHaveBeenCalled();
+    expect(setAudible).not.toHaveBeenCalled();
   });
 
-  it("makes way for a closer look, and strikes nothing while it does", () => {
-    const step = spyOn(SoundEngine.prototype, "step");
-    const lamps = spyOn(SoundEngine.prototype, "lamps");
-    const post = spyOn(SoundEngine.prototype, "post");
+  it("suspends while muted and plays no effects until unmuted", () => {
+    const playStep = spyOn(SoundEngine.prototype, "playStep");
+    const playLampSwitches = spyOn(SoundEngine.prototype, "playLampSwitches");
+    const playLetter = spyOn(SoundEngine.prototype, "playLetter");
     sound.toggle();
 
-    sound.hush(true);
-    jasmine.clock().tick(QUIET_MS);
-    walkOn(1);
-    sound.lampsLit(2, 0.22);
-    sound.posted(0);
-    expect(context().suspend).toHaveBeenCalledTimes(1);
-    expect(step).not.toHaveBeenCalled();
-    expect(lamps).not.toHaveBeenCalled();
-    expect(post).not.toHaveBeenCalled();
+    sound.setMuted(true);
+    jasmine.clock().tick(FADE_OUT_MS);
+    moveOneStop(1);
+    sound.playLampSwitches(2, 0.22);
+    sound.playLetter(0);
+    expect(latestContext().suspend).toHaveBeenCalledTimes(1);
+    expect(playStep).not.toHaveBeenCalled();
+    expect(playLampSwitches).not.toHaveBeenCalled();
+    expect(playLetter).not.toHaveBeenCalled();
 
-    sound.hush(false);
-    walkOn(2);
-    expect(step).toHaveBeenCalled();
+    sound.setMuted(false);
+    moveOneStop(2);
+    expect(playStep).toHaveBeenCalled();
   });
 
-  it("drops the lamps and the letter still to come when it goes to sleep, so none plays late", () => {
-    const silence = spyOn(SoundEngine.prototype, "silence").and.callThrough();
+  it("cancels scheduled effects before suspending, so none plays late", () => {
+    const cancelScheduled = spyOn(SoundEngine.prototype, "cancelScheduled").and.callThrough();
     sound.toggle();
-    sound.lampsLit(5, 0.22);
-    sound.posted(1.2);
+    sound.playLampSwitches(5, 0.22);
+    sound.playLetter(1.2);
     const stop = spyOn(AudioScheduledSourceNode.prototype, "stop").and.callThrough();
 
-    sound.hush(true);
-    expect(silence).not.toHaveBeenCalled();
-    jasmine.clock().tick(QUIET_MS);
+    sound.setMuted(true);
+    expect(cancelScheduled).not.toHaveBeenCalled();
+    jasmine.clock().tick(FADE_OUT_MS);
 
-    // A burst and a note for each of five lamps, two bursts and a note for the letter
+    // A burst and a thud for each of five lamps, two bursts and a thud for the letter.
     expect(stop).toHaveBeenCalledTimes(13);
-    expect(context().suspend).toHaveBeenCalledTimes(1);
+    expect(latestContext().suspend).toHaveBeenCalledTimes(1);
   });
 
-  it("opens asleep when first pressed with the closer look open, and wakes when it closes", () => {
-    sound.hush(true);
+  it("starts suspended when toggled on while muted, and resumes once audible", () => {
+    sound.setMuted(true);
     sound.toggle();
-    jasmine.clock().tick(QUIET_MS);
-    expect(context().suspend).toHaveBeenCalledTimes(1);
+    jasmine.clock().tick(FADE_OUT_MS);
+    expect(latestContext().suspend).toHaveBeenCalledTimes(1);
 
-    const woken = (context().resume as jasmine.Spy).calls.count();
+    const resumeCount = (latestContext().resume as jasmine.Spy).calls.count();
     setHidden(true);
-    sound.hush(false);
-    expect(context().resume).toHaveBeenCalledTimes(woken);
+    sound.setMuted(false);
+    expect(latestContext().resume).toHaveBeenCalledTimes(resumeCount);
 
     setHidden(false);
-    expect(context().resume).toHaveBeenCalledTimes(woken + 1);
+    expect(latestContext().resume).toHaveBeenCalledTimes(resumeCount + 1);
   });
 
-  it("steps only while the walk moves: one or two steps to the next stop, and none at rest", () => {
-    const step = spyOn(SoundEngine.prototype, "step");
+  it("plays one or two steps per stop of movement and none while progress is unchanged", () => {
+    const playStep = spyOn(SoundEngine.prototype, "playStep");
     sound.toggle();
 
-    walkOn(1);
-    expect(step.calls.count()).toBeGreaterThanOrEqual(1);
-    expect(step.calls.count()).toBeLessThanOrEqual(2);
+    moveOneStop(1);
+    expect(playStep.calls.count()).toBeGreaterThanOrEqual(1);
+    expect(playStep.calls.count()).toBeLessThanOrEqual(2);
 
-    step.calls.reset();
+    playStep.calls.reset();
     for (let frame = 0; frame < 300; frame++) {
       now += 1 / 60;
-      sound.walked(2);
+      sound.updateProgress(2);
     }
     jasmine.clock().tick(5000);
-    expect(step).not.toHaveBeenCalled();
+    expect(playStep).not.toHaveBeenCalled();
   });
 
-  it("passes on each room's lamps once, and the letter with the time its envelope takes", () => {
-    const lamps = spyOn(SoundEngine.prototype, "lamps");
-    const post = spyOn(SoundEngine.prototype, "post");
+  it("forwards lamp switches and the letter delay to the engine", () => {
+    const playLampSwitches = spyOn(SoundEngine.prototype, "playLampSwitches");
+    const playLetter = spyOn(SoundEngine.prototype, "playLetter");
     sound.toggle();
 
-    sound.lampsLit(5, 0.22);
-    sound.posted(1.2);
+    sound.playLampSwitches(5, 0.22);
+    sound.playLetter(1.2);
 
-    expect(lamps.calls.allArgs()).toEqual([[5, 0.22]]);
-    expect(post.calls.allArgs()).toEqual([[1.2]]);
+    expect(playLampSwitches.calls.allArgs()).toEqual([[5, 0.22]]);
+    expect(playLetter.calls.allArgs()).toEqual([[1.2]]);
   });
 
-  it("fades out and closes when the gallery is left with the sound on", () => {
+  it("fades out and closes the context when destroyed while on", () => {
     sound.toggle();
-    const left = context();
+    const closedContext = latestContext();
 
     TestBed.resetTestingModule();
-    jasmine.clock().tick(QUIET_MS);
+    jasmine.clock().tick(FADE_OUT_MS);
 
-    expect(left.close).toHaveBeenCalledTimes(1);
+    expect(closedContext.close).toHaveBeenCalledTimes(1);
   });
 
-  it("is not offered, and does nothing, in a browser without audio", () => {
+  it("is unsupported and stays off without the Web Audio API", () => {
     TestBed.resetTestingModule();
-    TestBed.configureTestingModule({ providers: [GallerySound, { provide: AUDIO_CONTEXT, useValue: null }] });
-    const mute = TestBed.inject(GallerySound);
+    TestBed.configureTestingModule({
+      providers: [GallerySound, { provide: AUDIO_CONTEXT, useValue: null }],
+    });
+    const unsupported = TestBed.inject(GallerySound);
 
-    mute.toggle();
+    unsupported.toggle();
 
-    expect(mute.offered).toBeFalse();
-    expect(mute.on()).toBeFalse();
+    expect(unsupported.isSupported).toBeFalse();
+    expect(unsupported.isOn()).toBeFalse();
   });
 });

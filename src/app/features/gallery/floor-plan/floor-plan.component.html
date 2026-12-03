@@ -12,7 +12,9 @@
           (click)="visit.emit(room.id)"
         >
           <span aria-hidden="true">{{ room.numeral }}</span>
-          <span class="sr-only">{{ room.numeral ? "Room " + room.numeral + ", " + room.name : room.name }}</span>
+          <span class="sr-only">{{
+            room.numeral ? "Room " + room.numeral + ", " + room.name : room.name
+          }}</span>
         </button>
       </li>
     }

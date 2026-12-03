@@ -21,19 +21,26 @@ import { GALLERY_SCENE_FACTORY } from "./gallery-scene.factory";
 import { GalleryComponent } from "./gallery.component";
 import { LightboxComponent } from "./lightbox/lightbox.component";
 import { TITLE_HOLD_MS } from "./room-title/room-title-cue";
-import { GallerySceneFactory, GalleryView, GalleryViewOptions, SceneReading } from "./scene/gallery-view";
+import {
+  GallerySceneFactory,
+  GalleryView,
+  GalleryViewOptions,
+  SceneReading,
+} from "./scene/gallery-view";
 import { DOOR_XS, pieceSlots, SKILL_PLAQUES, WALL_THICKNESS } from "./scene/layout";
 import { GallerySound } from "./sound/gallery-sound";
 import { TOUR_REST_MS } from "./tour/gallery-tour";
 
 const SITE_TITLE = "Felix Hollndonner, Technical Lead and Full-Stack Developer";
 
-/** Lets the first paint, the deferred scene start and its promise all run. */
-function sceneStarted(): Promise<void> {
-  return new Promise((resolve) => requestAnimationFrame(() => setTimeout(() => setTimeout(resolve, 0), 0)));
+/** Resolves after the first frame and the timers that defer scene creation. */
+function waitForSceneStart(): Promise<void> {
+  return new Promise((resolve) =>
+    requestAnimationFrame(() => setTimeout(() => setTimeout(resolve, 0), 0))
+  );
 }
 
-// Chrome drops history calls once a page makes too many in a few seconds, so the address is only reset when a spec changed it.
+// Chrome throttles frequent history calls, so the URL is only reset when a spec changed it.
 function clearHash(): void {
   if (location.hash) history.replaceState(null, "", location.pathname);
 }
@@ -45,69 +52,98 @@ describe("GalleryComponent", () => {
   let scene: jasmine.SpyObj<GalleryView>;
   let factory: jasmine.Spy<GallerySceneFactory>;
   let options: GalleryViewOptions | undefined;
-  /** A hanging other than the real one, for the specs that need it; provided afresh so it cannot outlive its spec. */
-  let collection: Work[] | undefined;
+  /** Replaces the real works for specs that need other content; reset before each spec. */
+  let worksOverride: Work[] | undefined;
   let scrollTo: jasmine.Spy;
   let scrollY: jasmine.Spy | undefined;
   let glide: FakeScrollGlide;
-  /** Every walk the page sets off on: a glide it asks for, as against a jump made with `scrollTo`. */
-  let walk: jasmine.Spy<FakeScrollGlide["to"]>;
-  let placeLeftBehind: string | undefined;
-  /** The year the window is glazed with; none unless a spec gives one, so no spec waits on the snapshot. */
+  /** Spy on glide requests; instant jumps go through the `scrollTo` spy instead. */
+  let glideTo: jasmine.Spy<FakeScrollGlide["to"]>;
+  let previousPlace: string | undefined;
+  /** Contribution year for the Room IV window; null unless a spec sets one. */
   let year: ContributionYear | null;
 
   function mount(): void {
     fixture = TestBed.createComponent(GalleryComponent);
     element = fixture.nativeElement;
-    // First in the page, as on the site: under the test runner's report the entrance's snap point lies off the top, and Chrome scrolls to it
+    // Prepended as on the site: below the runner's report, Chrome would scroll to the entrance's
+    // snap point.
     document.body.prepend(element);
     fixture.detectChanges();
   }
 
   async function open(sceneFails = false): Promise<void> {
-    scene = jasmine.createSpyObj<GalleryView>("GalleryView", ["setProgress", "jumpTo", "setPointer", "pointAt", "pointAway", "click", "resize", "setPaused", "setFilmHeld", "post", "dispose"]);
-    factory = jasmine.createSpy("factory").and.callFake((_canvas: HTMLCanvasElement, received: GalleryViewOptions) => {
-      options = received;
-      return sceneFails ? Promise.reject(new Error("no WebGL")) : Promise.resolve(scene);
-    });
+    scene = jasmine.createSpyObj<GalleryView>("GalleryView", [
+      "setProgress",
+      "jumpTo",
+      "setPointer",
+      "pointAt",
+      "pointAway",
+      "click",
+      "resize",
+      "setPaused",
+      "setFilmHeld",
+      "post",
+      "dispose",
+    ]);
+    factory = jasmine
+      .createSpy("factory")
+      .and.callFake((_canvas: HTMLCanvasElement, received: GalleryViewOptions) => {
+        options = received;
+        return sceneFails ? Promise.reject(new Error("no WebGL")) : Promise.resolve(scene);
+      });
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
-        // The page drives the real address bar itself; a router listening to it too would rewrite the URL between specs
+        // The component writes the URL itself; a router would rewrite it between specs.
         provideLocationMocks(),
         { provide: ViewEnvironment, useValue: environment },
         { provide: GALLERY_SCENE_FACTORY, useValue: factory },
         { provide: ScrollGlide, useValue: glide },
-        { provide: EmailService, useValue: jasmine.createSpyObj<EmailService>("EmailService", ["sendContactEmail"]) },
-        { provide: ContributionsService, useValue: { year: () => year, settled: Promise.resolve(year) } },
-        ...(collection ? [{ provide: WorksService, useValue: { works: () => collection } }] : []),
+        {
+          provide: EmailService,
+          useValue: jasmine.createSpyObj<EmailService>("EmailService", ["sendContactEmail"]),
+        },
+        {
+          provide: ContributionsService,
+          useValue: { year: () => year, settled: Promise.resolve(year) },
+        },
+        ...(worksOverride
+          ? [{ provide: WorksService, useValue: { works: () => worksOverride } }]
+          : []),
       ],
     });
-    if (placeLeftBehind) TestBed.inject(PlaceService).current.set(placeLeftBehind);
+    if (previousPlace) TestBed.inject(PlaceService).current.set(previousPlace);
     mount();
     await fixture.whenStable();
-    await sceneStarted();
+    await waitForSceneStart();
     fixture.detectChanges();
   }
 
-  function press(key: string, init: KeyboardEventInit = {}, target: EventTarget = document.body): KeyboardEvent {
+  function press(
+    key: string,
+    init: KeyboardEventInit = {},
+    target: EventTarget = document.body
+  ): KeyboardEvent {
     const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init });
     target.dispatchEvent(event);
     return event;
   }
 
-  // The page itself may rest a little off its top, so a faked position is counted from the document, not from the window.
+  /** Label box in document coordinates; the test document itself may be scrolled slightly. */
   function labelBox(index: number): { top: number; bottom: number } {
-    const box = element.querySelector(`[data-stop="${index}"] [data-label]`)!.getBoundingClientRect();
+    const box = element
+      .querySelector(`[data-stop="${index}"] [data-label]`)!
+      .getBoundingClientRect();
     const scrolled = document.documentElement.scrollTop;
     return { top: box.top + scrolled, bottom: box.bottom + scrolled };
   }
 
   /**
-   * `window.scrollTo` is stubbed and the glide is a fake, so nothing moves the page. This reports a position the way
-   * the page learns of it: from the step of its own walk while one is under way, from the browser otherwise.
+   * Simulates a scroll position, since scrollTo is stubbed and the glide is fake: as a glide step
+   * while a glide runs, otherwise as a scroll event.
    */
-  function standAt(top: number): void {
+  function simulateScrollTo(top: number): void {
     scrollY ??= spyOnProperty(window, "scrollY");
     scrollY.and.returnValue(top);
     if (glide.active) glide.step(top);
@@ -115,55 +151,55 @@ describe("GalleryComponent", () => {
     fixture.detectChanges();
   }
 
-  /** The position that centres a stop's label on the screen. */
-  function centreOf(index: number): number {
+  /** Scroll position that centres a stop's label in the viewport. */
+  function centredScrollTop(index: number): number {
     const label = labelBox(index);
     return (label.top + label.bottom) / 2 - window.innerHeight / 2;
   }
 
-  function arriveAt(index: number): void {
-    standAt(centreOf(index));
+  function scrollToStop(index: number): void {
+    simulateScrollTo(centredScrollTop(index));
   }
 
-  function expectStill(context = ""): void {
-    expect(walk).withContext(context).not.toHaveBeenCalled();
+  function expectNoScroll(context = ""): void {
+    expect(glideTo).withContext(context).not.toHaveBeenCalled();
     expect(scrollTo).withContext(context).not.toHaveBeenCalled();
   }
 
-  function forgetMoves(): void {
-    walk.calls.reset();
+  function resetScrollSpies(): void {
+    glideTo.calls.reset();
     scrollTo.calls.reset();
   }
 
   beforeEach(() => {
     environment = new FakeViewEnvironment();
     options = undefined;
-    collection = undefined;
+    worksOverride = undefined;
     scrollY = undefined;
-    placeLeftBehind = undefined;
+    previousPlace = undefined;
     year = null;
     clearHash();
     window.scrollTo({ top: 0, behavior: "instant" });
     scrollTo = spyOn(window, "scrollTo");
     glide = new FakeScrollGlide();
-    walk = spyOn(glide, "to").and.callThrough();
+    glideTo = spyOn(glide, "to").and.callThrough();
   });
 
   afterEach(() => {
     fixture.destroy();
     element.remove();
     clearHash();
-    // The runner's report alone can be taller than the window, and other specs take the page to be at its top
+    // The runner's report can make the document scrollable, and other specs expect scrollY 0.
     scrollTo.and.callThrough();
     window.scrollTo({ top: 0, behavior: "instant" });
   });
 
-  describe("what is on the page", () => {
+  describe("content", () => {
     beforeEach(() => open());
 
-    it("renders every stop as real content in walking order, not only inside the canvas", () => {
+    it("renders a heading for every stop in route order", () => {
       const headings = Array.from(element.querySelectorAll("main [data-stop]")).map((section) =>
-        section.querySelector("h1, h2, h3")?.textContent?.trim(),
+        section.querySelector("h1, h2, h3")?.textContent?.trim()
       );
 
       expect(headings).toEqual([
@@ -185,7 +221,7 @@ describe("GalleryComponent", () => {
       expect(element.querySelector("canvas")?.getAttribute("aria-hidden")).toBe("true");
     });
 
-    it("makes Room I's first label the about text: greeting, bio, where the developer is based", () => {
+    it("renders the greeting, bio and location in Room I's first label", () => {
       const label = element.querySelector('[data-stop="1"] [data-label]')!;
 
       expect(label.querySelector("h3")?.textContent?.trim()).toBe(DEVELOPER.greeting);
@@ -194,17 +230,23 @@ describe("GalleryComponent", () => {
       expect(label.textContent).toContain(DEVELOPER.viennaLine);
     });
 
-    it("leaves the skills to their own stop: the about label has no line listing the stack", () => {
+    it("keeps the tool list out of the about label", () => {
       const label = element.querySelector('[data-stop="1"] [data-label]')!;
       const bio = DEVELOPER.bio.join(" ");
 
-      for (const tool of DEVELOPER.skills.flatMap((group) => [...group.tools]).filter((tool) => !bio.includes(tool))) {
+      for (const tool of DEVELOPER.skills
+        .flatMap((group) => [...group.tools])
+        .filter((tool) => !bio.includes(tool))) {
         expect(label.textContent).withContext(tool).not.toContain(tool);
       }
-      expect(Array.from(label.querySelectorAll("p")).some((line) => line.textContent!.includes("TypeScript"))).toBeFalse();
+      expect(
+        Array.from(label.querySelectorAll("p")).some((line) =>
+          line.textContent!.includes("TypeScript")
+        )
+      ).toBeFalse();
     });
 
-    it("ends the about label with the way on to the skills, named by their own title and not the room's", () => {
+    it("ends the about label with a next-stop button named after the skills stop", () => {
       const controls = element.querySelectorAll('[data-stop="1"] [data-label] *');
       const last = controls[controls.length - 1].closest("button");
 
@@ -212,46 +254,61 @@ describe("GalleryComponent", () => {
       expect(last?.textContent?.trim()).toBe("Continue to Skills");
     });
 
-    it("keeps the skills label short: a heading, one sentence and the way on to Room II", () => {
+    it("renders the skills label as a heading, one sentence and a next-stop button", () => {
       const label = element.querySelector('[data-stop="2"] [data-label]')!;
-      const seen = Array.from(label.children).filter((child) => !child.classList.contains("sr-only"));
+      const seen = Array.from(label.children).filter(
+        (child) => !child.classList.contains("sr-only")
+      );
 
       expect(label.querySelector("app-room-label")).toBeNull();
       expect(seen.map((child) => child.tagName)).toEqual(["H3", "P", "DIV"]);
       expect(label.querySelector("h3")?.textContent?.trim()).toBe("Skills");
       expect(label.querySelector("p")?.textContent?.trim()).toBe(
-        "The tools behind the works in the next room, grouped by where they sit in an application.",
+        "The tools behind the works in the next room, grouped by where they sit in an application."
       );
-      expect(label.querySelector(".onward")?.textContent?.trim()).toBe("Continue to Room II, The Works");
+      expect(label.querySelector(".onward")?.textContent?.trim()).toBe(
+        "Continue to Room II, The Works"
+      );
     });
 
-    it("lists the four groups and their tools in the skills label for those who cannot see the wall", () => {
+    it("lists the four skill groups and their tools for screen readers", () => {
       const hidden = element.querySelector('[data-stop="2"] [data-label] .sr-only')!;
       const groups = Array.from(hidden.querySelectorAll(":scope > ul > li"));
 
       expect(groups.length).toBe(4);
-      expect(groups.map((group) => group.firstChild?.textContent?.trim())).toEqual(DEVELOPER.skills.map((group) => group.area));
-      expect(groups.map((group) => Array.from(group.querySelectorAll("ul > li")).map((tool) => tool.textContent!.trim()))).toEqual(
-        DEVELOPER.skills.map((group) => [...group.tools]),
+      expect(groups.map((group) => group.firstChild?.textContent?.trim())).toEqual(
+        DEVELOPER.skills.map((group) => group.area)
       );
+      expect(
+        groups.map((group) =>
+          Array.from(group.querySelectorAll("ul > li")).map((tool) => tool.textContent!.trim())
+        )
+      ).toEqual(DEVELOPER.skills.map((group) => [...group.tools]));
       expect(hidden.closest("[aria-hidden]")).toBeNull();
     });
 
-    it("says nothing else about the tools where the wall can be seen", () => {
+    it("shows no tool names in the visible part of the skills label", () => {
       const label = element.querySelector('[data-stop="2"] [data-label]')!;
       const seen = Array.from(label.children)
         .filter((child) => !child.classList.contains("sr-only"))
         .map((child) => child.textContent)
         .join(" ");
 
-      for (const tool of DEVELOPER.skills.flatMap((group) => [...group.tools])) expect(seen).withContext(tool).not.toContain(tool);
+      for (const tool of DEVELOPER.skills.flatMap((group) => [...group.tools]))
+        expect(seen).withContext(tool).not.toContain(tool);
     });
 
-    it("summarises the wall and offers a jump to each work", () => {
+    it("summarises the works and lists a button for each one", () => {
       const room = element.querySelector('[data-stop="3"]')!;
 
-      expect(room.textContent).toContain("One commission, two studies and one self-portrait hang on this wall.");
-      expect(Array.from(room.querySelectorAll(".work-list button")).map((button) => button.textContent!.replace(/\s+/g, " ").replace(" ,", ",").trim())).toEqual([
+      expect(room.textContent).toContain(
+        "One commission, two studies and one self-portrait hang on this wall."
+      );
+      expect(
+        Array.from(room.querySelectorAll(".work-list button")).map((button) =>
+          button.textContent!.replace(/\s+/g, " ").replace(" ,", ",").trim()
+        )
+      ).toEqual([
         "Küchenschelle, Commission",
         "WheelWallet, Study",
         "ReLoo, Study",
@@ -259,19 +316,22 @@ describe("GalleryComponent", () => {
       ]);
     });
 
-    it("gives every work a closer look, the commission a live link and the self-portrait its code", () => {
-      const closer = Array.from(element.querySelectorAll("button")).filter((button) => button.textContent?.trim() === "Closer look");
+    it("offers a lightbox for every work and links to the live site and the gallery's code", () => {
+      const closer = Array.from(element.querySelectorAll("button")).filter(
+        (button) => button.textContent?.trim() === "Closer look"
+      );
 
       expect(closer.length).toBe(4);
-      expect(Array.from(element.querySelectorAll("app-wall-label a")).map((link) => link.getAttribute("href"))).toEqual([
-        "https://kuechenschelle.at",
-        "https://github.com/FelixHolly/treejs-portfolio",
-      ]);
+      expect(
+        Array.from(element.querySelectorAll("app-wall-label a")).map((link) =>
+          link.getAttribute("href")
+        )
+      ).toEqual(["https://kuechenschelle.at", "https://github.com/FelixHolly/treejs-portfolio"]);
     });
 
-    it("offers the way on at the foot of every label but the entrance and the exit, naming where it leads", () => {
+    it("renders a next-stop button naming its target in all labels but entrance and exit", () => {
       const waysOn = Array.from(element.querySelectorAll("main [data-stop]")).map(
-        (section) => section.querySelector(".onward")?.textContent?.trim() ?? null,
+        (section) => section.querySelector(".onward")?.textContent?.trim() ?? null
       );
 
       expect(waysOn).toEqual([
@@ -289,40 +349,47 @@ describe("GalleryComponent", () => {
       ]);
     });
 
-    it("draws the way on's arrow as an icon and keeps it beside a work's closer look", () => {
+    it("draws the next-stop arrow as an SVG icon next to a work's lightbox button", () => {
       const waysOn = Array.from(element.querySelectorAll(".onward"));
       const foot = element.querySelector('[data-stop="5"] .label-foot')!;
 
-      expect(waysOn.every((wayOn) => wayOn.querySelector("app-icon-arrow-down svg[aria-hidden='true']"))).toBeTrue();
-      expect(Array.from(foot.querySelectorAll("button")).map((button) => button.textContent!.trim())).toEqual([
-        "Closer look",
-        "Next: ReLoo",
-      ]);
+      expect(
+        waysOn.every((wayOn) => wayOn.querySelector("app-icon-arrow-down svg[aria-hidden='true']"))
+      ).toBeTrue();
+      expect(
+        Array.from(foot.querySelectorAll("button")).map((button) => button.textContent!.trim())
+      ).toEqual(["Closer look", "Next: ReLoo"]);
     });
 
-    it("carries the letter form and never an email address", () => {
+    it("renders the contact form and no email address", () => {
       expect(element.querySelector("#letter-message")).not.toBeNull();
       expect(element.querySelector('a[href^="mailto:"]')).toBeNull();
     });
 
-    it("starts at the entrance: plan, live region and shared place agree", () => {
+    it("starts at the entrance in the floor plan, live region and place service", () => {
       expect(element.querySelector(".stop--active")?.getAttribute("data-stop")).toBe("0");
-      expect(element.querySelector("app-floor-plan [aria-current]")?.textContent).toContain("Entrance");
+      expect(element.querySelector("app-floor-plan [aria-current]")?.textContent).toContain(
+        "Entrance"
+      );
       expect(element.querySelector("[aria-live]")?.textContent?.trim()).toBe("Entrance");
       expect(TestBed.inject(PlaceService).current()).toBe("entrance");
     });
 
-    it("shows the entrance text until the visitor walks on", () => {
-      expect(element.querySelector(".stop--entrance")?.classList.contains("stop--left")).toBeFalse();
+    it("hides the entrance text once the user has left the entrance", () => {
+      expect(
+        element.querySelector(".stop--entrance")?.classList.contains("stop--left")
+      ).toBeFalse();
 
       fixture.componentInstance.hasLeftEntrance.set(true);
       fixture.detectChanges();
 
       expect(element.querySelector(".stop--entrance")?.classList.contains("stop--left")).toBeTrue();
-      expect(element.querySelector('[data-stop="1"]')?.classList.contains("stop--left")).toBeFalse();
+      expect(
+        element.querySelector('[data-stop="1"]')?.classList.contains("stop--left")
+      ).toBeFalse();
     });
 
-    it("sets the line over the name as the static shell in index.html paints it, in the entrance's lighter stone and nowhere else", () => {
+    it("styles the entrance eyebrow like the index.html shell, and no other eyebrow", () => {
       const eyebrow = element.querySelector(".stop--entrance .entrance-head .eyebrow")!;
 
       expect(eyebrow.className).toBe("eyebrow eyebrow-entrance");
@@ -330,26 +397,28 @@ describe("GalleryComponent", () => {
       expect(Array.from(element.querySelectorAll(".eyebrow-entrance"))).toEqual([eyebrow]);
     });
 
-    it("offers the arrow keys in its hint in a part a touch screen can drop", () => {
+    it("puts the arrow-key part of the hint in its own element, which touch screens hide", () => {
       const hint = element.querySelector(".hint")!;
 
       expect(hint.textContent?.trim()).toBe("Scroll, or use the arrow keys, to walk through");
       expect(hint.querySelector(".keys")?.textContent).toBe(", or use the arrow keys,");
     });
 
-    it("tells the app the gallery is on screen and marks the page for scroll snapping", () => {
+    it("sets the gallery view mode and the root class that enables scroll snapping", () => {
       expect(TestBed.inject(ViewModeService).active()).toBe("gallery");
       expect(document.documentElement.classList.contains("gallery-active")).toBeTrue();
     });
   });
 
   describe("the scene", () => {
-    it("is started after the first paint with the collection and assets", async () => {
+    it("creates the scene after the first paint with the works and assets", async () => {
       await open();
 
       expect(factory).toHaveBeenCalledTimes(1);
       expect(factory.calls.mostRecent().args[0]).toBe(element.querySelector("canvas")!);
-      expect(options?.works.map((work) => `${work.kind}:${work.slug}:${work.images.length}`)).toEqual([
+      expect(
+        options?.works.map((work) => `${work.kind}:${work.slug}:${work.images.length}`)
+      ).toEqual([
         "commission:kuechenschelle:3",
         "study:wheelwallet:1",
         "study:reloo:1",
@@ -360,7 +429,12 @@ describe("GalleryComponent", () => {
       expect(options?.visitors).toEqual(["Polypoint AG", "Eurotours"]);
       expect(options?.assets.lionModel).toMatch(/\.glb$/);
       expect(options?.reducedMotion).toBeFalse();
-      expect(options?.works.map((work) => work.film)).toEqual(["assets/works/kuechenschelle-film.webm", undefined, undefined, undefined]);
+      expect(options?.works.map((work) => work.film)).toEqual([
+        "assets/works/kuechenschelle-film.webm",
+        undefined,
+        undefined,
+        undefined,
+      ]);
       expect(options?.films).toBeTrue();
       expect(scene.setFilmHeld.calls.allArgs()).toEqual([[false]]);
       expect(scene.resize).toHaveBeenCalled();
@@ -368,17 +442,31 @@ describe("GalleryComponent", () => {
       expect(scene.jumpTo.calls.mostRecent().args[0]).toBeCloseTo(0, 2);
     });
 
-    it("is given one skill area for each plaque on Room I's wall, none with more tools than a plaque has lines", async () => {
+    it("passes one skill group per plaque, each fitting the plaque's line count", async () => {
       await open();
 
       expect(options?.skills.length).toBe(SKILL_PLAQUES.count);
       expect(options?.skills).toBe(DEVELOPER.skills);
-      expect(options?.skills.map((group) => group.area)).toEqual(["Backend", "Frontend", "Data and operations", "Quality"]);
-      expect(options?.skills[0].tools).toEqual(["Java", "Spring Boot", "Spring Security", "Keycloak", "JPA and Hibernate", "REST APIs"]);
-      expect(Math.max(...(options?.skills ?? []).map((group) => group.tools.length))).toBe(SKILL_PLAQUES.lines);
+      expect(options?.skills.map((group) => group.area)).toEqual([
+        "Backend",
+        "Frontend",
+        "Data and operations",
+        "Quality",
+      ]);
+      expect(options?.skills[0].tools).toEqual([
+        "Java",
+        "Spring Boot",
+        "Spring Security",
+        "Keycloak",
+        "JPA and Hibernate",
+        "REST APIs",
+      ]);
+      expect(Math.max(...(options?.skills ?? []).map((group) => group.tools.length))).toBe(
+        SKILL_PLAQUES.lines
+      );
     });
 
-    it("is told where the entrance text leaves room for the statue: under the name, above the foot", async () => {
+    it("passes the statue band between the entrance name and the entrance foot", async () => {
       await open();
 
       const { labelShare, statueBand } = scene.resize.calls.mostRecent().args[0];
@@ -394,7 +482,7 @@ describe("GalleryComponent", () => {
       expect(bottom).toBeGreaterThan(top);
     });
 
-    it("measures the statue's band the same wherever the page happens to be scrolled", async () => {
+    it("measures the statue band independently of the scroll position", async () => {
       await open();
       const before = scene.resize.calls.mostRecent().args[0].statueBand;
 
@@ -406,9 +494,10 @@ describe("GalleryComponent", () => {
       expect(after[1]).toBeCloseTo(before[1], 6);
     });
 
-    it("posts the envelope once a letter has gone, and not before", async () => {
+    it("plays the envelope animation once the letter is sent", async () => {
       await open();
-      const letter = fixture.debugElement.query(By.directive(LetterComponent)).componentInstance as LetterComponent;
+      const letter = fixture.debugElement.query(By.directive(LetterComponent))
+        .componentInstance as LetterComponent;
 
       expect(scene.post).not.toHaveBeenCalled();
       letter.posted.emit();
@@ -423,7 +512,9 @@ describe("GalleryComponent", () => {
       fixture.detectChanges();
       const notice = element.querySelector(".notice")!;
       expect(notice.textContent).toContain("running slowly");
-      expect(notice.querySelector("app-view-switch button")?.getAttribute("aria-label")).toBe("Read the catalogue");
+      expect(notice.querySelector("app-view-switch button")?.getAttribute("aria-label")).toBe(
+        "Read the catalogue"
+      );
 
       notice.querySelector<HTMLButtonElement>('button[aria-label="Dismiss this notice"]')!.click();
       fixture.detectChanges();
@@ -438,17 +529,25 @@ describe("GalleryComponent", () => {
       expect(reportBroken).toHaveBeenCalledTimes(1);
     });
 
-    it("follows the mouse for the look-around, ignoring touch", async () => {
+    it("passes mouse movement to the camera look-around and ignores touch", async () => {
       await open();
 
-      window.dispatchEvent(new PointerEvent("pointermove", { pointerType: "touch", clientX: 10, clientY: 10 }));
+      window.dispatchEvent(
+        new PointerEvent("pointermove", { pointerType: "touch", clientX: 10, clientY: 10 })
+      );
       expect(scene.setPointer).not.toHaveBeenCalled();
 
-      window.dispatchEvent(new PointerEvent("pointermove", { pointerType: "mouse", clientX: window.innerWidth, clientY: 0 }));
+      window.dispatchEvent(
+        new PointerEvent("pointermove", {
+          pointerType: "mouse",
+          clientX: window.innerWidth,
+          clientY: 0,
+        })
+      );
       expect(scene.setPointer).toHaveBeenCalledOnceWith(1, -1);
     });
 
-    it("is disposed and the page mark removed when the visitor leaves", async () => {
+    it("disposes the scene and removes the root class on destroy", async () => {
       await open();
 
       fixture.destroy();
@@ -456,10 +555,10 @@ describe("GalleryComponent", () => {
       expect(scene.dispose).toHaveBeenCalledTimes(1);
       expect(document.documentElement.classList.contains("gallery-active")).toBeFalse();
       press("ArrowDown");
-      expectStill();
+      expectNoScroll();
     });
 
-    it("ends a walk still under way when the visitor leaves, so it cannot scroll the page that comes next", async () => {
+    it("cancels a running glide on destroy so it cannot scroll the next page", async () => {
       await open();
       element.querySelector<HTMLButtonElement>(".to-letter")!.click();
       expect(glide.active).toBeTrue();
@@ -469,7 +568,7 @@ describe("GalleryComponent", () => {
       expect(glide.active).toBeFalse();
     });
 
-    it("is disposed at once if it arrives after the visitor already left", async () => {
+    it("disposes a scene that finishes loading after the component was destroyed", async () => {
       let deliver!: (view: GalleryView) => void;
       await open();
       factory.and.returnValue(new Promise<GalleryView>((resolve) => (deliver = resolve)));
@@ -478,7 +577,7 @@ describe("GalleryComponent", () => {
       scene.dispose.calls.reset();
 
       mount();
-      await sceneStarted();
+      await waitForSceneStart();
       fixture.destroy();
       deliver(scene);
       await Promise.resolve();
@@ -488,37 +587,37 @@ describe("GalleryComponent", () => {
       expect(scene.jumpTo.calls.count()).toBe(1);
     });
 
-    it("is told where the page has scrolled to, bound nowhere further while the visitor scrolls by hand", async () => {
+    it("passes the scroll progress without a glide target while the user scrolls", async () => {
       await open();
 
-      arriveAt(2);
+      scrollToStop(2);
 
       expect(scene.setProgress.calls.mostRecent().args).toEqual([2, undefined]);
     });
 
-    it("is told which stop a walk the page began is bound for, at every stop passed on the way, until the walk gets there", async () => {
+    it("passes the glide target with every progress update until the glide arrives", async () => {
       await open();
       const letterStop = fixture.componentInstance.letterIndex;
 
       element.querySelector<HTMLButtonElement>(".to-letter")!.click();
-      arriveAt(3);
+      scrollToStop(3);
       expect(scene.setProgress.calls.mostRecent().args).toEqual([3, letterStop]);
 
       await glide.arrive();
       expect(scene.setProgress.calls.mostRecent().args).toEqual([letterStop, undefined]);
     });
 
-    it("is moved by every step of a walk, from the position the step set and not from what the window reports", async () => {
+    it("updates the scene from each glide step rather than from window.scrollY", async () => {
       await open();
       const letterStop = fixture.componentInstance.letterIndex;
       scrollY = spyOnProperty(window, "scrollY").and.returnValue(0);
       element.querySelector<HTMLButtonElement>(".to-letter")!.click();
       scene.setProgress.calls.reset();
 
-      glide.step(centreOf(2));
+      glide.step(centredScrollTop(2));
       expect(scene.setProgress.calls.allArgs()).toEqual([[2, letterStop]]);
 
-      glide.step(centreOf(5));
+      glide.step(centredScrollTop(5));
       expect(scene.setProgress.calls.allArgs()).toEqual([
         [2, letterStop],
         [5, letterStop],
@@ -527,7 +626,7 @@ describe("GalleryComponent", () => {
       expect(location.hash).toBe("#works/wheelwallet");
     });
 
-    it("keeps a walk aimed at its stop while the labels still move, as late styles and fonts move them", async () => {
+    it("retargets a running glide when the labels move after a resize", async () => {
       await open();
       element.querySelector<HTMLButtonElement>(".to-letter")!.click();
       const before = glide.target!;
@@ -539,29 +638,31 @@ describe("GalleryComponent", () => {
       expect(glide.target).toBeCloseTo(before + 240, 3);
     });
 
-    it("is not moved by the browser's own reports while a walk is under way: they can name a step already left behind", async () => {
+    it("ignores scroll events during a glide, which can report an older position", async () => {
       await open();
       const letterStop = fixture.componentInstance.letterIndex;
       element.querySelector<HTMLButtonElement>(".to-letter")!.click();
-      glide.step(centreOf(5));
+      glide.step(centredScrollTop(5));
       scene.setProgress.calls.reset();
 
-      scrollY = spyOnProperty(window, "scrollY").and.returnValue(centreOf(4));
+      scrollY = spyOnProperty(window, "scrollY").and.returnValue(centredScrollTop(4));
       window.dispatchEvent(new Event("scroll"));
 
       expect(scene.setProgress).not.toHaveBeenCalled();
       expect(fixture.componentInstance.activeIndex()).toBe(5);
 
       await glide.interrupt();
-      scrollY.and.returnValue(centreOf(6));
+      scrollY.and.returnValue(centredScrollTop(6));
       window.dispatchEvent(new Event("scroll"));
 
-      expect(scene.setProgress.calls.allArgs()).withContext("once the visitor has taken over").toEqual([[6, letterStop]]);
+      expect(scene.setProgress.calls.allArgs())
+        .withContext("after the glide was interrupted")
+        .toEqual([[6, letterStop]]);
       expect(fixture.componentInstance.activeIndex()).toBe(6);
     });
   });
 
-  describe("walking with the keyboard", () => {
+  describe("keyboard navigation", () => {
     beforeEach(() => open());
 
     for (const key of ["ArrowDown", "PageDown", " "]) {
@@ -569,22 +670,22 @@ describe("GalleryComponent", () => {
         const event = press(key);
 
         expect(event.defaultPrevented).toBeTrue();
-        expect(walk).toHaveBeenCalledTimes(1);
+        expect(glideTo).toHaveBeenCalledTimes(1);
         expect(glide.target).toBeGreaterThan(0);
         expect(scrollTo).withContext("a glide, not a jump").not.toHaveBeenCalled();
         expect(document.activeElement?.textContent?.trim()).toBe("The Developer");
       });
     }
 
-    it("walks on through the repeats of a held key: the walk under way is left alone, and the next begins where it ends", async () => {
-      // At the foot of the portrait's label, read to its end: the keys walk on from there even where it is taller than the screen
-      standAt(labelBox(1).bottom - window.innerHeight + 20);
+    it("keeps a running glide on key repeat and starts the next one after it arrives", async () => {
+      // At the end of the about label, where keys move on even if it is taller than the viewport.
+      simulateScrollTo(labelBox(1).bottom - window.innerHeight + 20);
       press("ArrowDown");
       const skills = glide.target!;
 
       expect(press("ArrowDown", { repeat: true }).defaultPrevented).toBeTrue();
       press("ArrowDown", { repeat: true });
-      expect(walk).withContext("while still walking to the skills").toHaveBeenCalledTimes(1);
+      expect(glideTo).withContext("while gliding to the skills").toHaveBeenCalledTimes(1);
       expect(glide.target).toBe(skills);
 
       scrollY!.and.returnValue(skills);
@@ -592,72 +693,74 @@ describe("GalleryComponent", () => {
       const repeat = press("ArrowDown", { repeat: true });
 
       expect(repeat.defaultPrevented).toBeTrue();
-      expect(walk).toHaveBeenCalledTimes(2);
+      expect(glideTo).toHaveBeenCalledTimes(2);
       expect(glide.target).toBeGreaterThan(skills);
       expect(document.activeElement?.textContent?.trim()).toBe("The Works");
     });
 
-    it("holds a walking key back on the last steps of a walk to a label taller than the screen, then leaves it to the browser to read on", async () => {
+    it("blocks navigation keys until a glide to a tall label has arrived", async () => {
       spyOnProperty(window, "innerHeight").and.returnValue(150);
       press("ArrowDown");
       const rest = glide.target!;
-      // The camera has arrived, the page has a few pixels to go: left to the browser now, the key would scroll and end the walk here
-      standAt(labelBox(1).top - 0.6 * 150 + 1);
+      // The camera is at the stop but the glide is not; native scrolling would cut it short.
+      simulateScrollTo(labelBox(1).top - 0.6 * 150 + 1);
       expect(fixture.componentInstance.activeIndex()).toBe(1);
 
       const onTheWay = press("ArrowDown", { repeat: true });
 
       expect(onTheWay.defaultPrevented).toBeTrue();
-      expect(walk).toHaveBeenCalledTimes(1);
+      expect(glideTo).toHaveBeenCalledTimes(1);
       expect(glide.active).toBeTrue();
 
       scrollY!.and.returnValue(rest);
       await glide.arrive();
-      expect(press("ArrowDown", { repeat: true }).defaultPrevented).withContext("standing at the label").toBeFalse();
-      expect(walk).toHaveBeenCalledTimes(1);
+      expect(press("ArrowDown", { repeat: true }).defaultPrevented)
+        .withContext("after the glide arrived")
+        .toBeFalse();
+      expect(glideTo).toHaveBeenCalledTimes(1);
     });
 
-    it("holds back only a key that points the walk's own way: one pointing back on those last steps is the browser's, as at rest", () => {
+    it("blocks only keys in the glide's direction; the opposite key scrolls natively", () => {
       spyOnProperty(window, "innerHeight").and.returnValue(150);
-      standAt(labelBox(2).top - 84);
+      simulateScrollTo(labelBox(2).top - 84);
       press("ArrowUp");
-      // Walking up, the portrait's label has reached the top of the screen and is 84 pixels short of where it rests
-      standAt(labelBox(1).top);
+      // Gliding up: the about label's top is at the viewport top, 84 px short of its target.
+      simulateScrollTo(labelBox(1).top);
       expect(fixture.componentInstance.activeIndex()).toBe(1);
 
       expect(press("ArrowUp", { repeat: true }).defaultPrevented).toBeTrue();
       expect(press("ArrowDown").defaultPrevented).toBeFalse();
-      expect(walk).toHaveBeenCalledTimes(1);
+      expect(glideTo).toHaveBeenCalledTimes(1);
     });
 
-    it("sets off again for the same stop once the visitor has broken the walk off", async () => {
+    it("glides to the same stop again after the user interrupted the glide", async () => {
       press("ArrowDown");
       const developer = glide.target;
-      standAt(developer! / 2);
+      simulateScrollTo(developer! / 2);
 
       await glide.interrupt();
       press("ArrowDown");
 
-      expect(walk).toHaveBeenCalledTimes(2);
+      expect(glideTo).toHaveBeenCalledTimes(2);
       expect(glide.target).toBe(developer);
     });
 
-    it("turns back to the stop left behind when the other key is pressed on the way", () => {
+    it("reverses to the previous stop when the opposite key is pressed mid-glide", () => {
       press("ArrowDown");
-      standAt(glide.target! / 2);
+      simulateScrollTo(glide.target! / 2);
 
       press("ArrowUp");
 
-      expect(walk).toHaveBeenCalledTimes(2);
+      expect(glideTo).toHaveBeenCalledTimes(2);
       expect(glide.target).toBe(0);
       expect(document.activeElement?.textContent?.trim()).toBe("Felix Hollndonner");
     });
 
-    it("leaves the keys alone at the first stop when walking backwards", () => {
+    it("ignores backward keys at the first stop", () => {
       for (const init of [{ key: "ArrowUp" }, { key: "PageUp" }, { key: " ", shiftKey: true }]) {
         expect(press(init.key, init).defaultPrevented).toBeFalse();
       }
-      expectStill();
+      expectNoScroll();
     });
 
     it("jumps to the last and first stop on End and Home", () => {
@@ -669,31 +772,47 @@ describe("GalleryComponent", () => {
       expect(document.activeElement?.textContent?.trim()).toBe("Felix Hollndonner");
     });
 
-    for (const init of [{ ctrlKey: true }, { metaKey: true }, { altKey: true }, { shiftKey: true }]) {
+    for (const init of [
+      { ctrlKey: true },
+      { metaKey: true },
+      { altKey: true },
+      { shiftKey: true },
+    ]) {
       it(`ignores ArrowDown with ${Object.keys(init)[0]}`, () => {
         expect(press("ArrowDown", init).defaultPrevented).toBeFalse();
-        expectStill();
+        expectNoScroll();
       });
     }
 
-    for (const selector of ["#letter-message", "#letter-name", "app-floor-plan button", ".wordmark", "app-wall-label a", ".onward", ".to-letter", ".hud app-cv-link a", ".tour-start", '[data-stop="10"] a[download]']) {
-      it(`never steals keys from ${selector}`, () => {
+    for (const selector of [
+      "#letter-message",
+      "#letter-name",
+      "app-floor-plan button",
+      ".wordmark",
+      "app-wall-label a",
+      ".onward",
+      ".to-letter",
+      ".hud app-cv-link a",
+      ".tour-start",
+      '[data-stop="10"] a[download]',
+    ]) {
+      it(`does not handle keys pressed on ${selector}`, () => {
         const target = element.querySelector(selector)!;
 
         expect(press(" ", {}, target).defaultPrevented).toBeFalse();
         expect(press("ArrowDown", {}, target).defaultPrevented).toBeFalse();
-        expectStill();
+        expectNoScroll();
       });
     }
 
-    it("stands still while the closer look is open, even with focus on the page body", async () => {
+    it("ignores navigation keys while the lightbox is open, even from the body", async () => {
       element.querySelector<HTMLButtonElement>('[data-stop="4"] .view-switch')!.click();
       fixture.detectChanges();
       await fixture.whenStable();
-      forgetMoves();
+      resetScrollSpies();
 
       expect(press("ArrowDown").defaultPrevented).toBeFalse();
-      expectStill();
+      expectNoScroll();
 
       element.querySelector("dialog")!.close();
     });
@@ -701,44 +820,44 @@ describe("GalleryComponent", () => {
     it("ignores unrelated keys", () => {
       expect(press("a").defaultPrevented).toBeFalse();
       expect(press("Enter").defaultPrevented).toBeFalse();
-      expectStill();
+      expectNoScroll();
     });
   });
 
-  describe("wayfinding", () => {
+  describe("navigation controls", () => {
     beforeEach(() => open());
 
-    it("walks to a room from the floor plan and focuses its heading", () => {
+    it("glides to a room from the floor plan and focuses its heading", () => {
       element.querySelectorAll<HTMLButtonElement>("app-floor-plan button")[3].click();
 
-      expect(walk).toHaveBeenCalledTimes(1);
+      expect(glideTo).toHaveBeenCalledTimes(1);
       expect(document.activeElement?.textContent?.trim()).toBe("Visitors' Book");
     });
 
-    it("walks to a work from the Room II list", () => {
+    it("glides to a work from the Room II list", () => {
       element.querySelectorAll<HTMLButtonElement>('[data-stop="3"] button')[2].click();
 
       expect(document.activeElement?.textContent?.trim()).toBe("ReLoo");
     });
 
-    it("walks on from a label's foot to the next stop, focuses its heading and leaves a history entry", () => {
+    it("glides on from a next-stop button, focuses the heading and pushes a history entry", () => {
       element.querySelector<HTMLButtonElement>('[data-stop="1"] .onward')!.click();
 
-      expect(walk).toHaveBeenCalledTimes(1);
+      expect(glideTo).toHaveBeenCalledTimes(1);
       expect(glide.target).toBeGreaterThan(0);
       expect(scrollTo).withContext("a glide, not a jump").not.toHaveBeenCalled();
       expect(document.activeElement?.textContent?.trim()).toBe("Skills");
       expect(location.hash).toBe("#developer/skills");
     });
 
-    it("walks on from the skills into Room II", () => {
+    it("glides from the skills stop to Room II", () => {
       element.querySelector<HTMLButtonElement>('[data-stop="2"] .onward')!.click();
 
       expect(document.activeElement?.textContent?.trim()).toBe("The Works");
       expect(location.hash).toBe("#works");
     });
 
-    it("walks to the skills when their address is typed, and to the portrait from the floor plan's Room I", () => {
+    it("glides to the skills on a hash change and back to Room I from the floor plan", () => {
       history.replaceState(null, "", "#developer/skills");
       window.dispatchEvent(new HashChangeEvent("hashchange"));
       const skills = glide.target!;
@@ -750,24 +869,30 @@ describe("GalleryComponent", () => {
       expect(document.activeElement?.textContent?.trim()).toBe("The Developer");
     });
 
-    it("stays in Room I at the skills: the plan and the caption keep the room, the live region adds the stop", () => {
-      arriveAt(2);
+    it("keeps Room I in the floor plan at the skills stop and announces the stop", () => {
+      scrollToStop(2);
 
-      expect(element.querySelector("app-floor-plan [aria-current]")?.textContent).toContain("Room I, The Developer");
-      expect(element.querySelector("app-floor-plan .caption")?.textContent?.trim()).toBe("Room I · The Developer");
-      expect(element.querySelector("[aria-live]")?.textContent?.trim()).toBe("Room I, The Developer, Skills");
+      expect(element.querySelector("app-floor-plan [aria-current]")?.textContent).toContain(
+        "Room I, The Developer"
+      );
+      expect(element.querySelector("app-floor-plan .caption")?.textContent?.trim()).toBe(
+        "Room I · The Developer"
+      );
+      expect(element.querySelector("[aria-live]")?.textContent?.trim()).toBe(
+        "Room I, The Developer, Skills"
+      );
       expect(TestBed.inject(PlaceService).current()).toBe("developer/skills");
       expect(location.hash).toBe("#developer/skills");
     });
 
-    it("walks on from the last work into Room III", () => {
+    it("glides from the last work to Room III", () => {
       element.querySelector<HTMLButtonElement>('[data-stop="7"] .onward')!.click();
 
       expect(document.activeElement?.textContent?.trim()).toBe("Visitors' Book");
       expect(location.hash).toBe("#visitors-book");
     });
 
-    it("walks to the letter from the header and focuses its heading", () => {
+    it("glides to the letter from the header and focuses its heading", () => {
       element.querySelector<HTMLButtonElement>(".hud .to-letter")!.click();
 
       expect(glide.target).toBeGreaterThan(0);
@@ -775,25 +900,27 @@ describe("GalleryComponent", () => {
       expect(location.hash).toBe("#correspondence");
     });
 
-    it("offers the letter from the header everywhere but at the letter itself", () => {
+    it("shows the header's letter button everywhere except at the letter", () => {
       expect(element.querySelector(".hud .to-letter")?.textContent?.trim()).toBe("Write to me");
 
-      arriveAt(8);
+      scrollToStop(8);
       expect(element.querySelector(".hud .to-letter")).not.toBeNull();
 
-      arriveAt(9);
+      scrollToStop(9);
       expect(element.querySelector(".hud .to-letter")).toBeNull();
       expect(element.querySelector(".hud app-view-switch")).not.toBeNull();
 
-      arriveAt(10);
+      scrollToStop(10);
       expect(element.querySelector(".hud .to-letter")).not.toBeNull();
     });
 
-    it("enters from the plaque and returns from the exit and the wordmark", () => {
+    it("enters from the plaque and returns to the entrance from the exit and the wordmark", () => {
       element.querySelector<HTMLButtonElement>(".plaque")!.click();
       expect(document.activeElement?.textContent?.trim()).toBe("The Developer");
 
-      const back = Array.from(element.querySelectorAll<HTMLButtonElement>('[data-stop="10"] button')).find((button) => button.textContent?.trim() === "Back to the entrance")!;
+      const back = Array.from(
+        element.querySelectorAll<HTMLButtonElement>('[data-stop="10"] button')
+      ).find((button) => button.textContent?.trim() === "Back to the entrance")!;
       back.click();
       expect(glide.target).toBe(0);
 
@@ -811,38 +938,44 @@ describe("GalleryComponent", () => {
       expect(document.activeElement?.id).toBe("main");
     });
 
-    it("walks the camera to a stop when focus lands inside its label", () => {
+    it("glides to a stop when focus moves into its label", () => {
       spyOnProperty(window, "innerHeight").and.returnValue(4000);
-      element.querySelector<HTMLElement>('[data-stop="1"]')!.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+      element
+        .querySelector<HTMLElement>('[data-stop="1"]')!
+        .dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
 
-      expect(walk).toHaveBeenCalledTimes(1);
+      expect(glideTo).toHaveBeenCalledTimes(1);
     });
 
-    it("leaves the browser's own focus scrolling alone in a label taller than the screen", () => {
+    it("leaves focus scrolling to the browser in a label taller than the viewport", () => {
       spyOnProperty(window, "innerHeight").and.returnValue(150);
-      element.querySelector<HTMLElement>('[data-stop="8"]')!.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+      element
+        .querySelector<HTMLElement>('[data-stop="8"]')!
+        .dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
 
-      expectStill();
+      expectNoScroll();
     });
 
-    it("does not re-walk when focus moves within the stop the visitor is at", () => {
-      element.querySelector<HTMLElement>('[data-stop="0"] .plaque')!.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+    it("does not scroll when focus moves within the current stop", () => {
+      element
+        .querySelector<HTMLElement>('[data-stop="0"] .plaque')!
+        .dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
 
-      expectStill();
+      expectNoScroll();
     });
 
-    it("walks to the stop named by a hash typed into the address bar, and ignores unknown ones", () => {
+    it("glides to the stop named by a hash change and ignores unknown hashes", () => {
       history.replaceState(null, "", "#works/reloo");
       window.dispatchEvent(new HashChangeEvent("hashchange"));
-      expect(walk).toHaveBeenCalledTimes(1);
+      expect(glideTo).toHaveBeenCalledTimes(1);
 
-      forgetMoves();
+      resetScrollSpies();
       history.replaceState(null, "", "#attic");
       window.dispatchEvent(new HashChangeEvent("hashchange"));
-      expectStill();
+      expectNoScroll();
     });
 
-    it("leaves a history entry on a deliberate jump, so Back returns to the stop before", () => {
+    it("pushes a history entry on explicit navigation so Back returns to the previous stop", () => {
       const push = spyOn(history, "pushState").and.callThrough();
 
       element.querySelectorAll<HTMLButtonElement>("app-floor-plan button")[3].click();
@@ -851,7 +984,7 @@ describe("GalleryComponent", () => {
       expect(location.hash).toBe("#visitors-book");
     });
 
-    it("adds no history entry when asked to walk to the stop the visitor is already at", () => {
+    it("pushes no history entry when navigating to the current stop", () => {
       const push = spyOn(history, "pushState").and.callThrough();
 
       element.querySelector<HTMLButtonElement>(".wordmark")!.click();
@@ -859,30 +992,30 @@ describe("GalleryComponent", () => {
       expect(push).not.toHaveBeenCalled();
     });
 
-    it("walks back to the entrance when Back returns to the address without a hash", () => {
+    it("glides back to the entrance when Back restores the URL without a hash", () => {
       history.replaceState(null, "", "#works");
       window.dispatchEvent(new HashChangeEvent("hashchange"));
-      forgetMoves();
+      resetScrollSpies();
       fixture.componentInstance.activeIndex.set(2);
 
       history.replaceState(null, "", location.pathname);
       window.dispatchEvent(new PopStateEvent("popstate"));
 
-      expect(walk).toHaveBeenCalledTimes(1);
+      expect(glideTo).toHaveBeenCalledTimes(1);
       expect(glide.target).toBe(0);
     });
 
-    it("walks back when Back returns to the stop a walk has only just left, where the visitor is still counted", () => {
+    it("reverses a glide when Back returns to the still-active stop it is leaving", () => {
       window.dispatchEvent(new PopStateEvent("popstate"));
-      expectStill("standing at the entrance, with no walk under way");
+      expectNoScroll("at the entrance, with no glide running");
 
       element.querySelector<HTMLButtonElement>(".to-letter")!.click();
       expect(fixture.componentInstance.activeIndex()).toBe(0);
-      forgetMoves();
+      resetScrollSpies();
       history.replaceState(null, "", location.pathname);
       window.dispatchEvent(new PopStateEvent("popstate"));
 
-      expect(walk).toHaveBeenCalledTimes(1);
+      expect(glideTo).toHaveBeenCalledTimes(1);
       expect(glide.target).toBe(0);
     });
 
@@ -893,19 +1026,21 @@ describe("GalleryComponent", () => {
     });
   });
 
-  describe("the gallery hung in itself", () => {
+  describe("the self-portrait work", () => {
     beforeEach(() => open());
 
-    it("stands at its own stop in Room II, the last work before the visitors' book", () => {
+    it("has its own stop in Room II, the last work before the visitors' book", () => {
       const stop = element.querySelector('[data-stop="7"]')!;
 
       expect(stop.querySelector("h3")?.textContent?.trim()).toBe("This Gallery");
       expect(stop.querySelector(".room-number")?.textContent?.trim()).toBe("Self-portrait");
       expect(stop.classList.contains("stop--hop")).toBeTrue();
-      expect(element.querySelector('[data-stop="8"] h2')?.textContent?.trim()).toBe("Visitors' Book");
+      expect(element.querySelector('[data-stop="8"] h2')?.textContent?.trim()).toBe(
+        "Visitors' Book"
+      );
     });
 
-    it("fits on the wall of Room II with the works before it, a metre short of the wall to Room III", () => {
+    it("fits on the Room II wall at least a metre before the wall to Room III", () => {
       const slots = pieceSlots(options!.works);
       const last = slots[slots.length - 1];
 
@@ -913,7 +1048,7 @@ describe("GalleryComponent", () => {
       expect(last.centre.x + last.span / 2).toBeLessThan(DOOR_XS[2] - WALL_THICKNESS / 2 - 1);
     });
 
-    it("links to its code and not to a live site, since the visitor is standing in it", () => {
+    it("links to its source code instead of a live site", () => {
       const links = Array.from(element.querySelectorAll<HTMLAnchorElement>('[data-stop="7"] a'));
 
       expect(links.length).toBe(1);
@@ -923,10 +1058,10 @@ describe("GalleryComponent", () => {
       expect(links[0].rel).toContain("noopener");
     });
 
-    it("is walked to from the Room II list, which leaves its own address behind for Back", () => {
+    it("is reachable from the Room II list, which pushes its URL to the history", () => {
       element.querySelectorAll<HTMLButtonElement>('[data-stop="3"] button')[3].click();
 
-      expect(walk).toHaveBeenCalledTimes(1);
+      expect(glideTo).toHaveBeenCalledTimes(1);
       expect(document.activeElement?.textContent?.trim()).toBe("This Gallery");
       expect(location.hash).toBe("#works/this-gallery");
     });
@@ -935,25 +1070,27 @@ describe("GalleryComponent", () => {
       ["the gallery's", "#works/this-gallery"],
       ["the catalogue's", "#works-this-gallery"],
     ]) {
-      it(`is walked to when its address is typed in ${form} form`, () => {
+      it(`is reachable through its hash in ${form} form`, () => {
         history.replaceState(null, "", hash);
         window.dispatchEvent(new HashChangeEvent("hashchange"));
 
-        expect(walk).toHaveBeenCalledTimes(1);
+        expect(glideTo).toHaveBeenCalledTimes(1);
         expect(glide.target).toBeGreaterThan(0);
       });
     }
 
-    it("keeps the floor plan and the live region in Room II while the visitor stands at it", () => {
+    it("shows Room II in the floor plan and live region at its stop", () => {
       fixture.componentInstance.activeIndex.set(7);
       fixture.detectChanges();
 
-      expect(element.querySelector("app-floor-plan [aria-current]")?.textContent).toContain("Room II, The Works");
+      expect(element.querySelector("app-floor-plan [aria-current]")?.textContent).toContain(
+        "Room II, The Works"
+      );
       expect(element.querySelector("[aria-live]")?.textContent?.trim()).toBe("Room II, The Works");
       expect(element.querySelector(".stop--active h3")?.textContent?.trim()).toBe("This Gallery");
     });
 
-    it("opens a closer look at its three pictures, each described", async () => {
+    it("opens the lightbox with its three images, each with alt text", async () => {
       element.querySelector<HTMLButtonElement>('[data-stop="7"] .view-switch')!.click();
       fixture.detectChanges();
       await fixture.whenStable();
@@ -973,8 +1110,8 @@ describe("GalleryComponent", () => {
     });
   });
 
-  describe("the summary of the wall", () => {
-    const hang = (...kinds: Work["kind"][]): Work[] =>
+  describe("works summary", () => {
+    const makeWorks = (...kinds: Work["kind"][]): Work[] =>
       kinds.map((kind, index) => ({
         slug: `piece-${index}`,
         title: `Piece ${index}`,
@@ -984,39 +1121,58 @@ describe("GalleryComponent", () => {
         role: "Alone.",
         problem: "A question.",
         built: "A draft.",
-        images: [{ src: "assets/works/reloo.webp", alt: "A screen", caption: "Fig.", orientation: "portrait" }],
+        images: [
+          {
+            src: "assets/works/reloo.webp",
+            alt: "A screen",
+            caption: "Fig.",
+            orientation: "portrait",
+          },
+        ],
       }));
 
     async function summaryOf(works: Work[]): Promise<string | undefined> {
-      collection = works;
+      worksOverride = works;
       await open();
       return element.querySelector('[data-stop="3"] .grid-subtext')?.textContent?.trim();
     }
 
-    const collections: [string, Work[], string][] = [
-      ["one work", hang("self-portrait"), "One self-portrait hangs on this wall."],
-      ["several of one kind", hang("study", "study", "study"), "Three studies hang on this wall."],
-      ["two kinds", hang("study", "self-portrait", "study"), "Two studies and one self-portrait hang on this wall."],
+    const cases: [string, Work[], string][] = [
+      ["one work", makeWorks("self-portrait"), "One self-portrait hangs on this wall."],
       [
-        "three kinds, named in the same order however they hang",
-        hang("self-portrait", "study", "commission", "self-portrait", "commission"),
+        "several of one kind",
+        makeWorks("study", "study", "study"),
+        "Three studies hang on this wall.",
+      ],
+      [
+        "two kinds",
+        makeWorks("study", "self-portrait", "study"),
+        "Two studies and one self-portrait hang on this wall.",
+      ],
+      [
+        "three kinds, in a fixed order regardless of the works' order",
+        makeWorks("self-portrait", "study", "commission", "self-portrait", "commission"),
         "Two commissions, one study and two self-portraits hang on this wall.",
       ],
-      ["more works than there are number words", hang(...Array<Work["kind"]>(7).fill("study")), "7 studies hang on this wall."],
-      ["an empty wall", [], ""],
+      [
+        "more works than there are number words",
+        makeWorks(...Array<Work["kind"]>(7).fill("study")),
+        "7 studies hang on this wall.",
+      ],
+      ["no works", [], ""],
     ];
 
-    for (const [name, works, sentence] of collections) {
-      it(`reads naturally for ${name}`, async () => {
+    for (const [name, works, sentence] of cases) {
+      it(`writes the summary for ${name}`, async () => {
         expect(await summaryOf(works)).toBe(sentence);
         expect(element.querySelectorAll('[data-stop="3"] li').length).toBe(works.length);
       });
     }
   });
 
-  describe("the tab title", () => {
-    it("is the site's own at the entrance, even when the visitor left another room behind on an earlier page", async () => {
-      placeLeftBehind = "correspondence";
+  describe("the document title after an earlier visit", () => {
+    it("resets a place left over from an earlier visit to the entrance and its title", async () => {
+      previousPlace = "correspondence";
 
       await open();
 
@@ -1025,36 +1181,36 @@ describe("GalleryComponent", () => {
     });
   });
 
-  describe("the tab title", () => {
+  describe("the document title", () => {
     beforeEach(() => open());
 
-    it("is the site's own at the entrance", () => {
+    it("is the site title at the entrance", () => {
       expect(document.title).toBe(SITE_TITLE);
     });
 
-    it("names the room or the work the visitor has walked to", () => {
-      arriveAt(2);
+    it("names the current room or work", () => {
+      scrollToStop(2);
       expect(document.title).toBe("Skills - Felix Hollndonner");
 
-      arriveAt(3);
+      scrollToStop(3);
       expect(document.title).toBe("The Works - Felix Hollndonner");
 
-      arriveAt(4);
+      scrollToStop(4);
       expect(document.title).toBe("Küchenschelle - Felix Hollndonner");
 
-      arriveAt(9);
+      scrollToStop(9);
       expect(document.title).toBe("Correspondence - Felix Hollndonner");
     });
 
-    it("follows the shared place, whoever moves it", () => {
+    it("follows the place service, whoever updates it", () => {
       TestBed.inject(PlaceService).current.set("visitors-book");
       fixture.detectChanges();
 
       expect(document.title).toBe("Visitors' Book - Felix Hollndonner");
     });
 
-    it("is the site's own again once the visitor leaves the gallery", () => {
-      arriveAt(1);
+    it("is reset to the site title on destroy", () => {
+      scrollToStop(1);
       expect(document.title).toBe("The Developer - Felix Hollndonner");
 
       fixture.destroy();
@@ -1063,18 +1219,18 @@ describe("GalleryComponent", () => {
     });
   });
 
-  describe("arriving with a hash", () => {
-    it("opens at the named stop without animating", async () => {
+  describe("initial URL hash", () => {
+    it("jumps to the named stop without a glide", async () => {
       history.replaceState(null, "", "#visitors-book");
 
       await open();
 
       expect(scrollTo.calls.first().args[0].behavior).toBe("instant");
       expect(scrollTo.calls.first().args[0].top).toBeGreaterThan(0);
-      expect(walk).not.toHaveBeenCalled();
+      expect(glideTo).not.toHaveBeenCalled();
     });
 
-    it("opens at the skills when their address is the one shared", async () => {
+    it("jumps to the skills stop from its hash", async () => {
       history.replaceState(null, "", "#developer/skills");
 
       await open();
@@ -1084,7 +1240,7 @@ describe("GalleryComponent", () => {
       expect(scrollTo.calls.first().args[0].top).toBeGreaterThan(0);
     });
 
-    it("understands the catalogue's older anchors", async () => {
+    it("accepts the catalogue's legacy anchors", async () => {
       history.replaceState(null, "", "#contact");
 
       await open();
@@ -1092,13 +1248,14 @@ describe("GalleryComponent", () => {
       expect(scrollTo).toHaveBeenCalledTimes(1);
     });
 
-    // Few openings for many expectations: every one of them writes to the address bar, and Chrome drops such calls when a page makes too many
-    describe("while the page still settles", () => {
+    // Few specs with many expectations: each opening writes to the URL, which Chrome throttles.
+    describe("during late layout shifts", () => {
       const main = () => element.querySelector<HTMLElement>("main")!;
       const root = document.documentElement;
-      const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
+      const nextFrame = () =>
+        new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
 
-      // The page really scrolls here, and nothing but the page itself may keep it at a stop
+      // Real scrolling; snapping and anchoring are off so only the component moves the page.
       beforeEach(() => {
         scrollTo.and.callThrough();
         root.style.scrollSnapType = "none";
@@ -1110,7 +1267,7 @@ describe("GalleryComponent", () => {
         root.style.removeProperty("overflow-anchor");
       });
 
-      /** Opens the gallery at an address and returns where the page came to rest. */
+      /** Opens the gallery at a hash and returns the resulting scroll position. */
       async function openAt(hash: string): Promise<number> {
         history.replaceState(null, "", hash);
         await open();
@@ -1119,16 +1276,18 @@ describe("GalleryComponent", () => {
         return window.scrollY;
       }
 
-      /** Moves every label down the page, as a stylesheet or a font arriving late does, and lets the page notice. */
-      async function labelsMove(by: number): Promise<void> {
-        const spacer = main().querySelector<HTMLElement>("[data-spacer]") ?? main().insertBefore(document.createElement("div"), main().firstChild);
+      /** Moves all labels down by `by` px, as late styles or fonts do, and waits two frames. */
+      async function shiftLabels(by: number): Promise<void> {
+        const spacer =
+          main().querySelector<HTMLElement>("[data-spacer]") ??
+          main().insertBefore(document.createElement("div"), main().firstChild);
         spacer.dataset["spacer"] = "";
         spacer.style.height = `${by}px`;
         await nextFrame();
         await nextFrame();
       }
 
-      it("stays with the stop its address named each time the labels move, until the visitor first acts", async () => {
+      it("keeps the initial stop in view as labels move, until the first user input", async () => {
         const top = await openAt("#visitors-book");
         expect(location.hash).toBe("#visitors-book");
         expect(top).toBeGreaterThan(0);
@@ -1137,63 +1296,69 @@ describe("GalleryComponent", () => {
         await nextFrame();
         expect(scrollTo).withContext("while nothing moves").not.toHaveBeenCalled();
 
-        await labelsMove(900);
+        await shiftLabels(900);
         fixture.detectChanges();
-        expect(Math.abs(window.scrollY - (top + 900))).withContext("the labels moved once").toBeLessThan(2);
+        expect(Math.abs(window.scrollY - (top + 900)))
+          .withContext("the labels moved once")
+          .toBeLessThan(2);
         expect(scrollTo.calls.mostRecent().args[0].behavior).toBe("instant");
         expect(location.hash).toBe("#visitors-book");
         expect(document.title).toBe("Visitors' Book - Felix Hollndonner");
 
-        await labelsMove(400);
-        expect(Math.abs(window.scrollY - (top + 400))).withContext("and again").toBeLessThan(2);
+        await shiftLabels(400);
+        expect(Math.abs(window.scrollY - (top + 400)))
+          .withContext("and again")
+          .toBeLessThan(2);
 
-        // Near enough to stay at the stop, so that no address is written for leaving it
+        // A small scroll that stays within the stop, so the hash does not change.
         window.dispatchEvent(new WheelEvent("wheel"));
         window.scrollBy({ top: -60, behavior: "instant" });
         await nextFrame();
         scrollTo.calls.reset();
-        await labelsMove(460);
-        expect(scrollTo).withContext("after the visitor scrolled").not.toHaveBeenCalled();
+        await shiftLabels(460);
+        expect(scrollTo).withContext("after the user scrolled").not.toHaveBeenCalled();
         expect(Math.abs(window.scrollY - (top + 340))).toBeLessThan(2);
       });
 
-      it("reaches the stop once a page that was too short for it has grown", async () => {
+      it("reaches the initial stop once a page that was too short has grown", async () => {
         const top = await openAt("#visitors-book");
-        // Where a short page would have stopped the opening scroll: no one acted, so the stop is still owed
+        // Where a too-short page would have stopped the initial scroll; no user input since.
         window.scrollTo({ top: top - 300, behavior: "instant" });
         await nextFrame();
 
-        await labelsMove(10);
+        await shiftLabels(10);
 
         expect(Math.abs(window.scrollY - (top + 10))).toBeLessThan(2);
         expect(location.hash).toBe("#visitors-book");
       });
 
       for (const type of ["keydown", "pointerdown", "touchmove"]) {
-        it(`lets go at the visitor's first ${type}, so a label that grows later moves nothing under them`, async () => {
+        it(`stops keeping the initial stop after the first ${type}`, async () => {
           await openAt("#visitors-book");
 
           window.dispatchEvent(new Event(type));
-          await labelsMove(200);
+          await shiftLabels(200);
 
           expect(scrollTo).not.toHaveBeenCalled();
         });
       }
 
-      it("lets go when the visitor walks on, here by tabbing into another stop's label", async () => {
+      it("stops keeping the initial stop when focus moves into another stop's label", async () => {
         await openAt("#visitors-book");
 
-        element.querySelector('[data-stop="2"] .onward')!.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
-        expect(walk).toHaveBeenCalledTimes(1);
-        await labelsMove(60);
+        element
+          .querySelector('[data-stop="2"] .onward')!
+          .dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+        expect(glideTo).toHaveBeenCalledTimes(1);
+        await shiftLabels(60);
 
         expect(scrollTo).not.toHaveBeenCalled();
       });
 
-      it("holds nothing for a visitor who arrived at the entrance", async () => {
+      it("does not keep a position when opened at the entrance", async () => {
         await open();
 
-        await labelsMove(900);
+        await shiftLabels(900);
 
         expect(scrollTo).not.toHaveBeenCalled();
         expect(window.scrollY).toBe(0);
@@ -1201,70 +1366,70 @@ describe("GalleryComponent", () => {
     });
   });
 
-  describe("the film in the commission's frame", () => {
-    const control = () => element.querySelector<HTMLButtonElement>(".film-toggle");
+  describe("the commission's film", () => {
+    const filmToggle = () => element.querySelector<HTMLButtonElement>(".film-toggle");
 
-    describe("when films may play", () => {
+    describe("when films are allowed", () => {
       beforeEach(() => open());
 
-      it("offers a way to pause it in the commission's label, between the closer look and the way on", () => {
+      it("places the pause button between the lightbox and next-stop buttons", () => {
         const foot = element.querySelector('[data-stop="4"] .label-foot')!;
 
-        expect(Array.from(foot.querySelectorAll("button")).map((button) => button.textContent!.trim())).toEqual([
-          "Closer look",
-          "Pause the film",
-          "Next: WheelWallet",
-        ]);
+        expect(
+          Array.from(foot.querySelectorAll("button")).map((button) => button.textContent!.trim())
+        ).toEqual(["Closer look", "Pause the film", "Next: WheelWallet"]);
       });
 
-      it("offers it only for the work that has a film", () => {
+      it("renders the button only for the work with a film", () => {
         expect(element.querySelectorAll(".film-toggle").length).toBe(1);
         for (const stop of [5, 6, 7]) {
-          expect(element.querySelector(`[data-stop="${stop}"] .film-toggle`)).withContext(`stop ${stop}`).toBeNull();
+          expect(element.querySelector(`[data-stop="${stop}"] .film-toggle`))
+            .withContext(`stop ${stop}`)
+            .toBeNull();
         }
       });
 
-      it("pauses the film in the scene and turns into the way to play it again", () => {
-        control()!.click();
+      it("pauses the scene's film and switches the button to play", () => {
+        filmToggle()!.click();
         fixture.detectChanges();
 
         expect(scene.setFilmHeld.calls.mostRecent().args).toEqual([true]);
-        expect(control()!.textContent!.trim()).toBe("Play the film");
+        expect(filmToggle()!.textContent!.trim()).toBe("Play the film");
 
-        control()!.click();
+        filmToggle()!.click();
         fixture.detectChanges();
 
         expect(scene.setFilmHeld.calls.mostRecent().args).toEqual([false]);
-        expect(control()!.textContent!.trim()).toBe("Pause the film");
+        expect(filmToggle()!.textContent!.trim()).toBe("Pause the film");
       });
 
-      it("says its state in its name alone, with a drawn icon that assistive technology skips", () => {
-        expect(control()!.hasAttribute("aria-pressed")).toBeFalse();
-        expect(control()!.hasAttribute("aria-label")).toBeFalse();
-        expect(control()!.type).toBe("button");
-        expect(control()!.querySelector("svg[aria-hidden='true'] path")).not.toBeNull();
+      it("conveys its state through its text alone, with a decorative SVG icon", () => {
+        expect(filmToggle()!.hasAttribute("aria-pressed")).toBeFalse();
+        expect(filmToggle()!.hasAttribute("aria-label")).toBeFalse();
+        expect(filmToggle()!.type).toBe("button");
+        expect(filmToggle()!.querySelector("svg[aria-hidden='true'] path")).not.toBeNull();
 
-        const pauseIcon = control()!.querySelector("path")!.getAttribute("d");
-        control()!.click();
+        const pauseIcon = filmToggle()!.querySelector("path")!.getAttribute("d");
+        filmToggle()!.click();
         fixture.detectChanges();
 
-        expect(control()!.querySelector("path")!.getAttribute("d")).not.toBe(pauseIcon);
+        expect(filmToggle()!.querySelector("path")!.getAttribute("d")).not.toBe(pauseIcon);
       });
 
       it("is a target of at least 24 pixels", () => {
-        const box = control()!.getBoundingClientRect();
+        const box = filmToggle()!.getBoundingClientRect();
 
         expect(box.height).toBeGreaterThanOrEqual(24);
         expect(box.width).toBeGreaterThanOrEqual(24);
       });
 
-      it("never steals the walking keys", () => {
-        expect(press(" ", {}, control()!).defaultPrevented).toBeFalse();
-        expect(press("ArrowDown", {}, control()!).defaultPrevented).toBeFalse();
-        expectStill();
+      it("does not handle navigation keys", () => {
+        expect(press(" ", {}, filmToggle()!).defaultPrevented).toBeFalse();
+        expect(press("ArrowDown", {}, filmToggle()!).defaultPrevented).toBeFalse();
+        expectNoScroll();
       });
 
-      it("holds the film while the closer look is open and lets it go when that closes", async () => {
+      it("holds the film while the lightbox is open and releases it on close", async () => {
         element.querySelector<HTMLButtonElement>('[data-stop="4"] .view-switch')!.click();
         fixture.detectChanges();
         await fixture.whenStable();
@@ -1272,21 +1437,25 @@ describe("GalleryComponent", () => {
         expect(scene.setFilmHeld.calls.mostRecent().args).toEqual([true]);
 
         const dialog = element.querySelector("dialog")!;
-        const closed = new Promise((resolve) => dialog.addEventListener("close", resolve, { once: true }));
+        const closed = new Promise((resolve) =>
+          dialog.addEventListener("close", resolve, { once: true })
+        );
         dialog.close();
         await closed;
 
         expect(scene.setFilmHeld.calls.mostRecent().args).toEqual([false]);
       });
 
-      it("keeps a film the visitor paused paused after the closer look closes", async () => {
-        control()!.click();
+      it("keeps a user-paused film paused after the lightbox closes", async () => {
+        filmToggle()!.click();
         element.querySelector<HTMLButtonElement>('[data-stop="4"] .view-switch')!.click();
         fixture.detectChanges();
         await fixture.whenStable();
 
         const dialog = element.querySelector("dialog")!;
-        const closed = new Promise((resolve) => dialog.addEventListener("close", resolve, { once: true }));
+        const closed = new Promise((resolve) =>
+          dialog.addEventListener("close", resolve, { once: true })
+        );
         dialog.close();
         await closed;
 
@@ -1294,159 +1463,210 @@ describe("GalleryComponent", () => {
       });
     });
 
-    it("tells a scene that arrives late that the visitor already paused the film", async () => {
+    it("holds the film in a scene that loads after the user paused it", async () => {
       let deliver!: (view: GalleryView) => void;
       await open();
-      const late = jasmine.createSpyObj<GalleryView>("GalleryView", ["setProgress", "jumpTo", "setPointer", "pointAt", "pointAway", "click", "resize", "setPaused", "setFilmHeld", "post", "dispose"]);
+      const late = jasmine.createSpyObj<GalleryView>("GalleryView", [
+        "setProgress",
+        "jumpTo",
+        "setPointer",
+        "pointAt",
+        "pointAway",
+        "click",
+        "resize",
+        "setPaused",
+        "setFilmHeld",
+        "post",
+        "dispose",
+      ]);
       factory.and.returnValue(new Promise<GalleryView>((resolve) => (deliver = resolve)));
       fixture.destroy();
       element.remove();
 
       mount();
       await fixture.whenStable();
-      await sceneStarted();
-      control()!.click();
+      await waitForSceneStart();
+      filmToggle()!.click();
       expect(late.setFilmHeld).not.toHaveBeenCalled();
 
       deliver(late);
-      await sceneStarted();
+      await waitForSceneStart();
 
       expect(late.setFilmHeld).toHaveBeenCalledOnceWith(true);
     });
 
-    it("holds the film in a scene that arrives after the closer look was opened", async () => {
+    it("holds the film in a scene that loads after the lightbox was opened", async () => {
       let deliver!: (view: GalleryView) => void;
       await open();
-      const late = jasmine.createSpyObj<GalleryView>("GalleryView", ["setProgress", "jumpTo", "setPointer", "pointAt", "pointAway", "click", "resize", "setPaused", "setFilmHeld", "post", "dispose"]);
+      const late = jasmine.createSpyObj<GalleryView>("GalleryView", [
+        "setProgress",
+        "jumpTo",
+        "setPointer",
+        "pointAt",
+        "pointAway",
+        "click",
+        "resize",
+        "setPaused",
+        "setFilmHeld",
+        "post",
+        "dispose",
+      ]);
       factory.and.returnValue(new Promise<GalleryView>((resolve) => (deliver = resolve)));
       fixture.destroy();
       element.remove();
 
       mount();
       await fixture.whenStable();
-      await sceneStarted();
+      await waitForSceneStart();
       element.querySelector<HTMLButtonElement>('[data-stop="4"] .view-switch')!.click();
       fixture.detectChanges();
       await fixture.whenStable();
 
       deliver(late);
-      await sceneStarted();
+      await waitForSceneStart();
 
       expect(late.setFilmHeld).toHaveBeenCalledOnceWith(true);
       element.querySelector("dialog")!.close();
     });
 
-    it("withdraws the control when the scene says the film cannot be played", async () => {
+    it("removes the button when the scene reports the film as unavailable", async () => {
       await open();
-      expect(control()).not.toBeNull();
+      expect(filmToggle()).not.toBeNull();
 
       options!.onFilmLost();
       fixture.detectChanges();
 
-      expect(control()).toBeNull();
+      expect(filmToggle()).toBeNull();
       expect(element.querySelector('[data-stop="4"] .label-foot .view-switch')).not.toBeNull();
     });
 
-    it("offers the control for the one film the scene plays, not for a second work's", async () => {
+    it("renders the button only for the first work with a film", async () => {
       const film = { src: "assets/works/other.webm", description: "Another film." };
       const works = WORKS.map((work, index): Work => (index === 1 ? { ...work, film } : work));
-      collection = works;
+      worksOverride = works;
       await open();
 
       expect(element.querySelectorAll(".film-toggle").length).toBe(1);
       expect(element.querySelector('[data-stop="4"] .film-toggle')).not.toBeNull();
     });
 
-    it("plays nothing and offers no control to a visitor who asked for less motion", async () => {
+    it("disables films and the button with reduced motion", async () => {
       environment.reducedMotion = true;
       await open();
 
       expect(options?.films).toBeFalse();
-      expect(control()).toBeNull();
+      expect(filmToggle()).toBeNull();
       expect(element.querySelector('[data-stop="4"] .label-foot .view-switch')).not.toBeNull();
     });
 
-    it("plays nothing and offers no control to a visitor saving data", async () => {
+    it("disables films and the button when data saver is on", async () => {
       environment.dataSaver = true;
       await open();
 
       expect(options?.films).toBeFalse();
       expect(options?.reducedMotion).toBeFalse();
-      expect(control()).toBeNull();
+      expect(filmToggle()).toBeNull();
     });
 
-    it("offers no control when no work has a film", async () => {
+    it("renders no button when no work has a film", async () => {
       const works = WORKS.map((work): Work => ({ ...work, film: undefined }));
-      collection = works;
+      worksOverride = works;
       await open();
 
       expect(options?.films).toBeTrue();
       expect(options?.works.every((work) => work.film === undefined)).toBeTrue();
-      expect(control()).toBeNull();
+      expect(filmToggle()).toBeNull();
     });
   });
 
-  describe("pointing at a piece with the mouse", () => {
+  describe("mouse interaction with the scene", () => {
     beforeEach(() => open());
 
     const main = () => element.querySelector("main")!;
-    const labelText = (stop: number) => element.querySelector(`[data-stop="${stop}"] [data-label] p`)!;
+    const labelText = (stop: number) =>
+      element.querySelector(`[data-stop="${stop}"] [data-label] p`)!;
     const dialog = () => element.querySelector("dialog")!;
 
-    function mouse(type: string, target: Element, at: [number, number] = [200, 150], pointerType = "mouse"): void {
-      target.dispatchEvent(new PointerEvent(type, { pointerType, bubbles: true, button: 0, clientX: at[0], clientY: at[1] }));
+    function dispatchPointer(
+      type: string,
+      target: Element,
+      at: [number, number] = [200, 150],
+      pointerType = "mouse"
+    ): void {
+      target.dispatchEvent(
+        new PointerEvent(type, {
+          pointerType,
+          bubbles: true,
+          button: 0,
+          clientX: at[0],
+          clientY: at[1],
+        })
+      );
     }
 
-    function clickAt(target: Element, at: [number, number] = [200, 150], pointerType = "mouse"): void {
-      mouse("pointerdown", target, at, pointerType);
-      mouse("click", target, at, pointerType);
+    function clickAt(
+      target: Element,
+      at: [number, number] = [200, 150],
+      pointerType = "mouse"
+    ): void {
+      dispatchPointer("pointerdown", target, at, pointerType);
+      dispatchPointer("click", target, at, pointerType);
     }
 
-    function pointed(stop: number | null): void {
+    function reportHovered(stop: number | null): void {
       options!.onPointed(stop);
       fixture.detectChanges();
     }
 
-    async function chosen(stop: number): Promise<void> {
+    async function reportChosen(stop: number): Promise<void> {
       options!.onChosen(stop);
       fixture.detectChanges();
       await fixture.whenStable();
     }
 
-    it("tells the scene where the mouse is while it is over the bare scene", () => {
+    it("passes the mouse position to the scene while it is over the bare scene", () => {
       const width = document.documentElement.clientWidth;
 
-      mouse("pointermove", main(), [width / 4, window.innerHeight / 2]);
+      dispatchPointer("pointermove", main(), [width / 4, window.innerHeight / 2]);
 
       expect(scene.pointAt).toHaveBeenCalledOnceWith(-0.5, 0);
       expect(scene.pointAway).not.toHaveBeenCalled();
     });
 
-    it("counts the empty stretch of a stop and the canvas itself as the scene", () => {
-      mouse("pointermove", element.querySelector('[data-stop="3"]')!);
-      mouse("pointermove", element.querySelector("canvas")!);
+    it("treats empty stop areas and the canvas as scene surface", () => {
+      dispatchPointer("pointermove", element.querySelector('[data-stop="3"]')!);
+      dispatchPointer("pointermove", element.querySelector("canvas")!);
 
       expect(scene.pointAt).toHaveBeenCalledTimes(2);
     });
 
-    it("points away once the mouse is over a label's text, a control or the header", () => {
-      for (const target of [labelText(1), element.querySelector(".plaque")!, element.querySelector(".wordmark")!, element.querySelector("h1")!]) {
+    it("clears the hover when the mouse is over label text, a control or the header", () => {
+      for (const target of [
+        labelText(1),
+        element.querySelector(".plaque")!,
+        element.querySelector(".wordmark")!,
+        element.querySelector("h1")!,
+      ]) {
         scene.pointAway.calls.reset();
-        mouse("pointermove", target);
+        dispatchPointer("pointermove", target);
 
-        expect(scene.pointAway).withContext(target.className || target.tagName).toHaveBeenCalledTimes(1);
+        expect(scene.pointAway)
+          .withContext(target.className || target.tagName)
+          .toHaveBeenCalledTimes(1);
       }
       expect(scene.pointAt).not.toHaveBeenCalled();
     });
 
-    it("points away when the mouse leaves the window", () => {
-      document.documentElement.dispatchEvent(new PointerEvent("pointerleave", { pointerType: "mouse" }));
+    it("clears the hover when the mouse leaves the window", () => {
+      document.documentElement.dispatchEvent(
+        new PointerEvent("pointerleave", { pointerType: "mouse" })
+      );
 
       expect(scene.pointAway).toHaveBeenCalledTimes(1);
     });
 
-    it("ignores touch altogether", () => {
-      mouse("pointermove", main(), [200, 150], "touch");
+    it("ignores touch input", () => {
+      dispatchPointer("pointermove", main(), [200, 150], "touch");
       clickAt(main(), [200, 150], "touch");
 
       expect(scene.pointAt).not.toHaveBeenCalled();
@@ -1454,24 +1674,24 @@ describe("GalleryComponent", () => {
       expect(scene.click).not.toHaveBeenCalled();
     });
 
-    it("shows a pointer cursor while the scene reports a piece under the mouse, and the usual one otherwise", () => {
+    it("shows a pointer cursor only while the scene reports an exhibit under the mouse", () => {
       expect(element.classList.contains("cursor-pointer")).toBeFalse();
 
-      pointed(6);
+      reportHovered(6);
       expect(element.classList.contains("cursor-pointer")).toBeTrue();
 
-      pointed(null);
+      reportHovered(null);
       expect(element.classList.contains("cursor-pointer")).toBeFalse();
     });
 
-    it("shows the same cursor over the piece the visitor already stands at", () => {
-      arriveAt(1);
-      pointed(1);
+    it("shows the pointer cursor over the exhibit at the current stop too", () => {
+      scrollToStop(1);
+      reportHovered(1);
 
       expect(element.classList.contains("cursor-pointer")).toBeTrue();
     });
 
-    it("keeps the canvas out of the way of assistive technology and the Tab key", () => {
+    it("hides the canvas from assistive technology and the tab order", () => {
       const canvas = element.querySelector("canvas")!;
 
       expect(canvas.getAttribute("aria-hidden")).toBe("true");
@@ -1479,76 +1699,90 @@ describe("GalleryComponent", () => {
       expect(canvas.getAttribute("role")).toBeNull();
     });
 
-    describe("a mouse that rested through a walk, which the scene asks about before testing it again", () => {
-      it("still has the scene under it where the page shows the scene there", () => {
+    describe("mouseOnScene after a glide", () => {
+      it("returns true when the element under the mouse is scene surface", () => {
         const under = spyOn(document, "elementFromPoint").and.returnValue(main());
-        mouse("pointermove", main(), [200, 150]);
+        dispatchPointer("pointermove", main(), [200, 150]);
 
         expect(options!.mouseOnScene()).toBeTrue();
         expect(under).toHaveBeenCalledOnceWith(200, 150);
       });
 
-      it("has not once the walk has brought a label's text under it", () => {
+      it("returns false when label text is under the mouse", () => {
         spyOn(document, "elementFromPoint").and.returnValue(labelText(0));
-        mouse("pointermove", main(), [200, 150]);
+        dispatchPointer("pointermove", main(), [200, 150]);
 
         expect(options!.mouseOnScene()).toBeFalse();
       });
 
-      it("has not anywhere within the label of the stop walked to, shown or still held back by a room's title", () => {
-        arriveAt(1);
-        const label = element.querySelector('[data-stop="1"] [data-label]')!.getBoundingClientRect();
+      it("returns false within the active stop's label, even while a room title hides it", () => {
+        scrollToStop(1);
+        const label = element
+          .querySelector('[data-stop="1"] [data-label]')!
+          .getBoundingClientRect();
         const under = spyOn(document, "elementFromPoint").and.returnValue(main());
 
-        mouse("pointermove", main(), [label.left + label.width / 2, label.top + label.height / 2]);
+        dispatchPointer("pointermove", main(), [
+          label.left + label.width / 2,
+          label.top + label.height / 2,
+        ]);
         expect(options!.mouseOnScene()).toBeFalse();
         expect(under).not.toHaveBeenCalled();
 
-        mouse("pointermove", main(), [label.left - 8, label.top + 8]);
+        dispatchPointer("pointermove", main(), [label.left - 8, label.top + 8]);
         expect(options!.mouseOnScene()).toBeTrue();
       });
 
-      it("is not held off by the entrance's label, which spans the screen and shows the scene between its parts", () => {
-        const label = element.querySelector('[data-stop="0"] [data-label]')!.getBoundingClientRect();
-        spyOn(document, "elementFromPoint").and.returnValue(element.querySelector('[data-stop="0"] [data-label]'));
+      it("ignores the entrance label's box, which spans the viewport around the scene", () => {
+        const label = element
+          .querySelector('[data-stop="0"] [data-label]')!
+          .getBoundingClientRect();
+        spyOn(document, "elementFromPoint").and.returnValue(
+          element.querySelector('[data-stop="0"] [data-label]')
+        );
 
-        mouse("pointermove", main(), [label.left + label.width / 2, label.top + label.height / 2]);
+        dispatchPointer("pointermove", main(), [
+          label.left + label.width / 2,
+          label.top + label.height / 2,
+        ]);
 
         expect(options!.mouseOnScene()).toBeTrue();
       });
 
-      it("is not spoken for before it has moved, nor once it has left the window", () => {
+      it("returns false before the first mouse move and after the mouse leaves the window", () => {
         spyOn(document, "elementFromPoint").and.returnValue(main());
         expect(options!.mouseOnScene()).toBeFalse();
 
-        mouse("pointermove", main());
+        dispatchPointer("pointermove", main());
         expect(options!.mouseOnScene()).toBeTrue();
 
-        document.documentElement.dispatchEvent(new PointerEvent("pointerleave", { pointerType: "mouse" }));
+        document.documentElement.dispatchEvent(
+          new PointerEvent("pointerleave", { pointerType: "mouse" })
+        );
         expect(options!.mouseOnScene()).toBeFalse();
       });
 
-      it("is a mouse only: a finger never speaks for one", () => {
+      it("ignores touch pointer moves", () => {
         spyOn(document, "elementFromPoint").and.returnValue(main());
 
-        mouse("pointermove", main(), [200, 150], "touch");
+        dispatchPointer("pointermove", main(), [200, 150], "touch");
 
         expect(options!.mouseOnScene()).toBeFalse();
       });
     });
 
-    it("passes a click on the bare scene to the scene, at the place it happened", () => {
+    it("passes a click on the bare scene to the scene in canvas coordinates", () => {
       const width = document.documentElement.clientWidth;
 
       clickAt(main(), [width * 0.75, window.innerHeight * 0.25]);
 
-      // A click happens at whole pixels
+      // Click coordinates are whole pixels, hence the tolerance.
       expect(scene.click).toHaveBeenCalledTimes(1);
       expect(scene.click.calls.mostRecent().args[0]).toBeCloseTo(0.5, 2);
       expect(scene.click.calls.mostRecent().args[1]).toBeCloseTo(-0.5, 2);
     });
 
-    it("leaves clicks on labels, their controls and the header to them", () => {
+    it("does not pass clicks on labels, their controls or the header to the scene", () => {
       clickAt(labelText(1));
       clickAt(element.querySelector(".wordmark")!);
       element.querySelector<HTMLButtonElement>('[data-stop="3"] .work-list button')!.click();
@@ -1556,31 +1790,31 @@ describe("GalleryComponent", () => {
       expect(scene.click).not.toHaveBeenCalled();
     });
 
-    it("does not take the end of a text selection for a click: a press that began in a label, or travelled", () => {
-      mouse("pointerdown", labelText(1), [600, 300]);
-      mouse("click", main(), [400, 300]);
+    it("ignores clicks that end a text selection or a drag", () => {
+      dispatchPointer("pointerdown", labelText(1), [600, 300]);
+      dispatchPointer("click", main(), [400, 300]);
 
-      mouse("pointerdown", main(), [400, 300]);
-      mouse("click", main(), [440, 300]);
+      dispatchPointer("pointerdown", main(), [400, 300]);
+      dispatchPointer("click", main(), [440, 300]);
 
       expect(scene.click).not.toHaveBeenCalled();
     });
 
-    it("needs a fresh press for every click", () => {
-      mouse("pointerdown", main());
-      mouse("click", main());
-      mouse("click", main());
+    it("requires a new pointerdown for every click", () => {
+      dispatchPointer("pointerdown", main());
+      dispatchPointer("click", main());
+      dispatchPointer("click", main());
 
       expect(scene.click).toHaveBeenCalledTimes(1);
     });
 
-    it("walks to a chosen piece exactly as the controls do: the scroll, the heading's focus and a history entry", async () => {
-      arriveAt(3);
-      forgetMoves();
+    it("glides to a chosen exhibit, focuses its heading and pushes a history entry", async () => {
+      scrollToStop(3);
+      resetScrollSpies();
 
-      await chosen(6);
+      await reportChosen(6);
 
-      expect(walk).toHaveBeenCalledTimes(1);
+      expect(glideTo).toHaveBeenCalledTimes(1);
       expect(glide.target).toBeGreaterThan(0);
       expect(scrollTo).withContext("a glide, not a jump").not.toHaveBeenCalled();
       expect(document.activeElement).toBe(element.querySelector('[data-stop="6"] h3'));
@@ -1588,84 +1822,84 @@ describe("GalleryComponent", () => {
       expect(dialog().open).toBeFalse();
     });
 
-    it("walks to the skills when their plaques are chosen from the portrait", async () => {
-      arriveAt(1);
-      forgetMoves();
+    it("glides to the skills when their plaques are chosen from the about stop", async () => {
+      scrollToStop(1);
+      resetScrollSpies();
 
-      await chosen(2);
+      await reportChosen(2);
 
-      expect(walk).toHaveBeenCalledTimes(1);
+      expect(glideTo).toHaveBeenCalledTimes(1);
       expect(document.activeElement).toBe(element.querySelector('[data-stop="2"] h3'));
     });
 
-    it("opens the closer look when the visitor already stands at the chosen work, with focus on its close button", async () => {
-      arriveAt(4);
-      forgetMoves();
+    it("opens the lightbox for the current stop's work and focuses its close button", async () => {
+      scrollToStop(4);
+      resetScrollSpies();
 
-      await chosen(4);
+      await reportChosen(4);
 
       expect(dialog().open).toBeTrue();
       expect(dialog().querySelector("h2")?.textContent?.trim()).toBe("Küchenschelle");
       expect(document.activeElement?.closest("dialog")).toBe(dialog());
       expect(document.activeElement?.tagName).toBe("BUTTON");
-      expectStill();
+      expectNoScroll();
       expect(scene.pointAway).toHaveBeenCalled();
 
       dialog().close();
     });
 
-    it("opens no closer look for a work the visitor is not standing at", async () => {
-      arriveAt(4);
+    it("does not open the lightbox for a work at another stop", async () => {
+      scrollToStop(4);
 
-      await chosen(5);
+      await reportChosen(5);
 
       expect(dialog().open).toBeFalse();
       expect(document.activeElement).toBe(element.querySelector('[data-stop="5"] h3'));
     });
 
-    it("does nothing when a piece without a closer look is chosen from its own stop", async () => {
-      arriveAt(2);
-      forgetMoves();
+    it("does nothing when an exhibit without a lightbox is chosen at its own stop", async () => {
+      scrollToStop(2);
+      resetScrollSpies();
 
-      await chosen(2);
+      await reportChosen(2);
 
-      expectStill();
+      expectNoScroll();
       expect(dialog().open).toBeFalse();
     });
 
-    it("enters the gallery when the statue is chosen at the entrance, and walks back to it from anywhere else", async () => {
-      await chosen(0);
+    it("enters from the statue at the entrance and glides back to it from elsewhere", async () => {
+      await reportChosen(0);
       expect(document.activeElement).toBe(element.querySelector('[data-stop="1"] h2'));
 
       await glide.arrive();
-      forgetMoves();
-      await chosen(0);
+      resetScrollSpies();
+      await reportChosen(0);
 
-      expect(walk).toHaveBeenCalledTimes(1);
+      expect(glideTo).toHaveBeenCalledTimes(1);
       expect(glide.target).toBe(0);
       expect(document.activeElement).toBe(element.querySelector('[data-stop="0"] h1'));
     });
 
-    it("ignores a stop the route does not have", async () => {
-      await chosen(99);
+    it("ignores an unknown stop index", async () => {
+      await reportChosen(99);
 
-      expectStill();
+      expectNoScroll();
     });
 
-    describe("while the closer look is open", () => {
+    describe("while the lightbox is open", () => {
       beforeEach(async () => {
-        arriveAt(4);
+        scrollToStop(4);
         element.querySelector<HTMLButtonElement>('[data-stop="4"] .view-switch')!.click();
         fixture.detectChanges();
         await fixture.whenStable();
-        forgetMoves();
+        resetScrollSpies();
         scene.pointAway.calls.reset();
       });
 
       afterEach(() => dialog().close());
 
-      it("points at nothing and passes no click on", () => {
-        mouse("pointermove", main());
+      it("clears the hover and passes no click to the scene", () => {
+        dispatchPointer("pointermove", main());
         clickAt(main());
 
         expect(scene.pointAt).not.toHaveBeenCalled();
@@ -1673,38 +1907,41 @@ describe("GalleryComponent", () => {
         expect(scene.click).not.toHaveBeenCalled();
       });
 
-      it("ignores a piece the scene still reports as chosen", async () => {
-        await chosen(6);
-        await chosen(4);
+      it("ignores exhibits the scene reports as chosen", async () => {
+        await reportChosen(6);
+        await reportChosen(4);
 
-        expectStill();
+        expectNoScroll();
         expect(dialog().querySelector("h2")?.textContent?.trim()).toBe("Küchenschelle");
       });
 
-      it("tells the scene that a resting mouse has no scene under it", () => {
+      it("reports the mouse as not over the scene", () => {
         spyOn(document, "elementFromPoint").and.returnValue(main());
-        mouse("pointermove", main(), [4, 4]);
+        dispatchPointer("pointermove", main(), [4, 4]);
 
         expect(options!.mouseOnScene()).toBeFalse();
       });
     });
   });
 
-  describe("a room's title over the walk", () => {
+  describe("room title", () => {
     const card = () => element.querySelector<HTMLElement>("app-room-title")!;
-    const lettering = () => [card().querySelector(".numeral")?.textContent, card().querySelector(".name")?.textContent];
-    const shown = () => card().classList.contains("shown");
-    const labelsShowing = () => element.querySelectorAll(".stop--active").length;
+    const titleText = () => [
+      card().querySelector(".numeral")?.textContent,
+      card().querySelector(".name")?.textContent,
+    ];
+    const isTitleShown = () => card().classList.contains("shown");
+    const activeLabelCount = () => element.querySelectorAll(".stop--active").length;
 
-    /** The scroll position `share` of the way from one stop's label to the next one's. */
-    function strideAt(from: number, share: number): number {
+    /** Scroll position at `share` (0 to 1) of the way from stop `from` to the next stop. */
+    function scrollTopBetween(from: number, share: number): number {
       const left = from === 0 ? 0 : labelBox(from).bottom - 0.4 * window.innerHeight;
       const reached = labelBox(from + 1).top - 0.6 * window.innerHeight;
       return left + (reached - left) * share;
     }
 
-    function stride(from: number, share: number): void {
-      standAt(strideAt(from, share));
+    function scrollBetween(from: number, share: number): void {
+      simulateScrollTo(scrollTopBetween(from, share));
     }
 
     function wait(ms: number): void {
@@ -1712,7 +1949,7 @@ describe("GalleryComponent", () => {
       fixture.detectChanges();
     }
 
-    describe("for a visitor who walks", () => {
+    describe("with motion", () => {
       beforeEach(async () => {
         await open();
         jasmine.clock().install();
@@ -1721,148 +1958,160 @@ describe("GalleryComponent", () => {
 
       afterEach(() => jasmine.clock().uninstall());
 
-      it("lies over the scene and under the header, out of reach of assistive technology, the Tab key and the mouse", () => {
+      it("sits below the header, hidden from assistive technology and pointer input", () => {
         expect(card().getAttribute("aria-hidden")).toBe("true");
         expect(card().querySelector("a, button, [tabindex]")).toBeNull();
         expect(getComputedStyle(card()).pointerEvents).toBe("none");
-        expect(Number(getComputedStyle(card()).zIndex)).toBeLessThan(Number(getComputedStyle(element.querySelector(".hud")!).zIndex));
-        expect(shown()).toBeFalse();
+        expect(Number(getComputedStyle(card()).zIndex)).toBeLessThan(
+          Number(getComputedStyle(element.querySelector(".hud")!).zIndex)
+        );
+        expect(isTitleShown()).toBeFalse();
       });
 
-      it("shows Room II's on the walk from the skills, with no label beside it, and has gone before the label comes", () => {
-        arriveAt(2);
-        expect(shown()).toBeFalse();
-        expect(labelsShowing()).toBe(1);
+      it("shows Room II's title between the skills and Room II while labels are hidden", () => {
+        scrollToStop(2);
+        expect(isTitleShown()).toBeFalse();
+        expect(activeLabelCount()).toBe(1);
 
-        stride(2, 0.2);
-        expect(shown()).toBeFalse();
+        scrollBetween(2, 0.2);
+        expect(isTitleShown()).toBeFalse();
 
-        stride(2, 0.5);
-        expect(shown()).toBeTrue();
-        expect(lettering()).toEqual(["II", "The Works"]);
-        expect(labelsShowing()).toBe(0);
+        scrollBetween(2, 0.5);
+        expect(isTitleShown()).toBeTrue();
+        expect(titleText()).toEqual(["II", "The Works"]);
+        expect(activeLabelCount()).toBe(0);
 
         wait(2000);
-        arriveAt(3);
-        expect(shown()).toBeFalse();
+        scrollToStop(3);
+        expect(isTitleShown()).toBeFalse();
         expect(element.querySelector(".stop--active")?.getAttribute("data-stop")).toBe("3");
       });
 
-      it("shows the room walked back into", () => {
-        arriveAt(3);
-        stride(2, 0.5);
+      it("shows the title of the room scrolled back into", () => {
+        scrollToStop(3);
+        scrollBetween(2, 0.5);
 
-        expect(shown()).toBeTrue();
-        expect(lettering()).toEqual(["I", "The Developer"]);
+        expect(isTitleShown()).toBeTrue();
+        expect(titleText()).toEqual(["I", "The Developer"]);
       });
 
-      it("shows nothing between the stops of one room, nor on the way back into the hall", () => {
-        arriveAt(1);
-        stride(1, 0.5);
-        expect(shown()).toBeFalse();
-        expect(labelsShowing()).toBe(1);
+      it("shows no title between stops of one room or towards the entrance", () => {
+        scrollToStop(1);
+        scrollBetween(1, 0.5);
+        expect(isTitleShown()).toBeFalse();
+        expect(activeLabelCount()).toBe(1);
 
-        arriveAt(1);
-        stride(0, 0.5);
-        expect(shown()).toBeFalse();
+        scrollToStop(1);
+        scrollBetween(0, 0.5);
+        expect(isTitleShown()).toBeFalse();
       });
 
-      it("on a jump across the rooms holds every label from the start, and titles only the room the jump ends in", async () => {
+      it("hides labels for the whole of a long glide and titles only the target room", async () => {
         const letterStop = fixture.componentInstance.letterIndex;
         element.querySelector<HTMLButtonElement>(".to-letter")!.click();
         fixture.detectChanges();
-        const letter = element.querySelector<HTMLElement>(`[data-stop="${letterStop}"] [data-label]`)!;
+        const letter = element.querySelector<HTMLElement>(
+          `[data-stop="${letterStop}"] [data-label]`
+        )!;
 
-        expect(labelsShowing()).toBe(0);
-        // The letter's heading took the focus as the walk set off, which alone would show its label
+        expect(activeLabelCount()).toBe(0);
+        // The letter's heading has focus, which would show its label via :focus-within.
         expect(letter.contains(document.activeElement)).toBeTrue();
         expect(getComputedStyle(letter).opacity).toBe("0");
         expect(getComputedStyle(letter).pointerEvents).toBe("none");
 
         for (let from = 0; from < letterStop - 1; from++) {
-          stride(from, 0.5);
-          expect(shown()).withContext(`stride ${from}`).toBeFalse();
+          scrollBetween(from, 0.5);
+          expect(isTitleShown()).withContext(`after stop ${from}`).toBeFalse();
         }
-        stride(letterStop - 1, 0.5);
-        expect(lettering()).toEqual(["IV", "Correspondence"]);
-        expect(shown()).toBeTrue();
+        scrollBetween(letterStop - 1, 0.5);
+        expect(titleText()).toEqual(["IV", "Correspondence"]);
+        expect(isTitleShown()).toBeTrue();
 
         await glide.arrive();
         fixture.detectChanges();
-        expect(shown()).toBeTrue();
-        expect(labelsShowing()).toBe(0);
+        expect(isTitleShown()).toBeTrue();
+        expect(activeLabelCount()).toBe(0);
 
         wait(1700);
-        expect(shown()).toBeTrue();
-        expect(labelsShowing()).toBe(0);
+        expect(isTitleShown()).toBeTrue();
+        expect(activeLabelCount()).toBe(0);
         expect(getComputedStyle(letter).opacity).toBe("0");
 
         wait(100);
-        expect(shown()).toBeFalse();
-        expect(labelsShowing()).toBe(1);
+        expect(isTitleShown()).toBeFalse();
+        expect(activeLabelCount()).toBe(1);
         expect(letter.classList.contains("!opacity-0")).toBeFalse();
         expect(letter.contains(document.activeElement)).toBeTrue();
       });
 
-      it("lets the labels show again when a jump is broken off on the way, once the page has come to rest", async () => {
+      it("shows the labels again after an interrupted glide once scrolling ends", async () => {
         element.querySelector<HTMLButtonElement>(".to-letter")!.click();
-        arriveAt(4);
-        expect(labelsShowing()).toBe(0);
+        scrollToStop(4);
+        expect(activeLabelCount()).toBe(0);
 
         await glide.interrupt();
         fixture.detectChanges();
-        expect(labelsShowing()).withContext("while the visitor may still be scrolling on").toBe(0);
+        expect(activeLabelCount()).withContext("while the user may still be scrolling").toBe(0);
 
         window.dispatchEvent(new Event("scrollend"));
         fixture.detectChanges();
-        expect(shown()).toBeFalse();
+        expect(isTitleShown()).toBeFalse();
         expect(element.querySelector(".stop--active")?.getAttribute("data-stop")).toBe("4");
       });
 
-      it("does not take the end of one step for the end of the walk: Chrome reports every step of a glide as a scroll that ended", () => {
+      it("ignores scrollend during a glide, which Chrome fires after every step", () => {
         const letterStop = fixture.componentInstance.letterIndex;
         element.querySelector<HTMLButtonElement>(".to-letter")!.click();
-        arriveAt(4);
+        scrollToStop(4);
 
         window.dispatchEvent(new Event("scrollend"));
         fixture.detectChanges();
 
-        expect(labelsShowing()).toBe(0);
-        stride(4, 0.5);
-        expect(scene.setProgress.calls.mostRecent().args[1]).withContext("still bound for the letter").toBe(letterStop);
-        expect(shown()).withContext("and no room passed on the way is titled").toBeFalse();
+        expect(activeLabelCount()).toBe(0);
+        scrollBetween(4, 0.5);
+        expect(scene.setProgress.calls.mostRecent().args[1])
+          .withContext("glide target is still the letter")
+          .toBe(letterStop);
+        expect(isTitleShown()).withContext("no title for rooms passed on the way").toBeFalse();
       });
 
-      it("ends the walk when its glide arrives, without the browser saying so and even short of the stop on a page too short for it", async () => {
+      it("ends the glide on arrival without scrollend, even short of the stop", async () => {
         const letterStop = fixture.componentInstance.letterIndex;
         element.querySelector<HTMLButtonElement>(".to-letter")!.click();
-        stride(letterStop - 1, 0.3);
-        expect(labelsShowing()).toBe(0);
+        scrollBetween(letterStop - 1, 0.3);
+        expect(activeLabelCount()).toBe(0);
         expect(scene.setProgress.calls.mostRecent().args[1]).toBe(letterStop);
 
-        await glide.arrive(strideAt(letterStop - 1, 0.3));
+        await glide.arrive(scrollTopBetween(letterStop - 1, 0.3));
         fixture.detectChanges();
 
-        expect(labelsShowing()).toBe(1);
-        expect(element.querySelector(".stop--active")?.getAttribute("data-stop")).toBe(String(letterStop - 1));
-        stride(letterStop - 1, 0.31);
-        expect(scene.setProgress.calls.mostRecent().args[1]).withContext("bound nowhere further").toBeUndefined();
+        expect(activeLabelCount()).toBe(1);
+        expect(element.querySelector(".stop--active")?.getAttribute("data-stop")).toBe(
+          String(letterStop - 1)
+        );
+        scrollBetween(letterStop - 1, 0.31);
+        expect(scene.setProgress.calls.mostRecent().args[1])
+          .withContext("no glide target")
+          .toBeUndefined();
       });
     });
 
-    it("is not shown on arriving at an address deep in the gallery", async () => {
+    it("is not shown when opened at a hash deep in the gallery", async () => {
       history.replaceState(null, "", "#visitors-book");
       scrollTo.and.callThrough();
 
       await open();
 
-      expect(fixture.componentInstance.activeIndex()).toBe(fixture.componentInstance.letterIndex - 1);
-      expect(shown()).toBeFalse();
+      expect(fixture.componentInstance.activeIndex()).toBe(
+        fixture.componentInstance.letterIndex - 1
+      );
+      expect(isTitleShown()).toBeFalse();
       expect(card().textContent?.trim()).toBe("");
-      expect(labelsShowing()).toBe(1);
+      expect(activeLabelCount()).toBe(1);
     });
 
-    describe("for a visitor who asked for less motion", () => {
+    describe("with reduced motion", () => {
       beforeEach(async () => {
         environment.reducedMotion = true;
         await open();
@@ -1871,21 +2120,21 @@ describe("GalleryComponent", () => {
 
       afterEach(() => jasmine.clock().uninstall());
 
-      it("is left out: the page cuts straight to the stop and its label", () => {
-        arriveAt(2);
-        stride(2, 0.45);
-        expect(shown()).toBeFalse();
-        stride(2, 0.6);
-        expect(shown()).toBeFalse();
-        expect(labelsShowing()).toBe(1);
+      it("is never shown; the stop and its label appear directly", () => {
+        scrollToStop(2);
+        scrollBetween(2, 0.45);
+        expect(isTitleShown()).toBeFalse();
+        scrollBetween(2, 0.6);
+        expect(isTitleShown()).toBeFalse();
+        expect(activeLabelCount()).toBe(1);
 
         element.querySelector<HTMLButtonElement>(".to-letter")!.click();
         fixture.detectChanges();
-        expect(labelsShowing()).toBe(1);
-        arriveAt(fixture.componentInstance.letterIndex);
+        expect(activeLabelCount()).toBe(1);
+        scrollToStop(fixture.componentInstance.letterIndex);
         wait(2000);
 
-        expect(shown()).toBeFalse();
+        expect(isTitleShown()).toBeFalse();
         expect(card().textContent?.trim()).toBe("");
       });
     });
@@ -1897,7 +2146,7 @@ describe("GalleryComponent", () => {
       return open();
     });
 
-    it("tells the scene and cuts instead of smooth scrolling", () => {
+    it("tells the scene and jumps instead of gliding", () => {
       expect(options?.reducedMotion).toBeTrue();
 
       press("ArrowDown");
@@ -1905,59 +2154,68 @@ describe("GalleryComponent", () => {
       expect(scrollTo).toHaveBeenCalledTimes(1);
       expect(scrollTo.calls.mostRecent().args[0].behavior).toBe("instant");
       expect(scrollTo.calls.mostRecent().args[0].top).toBeGreaterThan(0);
-      expect(walk).withContext("nothing glides").not.toHaveBeenCalled();
+      expect(glideTo).withContext("nothing glides").not.toHaveBeenCalled();
     });
 
-    it("never glides the camera from scrolling", () => {
+    it("does not report scroll progress to the scene", () => {
       window.dispatchEvent(new Event("scroll"));
 
       expect(scene.setProgress).not.toHaveBeenCalled();
     });
   });
 
-  describe("the window of Room IV", () => {
-    const YEAR: ContributionYear = { from: "2026-01-04", to: "2026-01-10", total: 1234, weeks: [[0, 1200, 0, 30, 0, 4, 0]] };
-    const note = () => element.querySelector<HTMLElement>(".label--letter .window-note");
+  describe("the Room IV window", () => {
+    const YEAR: ContributionYear = {
+      from: "2026-01-04",
+      to: "2026-01-10",
+      total: 1234,
+      weeks: [[0, 1200, 0, 30, 0, 4, 0]],
+    };
+    const windowNote = () => element.querySelector<HTMLElement>(".label--letter .window-note");
 
-    it("says in one sentence of real text what the glass shows, with the year's own total", async () => {
+    it("describes the window in one sentence of text with the year's total", async () => {
       year = YEAR;
       await open();
 
-      const said = note()?.textContent?.trim().replace(/\s+/g, " ");
+      const said = windowNote()?.textContent?.trim().replace(/\s+/g, " ");
 
       expect(said).toBe(
-        "The window at the end of this room is my last year on GitHub: 1,234 contributions, one pane for each day, the busier the day the deeper the gold.",
+        "The window at the end of this room is my last year on GitHub: 1,234 contributions, one pane for each day, the busier the day the deeper the gold."
       );
-      expect(note()?.closest("[aria-hidden]")).withContext("read out like any other text").toBeNull();
+      expect(windowNote()?.closest("[aria-hidden]"))
+        .withContext("not hidden from assistive technology")
+        .toBeNull();
     });
 
-    it("shows the five glasses beside the sentence, for the eye only", async () => {
+    it("shows the five glass tints next to the sentence as a decorative SVG", async () => {
       year = YEAR;
       await open();
 
-      const key = note()?.querySelector("svg");
-      const tints = Array.from(key?.querySelectorAll("rect") ?? []).map((pane) => pane.getAttribute("fill"));
+      const key = windowNote()?.querySelector("svg");
+      const tints = Array.from(key?.querySelectorAll("rect") ?? []).map((pane) =>
+        pane.getAttribute("fill")
+      );
 
       expect(key?.getAttribute("aria-hidden")).toBe("true");
       expect(tints.length).toBe(5);
       expect(new Set(tints).size).toBe(5);
     });
 
-    it("says nothing about the window while there is no year to show in it", async () => {
+    it("renders no window note without a contribution year", async () => {
       await open();
 
-      expect(note()).toBeNull();
+      expect(windowNote()).toBeNull();
       expect(element.textContent).not.toContain("contributions");
     });
 
-    it("hands the scene the year to glaze the window with, or nothing to leave it in plain glass", async () => {
+    it("passes the contribution year to the scene", async () => {
       year = YEAR;
       await open();
 
       expect(await options?.contributions).toEqual(YEAR);
     });
 
-    it("hands the scene nothing when there is no year", async () => {
+    it("passes null to the scene when there is no year", async () => {
       await open();
 
       expect(await options?.contributions).toBeNull();
@@ -1965,60 +2223,72 @@ describe("GalleryComponent", () => {
   });
 
   describe("the guided tour", () => {
-    /** As long as any stop holds the tour: its rest, and before it the title of a room just entered. */
-    const AT_REST = TOUR_REST_MS + TITLE_HOLD_MS;
+    /** Longest time the tour stays at a stop: its rest plus a room title shown on arrival. */
+    const MAX_STOP_MS = TOUR_REST_MS + TITLE_HOLD_MS;
     const bar = () => element.querySelector<HTMLElement>("app-tour-control");
-    const barButton = (name: string) => bar()!.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)!;
+    const barButton = (name: string) =>
+      bar()!.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)!;
     const startButton = () => element.querySelector<HTMLButtonElement>(".tour-start");
-    const heading = (stop: number) => element.querySelector<HTMLElement>(`[data-stop="${stop}"] :is(h1, h2, h3)`)!;
+    const heading = (stop: number) =>
+      element.querySelector<HTMLElement>(`[data-stop="${stop}"] :is(h1, h2, h3)`)!;
     const main = () => element.querySelector("main")!;
-    const ways = () => Array.from(element.querySelector(".plaques")!.children).map((way) => way.textContent?.replace(/\s+/g, " ").trim());
+    const plaqueTexts = () =>
+      Array.from(element.querySelector(".plaques")!.children).map((way) =>
+        way.textContent?.replace(/\s+/g, " ").trim()
+      );
 
     function wait(ms: number): void {
       jasmine.clock().tick(ms);
       fixture.detectChanges();
     }
 
-    function start(): void {
+    function clickStartTour(): void {
       startButton()!.click();
       fixture.detectChanges();
     }
 
-    /** Where the tour's last walk left the page. */
-    let restedAt = 0;
+    /** Scroll position at which the last tour glide ended. */
+    let restScrollTop = 0;
 
-    /** The tour's walk comes to rest at the stop it set off for, as the last step of its glide reports it. */
-    async function reach(): Promise<void> {
-      restedAt = glide.target!;
+    /** Completes the running glide, reporting its target as the final scroll position. */
+    async function finishGlide(): Promise<void> {
+      restScrollTop = glide.target!;
       scrollY ??= spyOnProperty(window, "scrollY");
-      scrollY.and.returnValue(restedAt);
-      await glide.arrive(restedAt);
+      scrollY.and.returnValue(restScrollTop);
+      await glide.arrive(restScrollTop);
       fixture.detectChanges();
     }
 
-    /** Starts the tour and lets it come to rest at `stop`. */
-    async function tourTo(stop: number): Promise<void> {
-      start();
+    /** Starts the tour and runs it until it rests at `stop`. */
+    async function runTourTo(stop: number): Promise<void> {
+      clickStartTour();
       for (let at = 1; at <= stop; at++) {
-        await reach();
-        if (at < stop) wait(AT_REST);
+        await finishGlide();
+        if (at < stop) wait(MAX_STOP_MS);
       }
     }
 
-    describe("at the entrance", () => {
-      it("is offered between the way in and the way to the catalogue, as a button with a drawn arrow", async () => {
+    describe("start button", () => {
+      it("is the second entrance plaque, a button with a decorative SVG icon", async () => {
         await open();
 
-        expect(ways()).toEqual(["Enter the gallery", "Take the tour", "Behind the wall", "Read the catalogue"]);
+        expect(plaqueTexts()).toEqual([
+          "Enter the gallery",
+          "Take the tour",
+          "Behind the wall",
+          "Read the catalogue",
+        ]);
         expect(startButton()?.type).toBe("button");
         expect(startButton()?.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
       });
 
-      it("stands on a dark ground of its own, as the other outlined plaque does, to be read over the lit plinth", async () => {
+      it("has the same dark background as the catalogue plaque", async () => {
         await open();
 
         expect(getComputedStyle(startButton()!).backgroundColor).toBe("rgba(20, 20, 23, 0.95)");
-        expect(getComputedStyle(startButton()!).backgroundColor).toBe(getComputedStyle(element.querySelector(".plaques app-view-switch")!).backgroundColor);
+        expect(getComputedStyle(startButton()!).backgroundColor).toBe(
+          getComputedStyle(element.querySelector(".plaques app-view-switch")!).backgroundColor
+        );
       });
 
       it("is a target of at least 24 by 24 pixels", async () => {
@@ -2029,24 +2299,28 @@ describe("GalleryComponent", () => {
         expect(box.height).toBeGreaterThanOrEqual(24);
       });
 
-      it("shows no bar while no tour is running", async () => {
+      it("shows no tour bar while no tour runs", async () => {
         await open();
 
         expect(bar()).toBeNull();
       });
 
-      it("is not offered to a visitor who asked for less motion, and leaves the other plaques as they were", async () => {
+      it("is not rendered with reduced motion, leaving the other plaques", async () => {
         environment.reducedMotion = true;
         await open();
 
         expect(startButton()).toBeNull();
-        expect(ways()).toEqual(["Enter the gallery", "Behind the wall", "Read the catalogue"]);
+        expect(plaqueTexts()).toEqual([
+          "Enter the gallery",
+          "Behind the wall",
+          "Read the catalogue",
+        ]);
         expect(bar()).toBeNull();
       });
     });
 
-    describe("once it is taken", () => {
-      /** What the page writes to the address bar. Kept from the real one: Chrome drops such calls when a page makes too many. */
+    describe("while running", () => {
+      /** History spies without callThrough, because Chrome throttles frequent history calls. */
       let push: jasmine.Spy;
       let replace: jasmine.Spy;
       const address = () => replace.calls.mostRecent()?.args[2] as string | undefined;
@@ -2061,97 +2335,133 @@ describe("GalleryComponent", () => {
 
       afterEach(() => jasmine.clock().uninstall());
 
-      describe("setting off", () => {
-        it("walks at once to the first stop past the entrance, by a glide and not a jump", async () => {
-          start();
+      describe("on start", () => {
+        it("glides to the first stop after the entrance immediately", async () => {
+          clickStartTour();
 
-          expect(walk).toHaveBeenCalledTimes(1);
+          expect(glideTo).toHaveBeenCalledTimes(1);
           expect(glide.target).toBeGreaterThan(0);
           expect(scrollTo).not.toHaveBeenCalled();
 
-          await reach();
+          await finishGlide();
           expect(fixture.componentInstance.activeIndex()).toBe(1);
         });
 
-        it("shows its bar, with pause and stop and how far it has come", () => {
-          start();
+        it("shows the tour bar with pause and stop buttons and the stop count", () => {
+          clickStartTour();
 
           expect(bar()).not.toBeNull();
           expect(bar()!.querySelector(".tour-name")?.textContent).toBe("Guided tour");
           expect(bar()!.querySelector(".tour-count")?.textContent).toBe("Stop 0 of 10");
-          expect(Array.from(bar()!.querySelectorAll("button")).map((button) => button.getAttribute("aria-label"))).toEqual(["Pause the tour", "Stop the tour"]);
+          expect(
+            Array.from(bar()!.querySelectorAll("button")).map((button) =>
+              button.getAttribute("aria-label")
+            )
+          ).toEqual(["Pause the tour", "Stop the tour"]);
         });
 
-        it("hands its bar the keyboard: left on the button that began it, the focus would keep the entrance's text up over the walk", () => {
+        it("focuses the tour bar so :focus-within does not keep the entrance text visible", () => {
           startButton()!.focus();
 
-          start();
+          clickStartTour();
 
           expect(document.activeElement).toBe(barButton("Pause the tour"));
           expect(element.querySelector(".stop--entrance :focus")).toBeNull();
         });
 
-        it("leaves one history entry behind, so Back leads to the entrance again", () => {
-          start();
+        it("pushes one history entry so Back returns to the entrance", () => {
+          clickStartTour();
 
           expect(push).toHaveBeenCalledTimes(1);
           expect(push.calls.mostRecent().args[2]).toBe("#developer");
         });
 
-        it("takes a second press of its button for nothing", () => {
-          start();
+        it("ignores a second click on the start button", () => {
+          clickStartTour();
 
           startButton()!.click();
           fixture.detectChanges();
 
-          expect(walk).toHaveBeenCalledTimes(1);
+          expect(glideTo).toHaveBeenCalledTimes(1);
           expect(push).toHaveBeenCalledTimes(1);
         });
 
-        it("tells the scene which stop its walk is bound for, as any walk the page begins does: the lamps and the room's title go by it", () => {
+        it("passes the glide target to the scene like any other glide", () => {
           scrollY = spyOnProperty(window, "scrollY").and.returnValue(0);
-          start();
+          clickStartTour();
 
           glide.step(glide.target! / 2);
 
           expect(scene.setProgress.calls.mostRecent().args[1]).toBe(1);
         });
 
-        it("spares its own bar in the glides it begins, and nothing else", () => {
-          start();
-          const spared = walk.calls.mostRecent().args[2]!;
-          // Asked directly, as the glide asks: sent through the page, each of these would also do what it does
-          const on = (target: EventTarget, event: Event) => spared(Object.defineProperty(event, "target", { value: target }));
+        it("exempts only input on the tour bar from interrupting its glides", () => {
+          clickStartTour();
+          const isExempt = glideTo.calls.mostRecent().args[2]!;
+          // Calls the predicate directly; dispatching the events would also trigger their handlers.
+          const isExemptOn = (target: EventTarget, event: Event) =>
+            isExempt(Object.defineProperty(event, "target", { value: target }));
           const pause = barButton("Pause the tour");
 
-          expect(on(pause, new PointerEvent("pointerdown", { pointerType: "mouse", bubbles: true }))).toBeTrue();
-          expect(on(pause, new PointerEvent("pointerdown", { pointerType: "touch", bubbles: true }))).toBeTrue();
-          expect(on(bar()!, new Event("touchstart", { bubbles: true }))).toBeTrue();
-          for (const key of ["Enter", " ", "Tab", "Shift"]) expect(on(pause, new KeyboardEvent("keydown", { key, bubbles: true }))).withContext(key).toBeTrue();
+          expect(
+            isExemptOn(
+              pause,
+              new PointerEvent("pointerdown", { pointerType: "mouse", bubbles: true })
+            )
+          ).toBeTrue();
+          expect(
+            isExemptOn(
+              pause,
+              new PointerEvent("pointerdown", { pointerType: "touch", bubbles: true })
+            )
+          ).toBeTrue();
+          expect(isExemptOn(bar()!, new Event("touchstart", { bubbles: true }))).toBeTrue();
+          for (const key of ["Enter", " ", "Tab", "Shift"])
+            expect(isExemptOn(pause, new KeyboardEvent("keydown", { key, bubbles: true })))
+              .withContext(key)
+              .toBeTrue();
 
-          for (const key of ["ArrowDown", "PageDown", "Home", "End", "Escape"]) expect(on(pause, new KeyboardEvent("keydown", { key, bubbles: true }))).withContext(key).toBeFalse();
-          expect(on(main(), new PointerEvent("pointerdown", { pointerType: "mouse", bubbles: true }))).toBeFalse();
-          expect(on(document.body, new Event("wheel", { bubbles: true }))).toBeFalse();
-          expect(on(bar()!, new Event("wheel", { bubbles: true }))).withContext("the wheel turns the page wherever the mouse rests").toBeFalse();
-          expect(on(document.body, new KeyboardEvent("keydown", { key: "Enter", bubbles: true }))).toBeFalse();
-          expect(on(document.body, new KeyboardEvent("keydown", { key: "Tab", bubbles: true }))).toBeFalse();
+          for (const key of ["ArrowDown", "PageDown", "Home", "End", "Escape"])
+            expect(isExemptOn(pause, new KeyboardEvent("keydown", { key, bubbles: true })))
+              .withContext(key)
+              .toBeFalse();
+          expect(
+            isExemptOn(
+              main(),
+              new PointerEvent("pointerdown", { pointerType: "mouse", bubbles: true })
+            )
+          ).toBeFalse();
+          expect(isExemptOn(document.body, new Event("wheel", { bubbles: true }))).toBeFalse();
+          expect(isExemptOn(bar()!, new Event("wheel", { bubbles: true })))
+            .withContext("the wheel scrolls the page from anywhere")
+            .toBeFalse();
+          expect(
+            isExemptOn(document.body, new KeyboardEvent("keydown", { key: "Enter", bubbles: true }))
+          ).toBeFalse();
+          expect(
+            isExemptOn(document.body, new KeyboardEvent("keydown", { key: "Tab", bubbles: true }))
+          ).toBeFalse();
         });
 
-        it("spares a modifier held alone wherever the focus is: it moves nothing, and it begins the shortcuts that only leave the tab", () => {
-          start();
-          const spared = walk.calls.mostRecent().args[2]!;
+        it("exempts a lone modifier key anywhere, as it may start a browser shortcut", () => {
+          clickStartTour();
+          const isExempt = glideTo.calls.mostRecent().args[2]!;
 
           for (const key of ["Shift", "Control", "Alt", "Meta"]) {
-            expect(spared(new KeyboardEvent("keydown", { key }))).withContext(key).toBeTrue();
+            expect(isExempt(new KeyboardEvent("keydown", { key })))
+              .withContext(key)
+              .toBeTrue();
           }
-          expect(spared(new KeyboardEvent("keydown", { key: "ArrowDown", shiftKey: true }))).toBeFalse();
+          expect(
+            isExempt(new KeyboardEvent("keydown", { key: "ArrowDown", shiftKey: true }))
+          ).toBeFalse();
         });
       });
 
-      describe("walking and resting", () => {
-        it("holds the label back under the title of a room it enters, exactly as when a visitor walks there", async () => {
-          start();
-          await reach();
+      describe("gliding and resting", () => {
+        it("hides the label under a room title on arrival, as for manual scrolling", async () => {
+          clickStartTour();
+          await finishGlide();
           const card = element.querySelector("app-room-title")!;
 
           expect(card.classList.contains("shown")).toBeTrue();
@@ -2163,31 +2473,31 @@ describe("GalleryComponent", () => {
           expect(element.querySelector(".stop--active")?.getAttribute("data-stop")).toBe("1");
         });
 
-        it("rests at a stop until its time is up, counted from when the room's title lets the label show, then walks on by itself", async () => {
-          start();
-          await reach();
+        it("rests for TOUR_REST_MS after the room title hides, then glides on", async () => {
+          clickStartTour();
+          await finishGlide();
 
-          wait(AT_REST - 1);
-          expect(walk).toHaveBeenCalledTimes(1);
+          wait(MAX_STOP_MS - 1);
+          expect(glideTo).toHaveBeenCalledTimes(1);
 
           wait(1);
-          expect(walk).toHaveBeenCalledTimes(2);
-          await reach();
+          expect(glideTo).toHaveBeenCalledTimes(2);
+          await finishGlide();
           expect(fixture.componentInstance.activeIndex()).toBe(2);
         });
 
-        it("waits no longer than its rest where no room's title is in the way", async () => {
-          await tourTo(2);
+        it("rests for just TOUR_REST_MS where no room title is shown", async () => {
+          await runTourTo(2);
 
           wait(TOUR_REST_MS - 1);
-          expect(walk).toHaveBeenCalledTimes(2);
+          expect(glideTo).toHaveBeenCalledTimes(2);
 
           wait(1);
-          expect(walk).toHaveBeenCalledTimes(3);
+          expect(glideTo).toHaveBeenCalledTimes(3);
         });
 
-        it("moves neither the page nor the scene while it rests: a visitor standing still costs no frame", async () => {
-          await tourTo(2);
+        it("neither scrolls nor updates the scene while resting", async () => {
+          await runTourTo(2);
           scene.setProgress.calls.reset();
           scene.jumpTo.calls.reset();
 
@@ -2199,49 +2509,54 @@ describe("GalleryComponent", () => {
           expect(glide.active).toBeFalse();
         });
 
-        it("counts the stops on its bar as the page reaches them", async () => {
-          await tourTo(3);
+        it("updates the stop count on the bar as stops are reached", async () => {
+          await runTourTo(3);
 
           expect(bar()!.querySelector(".tour-count")?.textContent).toBe("Stop 3 of 10");
-          expect(element.querySelector("[aria-live]")?.textContent?.trim()).withContext("read out by the page's one announcement").toBe("Room II, The Works");
+          expect(element.querySelector("[aria-live]")?.textContent?.trim())
+            .withContext("announced by the gallery's live region")
+            .toBe("Room II, The Works");
           expect(bar()!.querySelector("[aria-live]")).toBeNull();
         });
 
-        it("writes each stop into the address as it comes to it, as a walk does", async () => {
-          await tourTo(2);
+        it("replaces the URL hash at each stop", async () => {
+          await runTourTo(2);
 
-          expect(replace.calls.allArgs().map((args) => args[2])).toEqual(["#developer", "#developer/skills"]);
+          expect(replace.calls.allArgs().map((args) => args[2])).toEqual([
+            "#developer",
+            "#developer/skills",
+          ]);
         });
 
-        it("walks to every stop in turn and ends at the exit, where the label offers the way out", async () => {
-          start();
+        it("visits every stop in order and ends at the exit, focusing its heading", async () => {
+          clickStartTour();
           for (let stop = 1; stop <= 10; stop++) {
-            await reach();
+            await finishGlide();
             expect(fixture.componentInstance.activeIndex()).withContext(`stop ${stop}`).toBe(stop);
             if (stop < 10) {
               expect(bar()).withContext(`still running at stop ${stop}`).not.toBeNull();
-              wait(AT_REST);
+              wait(MAX_STOP_MS);
             }
           }
 
-          expect(walk).toHaveBeenCalledTimes(10);
+          expect(glideTo).toHaveBeenCalledTimes(10);
           expect(bar()).toBeNull();
           expect(document.activeElement).toBe(heading(10));
           expect(heading(10).textContent?.trim()).toBe("The Exit");
           expect(address()).toBe("#correspondence/exit");
           expect(push).withContext("one entry for the whole tour").toHaveBeenCalledTimes(1);
 
-          wait(AT_REST * 5);
-          expect(walk).withContext("it does not start over").toHaveBeenCalledTimes(10);
+          wait(MAX_STOP_MS * 5);
+          expect(glideTo).withContext("no restart").toHaveBeenCalledTimes(10);
         });
 
-        it("leaves the focus where a visitor put it beside the walk when it ends: on a switch in the header", async () => {
-          start();
+        it("keeps focus on a header switch the user focused when the tour finishes", async () => {
+          clickStartTour();
           const sound = element.querySelector<HTMLButtonElement>("header app-sound-switch button")!;
           sound.focus();
           for (let stop = 1; stop <= 10; stop++) {
-            await reach();
-            if (stop < 10) wait(AT_REST);
+            await finishGlide();
+            if (stop < 10) wait(MAX_STOP_MS);
           }
 
           expect(bar()).toBeNull();
@@ -2249,35 +2564,35 @@ describe("GalleryComponent", () => {
         });
       });
 
-      describe("from its bar", () => {
-        it("pauses: the rest stops counting, and the bar says so and offers to resume", async () => {
-          await tourTo(1);
+      describe("tour bar controls", () => {
+        it("pauses the rest timer and offers to resume", async () => {
+          await runTourTo(1);
 
           barButton("Pause the tour").click();
           fixture.detectChanges();
 
           expect(bar()!.querySelector(".tour-name")?.textContent).toBe("Tour paused");
           expect(barButton("Resume the tour")).not.toBeNull();
-          wait(AT_REST * 10);
-          expect(walk).toHaveBeenCalledTimes(1);
+          wait(MAX_STOP_MS * 10);
+          expect(glideTo).toHaveBeenCalledTimes(1);
           expect(bar()).not.toBeNull();
         });
 
-        it("finishes a walk under way before it stays put: it never stands between two stops", async () => {
-          start();
+        it("finishes a running glide before pausing", async () => {
+          clickStartTour();
           barButton("Pause the tour").click();
           fixture.detectChanges();
           expect(glide.active).toBeTrue();
 
-          await reach();
-          wait(AT_REST * 5);
+          await finishGlide();
+          wait(MAX_STOP_MS * 5);
 
           expect(fixture.componentInstance.activeIndex()).toBe(1);
-          expect(walk).toHaveBeenCalledTimes(1);
+          expect(glideTo).toHaveBeenCalledTimes(1);
         });
 
-        it("walks on at once when resumed, and runs on from there", async () => {
-          await tourTo(1);
+        it("glides on immediately when resumed and continues from there", async () => {
+          await runTourTo(1);
           barButton("Pause the tour").click();
           fixture.detectChanges();
           wait(60_000);
@@ -2285,15 +2600,15 @@ describe("GalleryComponent", () => {
           barButton("Resume the tour").click();
           fixture.detectChanges();
 
-          expect(walk).toHaveBeenCalledTimes(2);
+          expect(glideTo).toHaveBeenCalledTimes(2);
           expect(bar()!.querySelector(".tour-name")?.textContent).toBe("Guided tour");
-          await reach();
+          await finishGlide();
           wait(TOUR_REST_MS);
-          expect(walk).toHaveBeenCalledTimes(3);
+          expect(glideTo).toHaveBeenCalledTimes(3);
         });
 
-        it("keeps the keyboard on the same button through pause and resume", async () => {
-          await tourTo(1);
+        it("keeps focus on the toggle button through pause and resume", async () => {
+          await runTourTo(1);
           barButton("Pause the tour").focus();
 
           barButton("Pause the tour").click();
@@ -2302,8 +2617,8 @@ describe("GalleryComponent", () => {
           expect(document.activeElement).toBe(barButton("Resume the tour"));
         });
 
-        it("stops: the bar goes, the heading of the stop takes the focus the bar held, and nothing walks on", async () => {
-          await tourTo(2);
+        it("stops, removes the bar and moves its focus to the current stop's heading", async () => {
+          await runTourTo(2);
           barButton("Stop the tour").focus();
 
           barButton("Stop the tour").click();
@@ -2311,12 +2626,12 @@ describe("GalleryComponent", () => {
 
           expect(bar()).toBeNull();
           expect(document.activeElement).toBe(heading(2));
-          wait(AT_REST * 20);
-          expect(walk).toHaveBeenCalledTimes(2);
+          wait(MAX_STOP_MS * 20);
+          expect(glideTo).toHaveBeenCalledTimes(2);
         });
 
-        it("stopped in mid-stride, lets the walk finish as the visitor's own and gives the focus to the heading it is bound for", async () => {
-          start();
+        it("lets a glide finish when stopped and focuses the target stop's heading", async () => {
+          clickStartTour();
           barButton("Stop the tour").focus();
 
           barButton("Stop the tour").click();
@@ -2325,25 +2640,25 @@ describe("GalleryComponent", () => {
           expect(bar()).toBeNull();
           expect(glide.active).toBeTrue();
           expect(document.activeElement).toBe(heading(1));
-          await reach();
-          wait(AT_REST * 20);
-          expect(walk).toHaveBeenCalledTimes(1);
+          await finishGlide();
+          wait(MAX_STOP_MS * 20);
+          expect(glideTo).toHaveBeenCalledTimes(1);
         });
 
         it("stops on Escape pressed on the bar", async () => {
-          await tourTo(1);
+          await runTourTo(1);
           const key = press("Escape", {}, barButton("Pause the tour"));
           fixture.detectChanges();
 
           expect(key.defaultPrevented).toBeTrue();
           expect(bar()).toBeNull();
           expect(document.activeElement).toBe(heading(1));
-          wait(AT_REST * 20);
-          expect(walk).toHaveBeenCalledTimes(1);
+          wait(MAX_STOP_MS * 20);
+          expect(glideTo).toHaveBeenCalledTimes(1);
         });
 
-        it("stops on Escape pressed anywhere else, on a control as on the page, and leaves the focus where the visitor put it", async () => {
-          await tourTo(1);
+        it("stops on Escape pressed elsewhere and leaves focus where it was", async () => {
+          await runTourTo(1);
           const wordmark = element.querySelector<HTMLElement>(".hud .wordmark")!;
           wordmark.focus();
 
@@ -2354,24 +2669,26 @@ describe("GalleryComponent", () => {
           expect(document.activeElement).toBe(wordmark);
         });
 
-        it("stops on Escape in mid-stride as its own button does: the key is the tour's, so the walk is not cut short between two stops", () => {
-          start();
+        it("stops on Escape mid-glide without cutting the glide short", () => {
+          clickStartTour();
 
           const key = press("Escape");
           fixture.detectChanges();
 
-          expect(key.defaultPrevented).withContext("or the glide would take the key for a takeover").toBeTrue();
+          expect(key.defaultPrevented)
+            .withContext("otherwise the glide treats the key as user input")
+            .toBeTrue();
           expect(bar()).toBeNull();
           expect(glide.active).toBeTrue();
         });
 
         it("leaves Escape to the browser while no tour is running", () => {
           expect(press("Escape").defaultPrevented).toBeFalse();
-          expectStill();
+          expectNoScroll();
         });
 
-        it("leads on from its last button by Tab to the label the visitor stands at, and the tour runs on", async () => {
-          await tourTo(2);
+        it("tabs from its last button to the current heading and keeps running", async () => {
+          await runTourTo(2);
           barButton("Stop the tour").focus();
 
           const key = press("Tab", {}, barButton("Stop the tour"));
@@ -2381,11 +2698,11 @@ describe("GalleryComponent", () => {
           expect(document.activeElement).toBe(heading(2));
           expect(bar()).not.toBeNull();
           wait(TOUR_REST_MS);
-          expect(walk).toHaveBeenCalledTimes(3);
+          expect(glideTo).toHaveBeenCalledTimes(3);
         });
 
-        it("leads back from its first button by Shift and Tab to the header, not to the foot of the page the bar follows in its markup", async () => {
-          await tourTo(2);
+        it("moves focus from its first button to the header on Shift+Tab", async () => {
+          await runTourTo(2);
 
           const key = press("Tab", { shiftKey: true }, barButton("Pause the tour"));
           fixture.detectChanges();
@@ -2397,20 +2714,24 @@ describe("GalleryComponent", () => {
         });
 
         it("leaves Tab between its own two buttons to the browser", async () => {
-          await tourTo(2);
+          await runTourTo(2);
 
           expect(press("Tab", {}, barButton("Pause the tour")).defaultPrevented).toBeFalse();
-          expect(press("Tab", { shiftKey: true }, barButton("Stop the tour")).defaultPrevented).toBeFalse();
-          expect(press("Tab").defaultPrevented).withContext("and anywhere off the bar").toBeFalse();
+          expect(
+            press("Tab", { shiftKey: true }, barButton("Stop the tour")).defaultPrevented
+          ).toBeFalse();
+          expect(press("Tab").defaultPrevented).withContext("outside the bar").toBeFalse();
         });
 
-        it("stands clear of the notice about a slow device, which lies along the same foot of the screen", async () => {
-          await tourTo(1);
+        it("moves above the slow-device notice at the bottom of the viewport", async () => {
+          await runTourTo(1);
           fixture.componentInstance.isSlow.set(true);
           fixture.detectChanges();
 
           expect(bar()!.classList.contains("raised")).toBeTrue();
-          expect(bar()!.getBoundingClientRect().bottom).toBeLessThanOrEqual(element.querySelector(".notice")!.getBoundingClientRect().top);
+          expect(bar()!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+            element.querySelector(".notice")!.getBoundingClientRect().top
+          );
 
           fixture.componentInstance.isSlow.set(false);
           fixture.detectChanges();
@@ -2418,118 +2739,170 @@ describe("GalleryComponent", () => {
         });
       });
 
-      describe("handing the walk back", () => {
+      describe("interruption by user input", () => {
         const INPUTS: [string, () => void][] = [
-          ["the wheel", () => document.body.dispatchEvent(new WheelEvent("wheel", { bubbles: true }))],
-          ["a finger dragging the page", () => main().dispatchEvent(new Event("touchmove", { bubbles: true }))],
-          ["a mouse pressed on the scene", () => main().dispatchEvent(new PointerEvent("pointerdown", { pointerType: "mouse", bubbles: true }))],
-          ["a mouse pressed on a label's text", () => element.querySelector('[data-stop="2"] [data-label] p')!.dispatchEvent(new PointerEvent("pointerdown", { pointerType: "mouse", bubbles: true }))],
-          ["the down arrow", () => press("ArrowDown")],
-          ["the up arrow", () => press("ArrowUp")],
-          ["Page Down", () => press("PageDown")],
-          ["Page Up", () => press("PageUp")],
-          ["the space bar", () => press(" ")],
+          [
+            "the wheel",
+            () => document.body.dispatchEvent(new WheelEvent("wheel", { bubbles: true })),
+          ],
+          ["a touch drag", () => main().dispatchEvent(new Event("touchmove", { bubbles: true }))],
+          [
+            "a mouse press on the scene",
+            () =>
+              main().dispatchEvent(
+                new PointerEvent("pointerdown", { pointerType: "mouse", bubbles: true })
+              ),
+          ],
+          [
+            "a mouse press on label text",
+            () =>
+              element
+                .querySelector('[data-stop="2"] [data-label] p')!
+                .dispatchEvent(
+                  new PointerEvent("pointerdown", { pointerType: "mouse", bubbles: true })
+                ),
+          ],
+          ["ArrowDown", () => press("ArrowDown")],
+          ["ArrowUp", () => press("ArrowUp")],
+          ["PageDown", () => press("PageDown")],
+          ["PageUp", () => press("PageUp")],
+          ["Space", () => press(" ")],
           ["Home", () => press("Home")],
           ["End", () => press("End")],
-          ["a room clicked in the floor plan", () => element.querySelectorAll<HTMLButtonElement>("app-floor-plan button")[3].click()],
-          ["the way on at the foot of a label", () => element.querySelector<HTMLButtonElement>('[data-stop="2"] .onward')!.click()],
-          ["a work chosen from the list in Room II", () => element.querySelector<HTMLButtonElement>(".work-list button")!.click()],
-          ["the wordmark", () => element.querySelector<HTMLButtonElement>(".hud .wordmark")!.click()],
-          ['"Write to me" in the header', () => element.querySelector<HTMLButtonElement>(".hud .to-letter")!.click()],
-          ["a piece clicked in the scene", () => options!.onChosen(5)],
-          ["the wheel turned over the tour's own bar", () => bar()!.dispatchEvent(new WheelEvent("wheel", { bubbles: true }))],
-          ["a field of the letter taking the focus, as a tap into it does", () => element.querySelector("#letter-message")!.dispatchEvent(new FocusEvent("focusin", { bubbles: true }))],
+          [
+            "a floor plan click",
+            () => element.querySelectorAll<HTMLButtonElement>("app-floor-plan button")[3].click(),
+          ],
+          [
+            "a next-stop button",
+            () => element.querySelector<HTMLButtonElement>('[data-stop="2"] .onward')!.click(),
+          ],
+          [
+            "a work in the Room II list",
+            () => element.querySelector<HTMLButtonElement>(".work-list button")!.click(),
+          ],
+          [
+            "the wordmark",
+            () => element.querySelector<HTMLButtonElement>(".hud .wordmark")!.click(),
+          ],
+          [
+            '"Write to me" in the header',
+            () => element.querySelector<HTMLButtonElement>(".hud .to-letter")!.click(),
+          ],
+          ["an exhibit chosen in the scene", () => options!.onChosen(5)],
+          [
+            "the wheel over the tour bar",
+            () => bar()!.dispatchEvent(new WheelEvent("wheel", { bubbles: true })),
+          ],
+          [
+            "focus in a contact form field",
+            () =>
+              element
+                .querySelector("#letter-message")!
+                .dispatchEvent(new FocusEvent("focusin", { bubbles: true })),
+          ],
           [
             "focus moved into another stop's label",
             () => {
-              // On a screen with room for the whole label, where the page walks to it and does not leave that to the browser
+              // Tall enough for the whole label, so the component glides instead of the browser.
               spyOnProperty(window, "innerHeight").and.returnValue(4000);
-              element.querySelector('[data-stop="3"] .work-list button')!.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+              element
+                .querySelector('[data-stop="3"] .work-list button')!
+                .dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
             },
           ],
-          ["Back, which leads to the entrance the tour set off from", () => window.dispatchEvent(new PopStateEvent("popstate"))],
-          ["a page moved by something else: a scrollbar dragged, a control scrolled into view", () => standAt(centreOf(6))],
+          ["Back to the entrance", () => window.dispatchEvent(new PopStateEvent("popstate"))],
+          [
+            "an external scroll, e.g. a scrollbar drag",
+            () => simulateScrollTo(centredScrollTop(6)),
+          ],
         ];
 
         for (const [name, input] of INPUTS) {
-          it(`ends at once on ${name}, and never resumes by itself`, async () => {
-            await tourTo(2);
+          it(`ends on ${name} and does not resume`, async () => {
+            await runTourTo(2);
 
             input();
             fixture.detectChanges();
 
             expect(bar()).toBeNull();
-            const walked = walk.calls.count();
-            wait(AT_REST * 20);
-            expect(walk.calls.count()).withContext("walks begun after the visitor took over").toBe(walked);
+            const glideCount = glideTo.calls.count();
+            wait(MAX_STOP_MS * 20);
+            expect(glideTo.calls.count())
+              .withContext("glides after the interruption")
+              .toBe(glideCount);
           });
         }
 
-        it("ends when the visitor takes its walk over in mid-stride", async () => {
-          start();
+        it("ends when the user interrupts a glide", async () => {
+          clickStartTour();
 
           await glide.interrupt();
           fixture.detectChanges();
 
           expect(bar()).toBeNull();
-          wait(AT_REST * 20);
-          expect(walk).toHaveBeenCalledTimes(1);
+          wait(MAX_STOP_MS * 20);
+          expect(glideTo).toHaveBeenCalledTimes(1);
         });
 
-        it("leaves a walk under way to the visitor whose walking key asked for the same stop: it arrives, and nothing follows", async () => {
-          start();
+        it("ends on a navigation key to the same stop and lets that glide finish", async () => {
+          clickStartTour();
 
           const key = press("ArrowDown");
           fixture.detectChanges();
 
           expect(key.defaultPrevented).toBeTrue();
           expect(bar()).toBeNull();
-          expect(glide.active).withContext("the same walk, now the visitor's").toBeTrue();
-          expect(walk).toHaveBeenCalledTimes(1);
-          await reach();
+          expect(glide.active).withContext("the same glide continues").toBeTrue();
+          expect(glideTo).toHaveBeenCalledTimes(1);
+          await finishGlide();
           expect(fixture.componentInstance.activeIndex()).toBe(1);
-          wait(AT_REST * 20);
-          expect(walk).toHaveBeenCalledTimes(1);
+          wait(MAX_STOP_MS * 20);
+          expect(glideTo).toHaveBeenCalledTimes(1);
         });
 
-        it("takes a walking key pressed on its own bar for the visitor's step: the tour ends and the walk goes where the key leads", async () => {
-          await tourTo(2);
+        it("ends on a navigation key on its bar and glides where the key leads", async () => {
+          await runTourTo(2);
 
           const key = press("ArrowDown", {}, barButton("Pause the tour"));
           fixture.detectChanges();
 
           expect(key.defaultPrevented).toBeTrue();
           expect(bar()).toBeNull();
-          expect(walk).toHaveBeenCalledTimes(3);
+          expect(glideTo).toHaveBeenCalledTimes(3);
           expect(document.activeElement).toBe(heading(3));
         });
 
-        it("ends when the visitor begins to write at the stop it rests at: a tap into the letter is no wheel, drag or press", async () => {
-          arriveAt(8);
+        it("ends when a contact form field receives focus at the current stop", async () => {
+          scrollToStop(8);
           fixture.componentInstance.startTour();
           fixture.detectChanges();
-          await reach();
+          await finishGlide();
           expect(fixture.componentInstance.activeIndex()).toBe(9);
 
-          element.querySelector("#letter-name")!.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+          element
+            .querySelector("#letter-name")!
+            .dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
           fixture.detectChanges();
 
           expect(bar()).toBeNull();
-          wait(AT_REST * 20);
-          expect(walk).withContext("no walk on to the exit under their hands").toHaveBeenCalledTimes(1);
+          wait(MAX_STOP_MS * 20);
+          expect(glideTo).withContext("no glide on to the exit").toHaveBeenCalledTimes(1);
         });
 
-        it("is not ended by the focus coming to a button or a link of the label it rests at", async () => {
-          await tourTo(2);
+        it("keeps running when focus moves to a button in the current stop's label", async () => {
+          await runTourTo(2);
 
-          element.querySelector('[data-stop="2"] .onward')!.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+          element
+            .querySelector('[data-stop="2"] .onward')!
+            .dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
           fixture.detectChanges();
 
           expect(bar()).not.toBeNull();
         });
 
-        it("hands back while paused too: a paused tour does not hold the visitor's page", async () => {
-          await tourTo(1);
+        it("ends on user input while paused too", async () => {
+          await runTourTo(1);
           barButton("Pause the tour").click();
           fixture.detectChanges();
 
@@ -2540,13 +2913,17 @@ describe("GalleryComponent", () => {
         });
       });
 
-      describe("what does not end it", () => {
-        it("is not ended by what works its own bar: a press, a touch, and the keys that operate its buttons", async () => {
-          await tourTo(2);
+      describe("input that does not interrupt", () => {
+        it("keeps running on presses, touches and control keys on its own bar", async () => {
+          await runTourTo(2);
           const pause = barButton("Pause the tour");
 
-          pause.dispatchEvent(new PointerEvent("pointerdown", { pointerType: "mouse", bubbles: true }));
-          bar()!.dispatchEvent(new PointerEvent("pointerdown", { pointerType: "mouse", bubbles: true }));
+          pause.dispatchEvent(
+            new PointerEvent("pointerdown", { pointerType: "mouse", bubbles: true })
+          );
+          bar()!.dispatchEvent(
+            new PointerEvent("pointerdown", { pointerType: "mouse", bubbles: true })
+          );
           pause.dispatchEvent(new Event("touchmove", { bubbles: true }));
           for (const key of ["Tab", "Shift", "Enter"]) press(key, {}, pause);
           press("Tab", { shiftKey: true }, pause);
@@ -2554,48 +2931,65 @@ describe("GalleryComponent", () => {
 
           expect(bar()).not.toBeNull();
           wait(TOUR_REST_MS);
-          expect(walk).withContext("and it walks on when its rest is up").toHaveBeenCalledTimes(3);
+          expect(glideTo).withContext("glides on after the rest").toHaveBeenCalledTimes(3);
         });
 
-        it("is not ended by a tap, by a mouse pressed on a button or a link, or by the mouse moving", async () => {
-          await tourTo(2);
+        it("keeps running on a tap, a press on a button or link, or mouse movement", async () => {
+          await runTourTo(2);
 
-          main().dispatchEvent(new PointerEvent("pointerdown", { pointerType: "touch", bubbles: true }));
-          element.querySelector('[data-stop="2"] .onward')!.dispatchEvent(new PointerEvent("pointerdown", { pointerType: "mouse", bubbles: true }));
-          element.querySelector(".hud app-cv-link a")!.dispatchEvent(new PointerEvent("pointerdown", { pointerType: "mouse", bubbles: true }));
-          main().dispatchEvent(new PointerEvent("pointermove", { pointerType: "mouse", bubbles: true, clientX: 200, clientY: 200 }));
+          main().dispatchEvent(
+            new PointerEvent("pointerdown", { pointerType: "touch", bubbles: true })
+          );
+          element
+            .querySelector('[data-stop="2"] .onward')!
+            .dispatchEvent(
+              new PointerEvent("pointerdown", { pointerType: "mouse", bubbles: true })
+            );
+          element
+            .querySelector(".hud app-cv-link a")!
+            .dispatchEvent(
+              new PointerEvent("pointerdown", { pointerType: "mouse", bubbles: true })
+            );
+          main().dispatchEvent(
+            new PointerEvent("pointermove", {
+              pointerType: "mouse",
+              bubbles: true,
+              clientX: 200,
+              clientY: 200,
+            })
+          );
           fixture.detectChanges();
 
           expect(bar()).not.toBeNull();
           wait(TOUR_REST_MS);
-          expect(walk).toHaveBeenCalledTimes(3);
+          expect(glideTo).toHaveBeenCalledTimes(3);
         });
 
-        it("is not ended by a page that only settles a few pixels where its walk left it", async () => {
-          await tourTo(2);
+        it("tolerates scroll changes of a few pixels after a glide", async () => {
+          await runTourTo(2);
 
-          for (const stir of [3, -6, 8]) standAt(restedAt + stir);
+          for (const offset of [3, -6, 8]) simulateScrollTo(restScrollTop + offset);
 
           expect(bar()).not.toBeNull();
-          standAt(restedAt + 9);
-          expect(bar()).withContext("further than a settling page moves").toBeNull();
+          simulateScrollTo(restScrollTop + 9);
+          expect(bar()).withContext("beyond the tolerance").toBeNull();
         });
 
-        it("is not ended by the page a change of layout moved: the first report after the window changed says only where the page now rests", async () => {
-          await tourTo(2);
+        it("treats the first scroll after a resize as the new resting position", async () => {
+          await runTourTo(2);
 
           window.dispatchEvent(new Event("resize"));
-          standAt(restedAt + 140);
+          simulateScrollTo(restScrollTop + 140);
           expect(bar()).withContext("moved by the layout").not.toBeNull();
 
-          standAt(restedAt + 146);
-          expect(bar()).withContext("settling there").not.toBeNull();
-          standAt(restedAt + 400);
-          expect(bar()).withContext("moved on by the visitor").toBeNull();
+          simulateScrollTo(restScrollTop + 146);
+          expect(bar()).withContext("within the tolerance").not.toBeNull();
+          simulateScrollTo(restScrollTop + 400);
+          expect(bar()).withContext("moved by the user").toBeNull();
         });
 
-        it("is not ended by a key the walk does not know", async () => {
-          await tourTo(2);
+        it("keeps running on keys that do not navigate", async () => {
+          await runTourTo(2);
 
           for (const key of ["a", "Tab", "Shift", "F5"]) press(key);
           press("ArrowDown", { ctrlKey: true });
@@ -2605,80 +2999,84 @@ describe("GalleryComponent", () => {
         });
       });
 
-      describe("held", () => {
-        it("waits while the tab is hidden, and rests in full when the visitor comes back", async () => {
-          await tourTo(2);
+      describe("on hold", () => {
+        it("waits while the tab is hidden and rests in full once it is visible again", async () => {
+          await runTourTo(2);
           const hidden = spyOnProperty(document, "hidden").and.returnValue(true);
 
           document.dispatchEvent(new Event("visibilitychange"));
-          wait(AT_REST * 5);
-          expect(walk).toHaveBeenCalledTimes(2);
+          wait(MAX_STOP_MS * 5);
+          expect(glideTo).toHaveBeenCalledTimes(2);
           expect(bar()).not.toBeNull();
 
           hidden.and.returnValue(false);
           document.dispatchEvent(new Event("visibilitychange"));
           wait(TOUR_REST_MS - 1);
-          expect(walk).toHaveBeenCalledTimes(2);
+          expect(glideTo).toHaveBeenCalledTimes(2);
           wait(1);
-          expect(walk).toHaveBeenCalledTimes(3);
+          expect(glideTo).toHaveBeenCalledTimes(3);
         });
 
-        it("waits while the closer look is open, whatever is scrolled or pressed inside it, and walks on once it is closed", async () => {
-          await tourTo(2);
-          const lightbox = fixture.debugElement.query(By.directive(LightboxComponent)).componentInstance as LightboxComponent;
+        it("waits while the lightbox is open, ignoring input, and resumes on close", async () => {
+          await runTourTo(2);
+          const lightbox = fixture.debugElement.query(By.directive(LightboxComponent))
+            .componentInstance as LightboxComponent;
 
           fixture.componentInstance.openLightbox(WORKS[0]);
           fixture.detectChanges();
           document.body.dispatchEvent(new WheelEvent("wheel", { bubbles: true }));
           main().dispatchEvent(new Event("touchmove", { bubbles: true }));
-          wait(AT_REST * 5);
-          expect(walk).toHaveBeenCalledTimes(2);
+          wait(MAX_STOP_MS * 5);
+          expect(glideTo).toHaveBeenCalledTimes(2);
           expect(bar()).not.toBeNull();
 
           element.querySelector("dialog")!.close();
-          lightbox.forget();
+          lightbox.onClose();
           fixture.detectChanges();
           wait(TOUR_REST_MS - 1);
-          expect(walk).toHaveBeenCalledTimes(2);
+          expect(glideTo).toHaveBeenCalledTimes(2);
           wait(1);
-          expect(walk).toHaveBeenCalledTimes(3);
+          expect(glideTo).toHaveBeenCalledTimes(3);
         });
 
-        it("is held, not ended, by the closer look opened from a work's own label", async () => {
-          await tourTo(4);
+        it("is held, not ended, by opening the lightbox from a work's label", async () => {
+          await runTourTo(4);
           const closer = element.querySelector<HTMLButtonElement>('[data-stop="4"] .view-switch')!;
 
-          closer.dispatchEvent(new PointerEvent("pointerdown", { pointerType: "mouse", bubbles: true }));
+          closer.dispatchEvent(
+            new PointerEvent("pointerdown", { pointerType: "mouse", bubbles: true })
+          );
           closer.click();
           fixture.detectChanges();
 
           expect(bar()).not.toBeNull();
-          wait(AT_REST * 5);
-          expect(walk).toHaveBeenCalledTimes(4);
+          wait(MAX_STOP_MS * 5);
+          expect(glideTo).toHaveBeenCalledTimes(4);
           element.querySelector("dialog")!.close();
         });
       });
 
-      it("is dropped with the page: no walk is begun after the visitor has left", async () => {
-        await tourTo(1);
+      it("starts no glide after the component is destroyed", async () => {
+        await runTourTo(1);
 
         fixture.destroy();
-        jasmine.clock().tick(AT_REST * 5);
+        jasmine.clock().tick(MAX_STOP_MS * 5);
 
-        expect(walk).toHaveBeenCalledTimes(1);
+        expect(glideTo).toHaveBeenCalledTimes(1);
       });
     });
   });
 
   describe("the exit", () => {
     const cvHref = CORRESPONDENCE.cvHref;
-    const exit = () => element.querySelector<HTMLElement>('[data-stop="10"] [data-label]')!;
-    const stage = () => element.querySelector<HTMLElement>('[data-stop="10"]')!;
+    const exitLabel = () => element.querySelector<HTMLElement>('[data-stop="10"] [data-label]')!;
+    const exitSection = () => element.querySelector<HTMLElement>('[data-stop="10"]')!;
     const footer = () => element.querySelector<HTMLElement>("footer")!;
-    const download = () => exit().querySelector<HTMLAnchorElement>("a[download]");
-    const shown = (parent: Element) => Array.from(parent.children).map((child) => child.tagName);
-    /** Counts the clicks that reach the label's download link, and keeps the file from really being fetched. */
-    function followed(): { count: number } {
+    const download = () => exitLabel().querySelector<HTMLAnchorElement>("a[download]");
+    const childTags = (parent: Element) =>
+      Array.from(parent.children).map((child) => child.tagName);
+    /** Counts clicks on the label's download link and prevents the actual download. */
+    function countDownloadClicks(): { count: number } {
       const clicks = { count: 0 };
       download()!.addEventListener("click", (event) => {
         clicks.count++;
@@ -2687,11 +3085,11 @@ describe("GalleryComponent", () => {
       return clicks;
     }
 
-    /** What the page writes to the address bar. Kept from the real one: Chrome drops such calls when a page makes too many. */
+    /** History spies without callThrough, because Chrome throttles frequent history calls. */
     let push: jasmine.Spy;
     let replace: jasmine.Spy;
 
-    async function openQuietly(): Promise<void> {
+    async function openWithHistorySpies(): Promise<void> {
       await open();
       push = spyOn(history, "pushState");
       replace = spyOn(history, "replaceState");
@@ -2699,10 +3097,10 @@ describe("GalleryComponent", () => {
 
     afterEach(() => (CORRESPONDENCE.cvHref = cvHref));
 
-    describe("with a CV to hand out", () => {
-      beforeEach(() => openQuietly());
+    describe("with a CV", () => {
+      beforeEach(() => openWithHistorySpies());
 
-      it("is the last stop of the route, after the letter and in its room", () => {
+      it("is the last stop, after the letter and in the same room", () => {
         const stops = fixture.componentInstance.stops;
 
         expect(fixture.componentInstance.lastIndex).toBe(10);
@@ -2711,48 +3109,69 @@ describe("GalleryComponent", () => {
         expect(fixture.componentInstance.letterIndex).toBe(9);
       });
 
-      it("keeps its label short: a heading, one sentence, the CV, two links elsewhere, the way back and the look behind the wall", () => {
-        expect(shown(exit())).toEqual(["H3", "P", "A", "P", "P"]);
-        expect(Array.from(exit().lastElementChild!.children).map((child) => child.tagName)).toEqual(["BUTTON", "APP-BEHIND-SWITCH"]);
-        expect(exit().querySelector("h3")?.textContent?.trim()).toBe("The Exit");
-        expect(exit().querySelector("button")?.textContent?.trim()).toBe("Back to the entrance");
+      it("renders a heading, one sentence, the CV, two links, a back button and a switch", () => {
+        expect(childTags(exitLabel())).toEqual(["H3", "P", "A", "P", "P"]);
+        expect(
+          Array.from(exitLabel().lastElementChild!.children).map((child) => child.tagName)
+        ).toEqual(["BUTTON", "APP-BEHIND-SWITCH"]);
+        expect(exitLabel().querySelector("h3")?.textContent?.trim()).toBe("The Exit");
+        expect(exitLabel().querySelector("button")?.textContent?.trim()).toBe(
+          "Back to the entrance"
+        );
       });
 
-      it("says one plain sentence in the first person, with no dash and no exclamation mark", () => {
-        const sentence = exit().querySelector("p")!.textContent!.trim();
+      it("renders one first-person sentence without dashes or exclamation marks", () => {
+        const sentence = exitLabel().querySelector("p")!.textContent!.trim();
 
-        expect(sentence).toBe("You have reached the end of the collection, and the catalogue on the stand by the door is my CV, yours to take.");
+        expect(sentence).toBe(
+          "You have reached the end of the collection, and the catalogue on the stand by the door is my CV, yours to take."
+        );
         expect(sentence.match(/[.!?]/g)).toEqual(["."]);
-        expect(exit().textContent).not.toMatch(/[‒-―!]/);
+        expect(exitLabel().textContent).not.toMatch(/[‒-―!]/);
       });
 
-      it("offers the CV as a real link that downloads the file, for whoever cannot see or point at the stand", () => {
+      it("offers the CV as a download link, as an alternative to the stand in the scene", () => {
         expect(download()?.textContent?.trim()).toBe("Download my CV (PDF)");
         expect(download()?.getAttribute("href")).toBe(cvHref);
         expect(download()?.hasAttribute("download")).toBeTrue();
         expect(download()?.hasAttribute("target")).toBeFalse();
         expect(download()?.hasAttribute("aria-label")).toBeFalse();
-        expect(download()?.querySelector("app-icon-download svg")?.getAttribute("aria-hidden")).toBe("true");
+        expect(
+          download()?.querySelector("app-icon-download svg")?.getAttribute("aria-hidden")
+        ).toBe("true");
         expect(download()!.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
       });
 
-      it("links to LinkedIn and GitHub in new tabs, and says so to a screen reader", () => {
-        const links = Array.from(exit().querySelectorAll<HTMLAnchorElement>('a[target="_blank"]'));
+      it("links to LinkedIn and GitHub in new tabs and tells screen readers so", () => {
+        const links = Array.from(
+          exitLabel().querySelectorAll<HTMLAnchorElement>('a[target="_blank"]')
+        );
 
-        expect(links.map((link) => link.getAttribute("href"))).toEqual(CORRESPONDENCE.links.map((link) => link.href));
-        expect(links.map((link) => link.textContent?.replace(/\s+/g, " ").trim())).toEqual(["LinkedIn (opens in a new tab)", "GitHub (opens in a new tab)"]);
+        expect(links.map((link) => link.getAttribute("href"))).toEqual(
+          CORRESPONDENCE.links.map((link) => link.href)
+        );
+        expect(links.map((link) => link.textContent?.replace(/\s+/g, " ").trim())).toEqual([
+          "LinkedIn (opens in a new tab)",
+          "GitHub (opens in a new tab)",
+        ]);
         expect(links.every((link) => link.rel === "noopener noreferrer")).toBeTrue();
-        expect(links.every((link) => link.querySelector(".sr-only")?.textContent === " (opens in a new tab)")).toBeTrue();
-        expect(links.every((link) => link.querySelector("svg")?.getAttribute("aria-hidden") === "true")).toBeTrue();
+        expect(
+          links.every(
+            (link) => link.querySelector(".sr-only")?.textContent === " (opens in a new tab)"
+          )
+        ).toBeTrue();
+        expect(
+          links.every((link) => link.querySelector("svg")?.getAttribute("aria-hidden") === "true")
+        ).toBeTrue();
         expect(links.every((link) => link.getBoundingClientRect().height >= 24)).toBeTrue();
       });
 
       it("shows no email address and no telephone number", () => {
-        expect(exit().textContent).not.toMatch(/@|\d{5,}/);
+        expect(exitLabel().textContent).not.toMatch(/@|\d{5,}/);
         expect(element.querySelector('a[href^="mailto:"], a[href^="tel:"]')).toBeNull();
       });
 
-      it("folds the page's old foot into the label: the end of the collection and the way back are each said once", () => {
+      it("mentions the end of the collection and the way back once, in the label only", () => {
         const text = element.textContent!.toLowerCase();
 
         expect(text.split("end of the collection").length - 1).toBe(1);
@@ -2761,7 +3180,7 @@ describe("GalleryComponent", () => {
         expect(footer().querySelector("button")).toBeNull();
       });
 
-      it("keeps the privacy policy and the copyright within reach in the page's foot", () => {
+      it("keeps the privacy policy link and the copyright in the footer", () => {
         const links = Array.from(footer().querySelectorAll("a"));
 
         expect(links.map((link) => link.textContent?.trim())).toEqual(["Privacy Policy"]);
@@ -2770,31 +3189,49 @@ describe("GalleryComponent", () => {
         expect(footer().textContent).toContain(`${new Date().getFullYear()} Felix Hollndonner`);
       });
 
-      it("leaves the foot a landmark of the page, outside the main content", () => {
+      it("renders the footer outside main as its own landmark", () => {
         expect(footer().closest("main")).toBeNull();
         expect(footer().parentElement).toBe(element);
       });
 
-      it("lays the foot over the end of the last stop, so the page ends where the exit's label rests", () => {
+      it("positions the footer over the bottom of the exit section", () => {
         expect(getComputedStyle(footer()).position).toBe("absolute");
-        expect(footer().getBoundingClientRect().bottom).toBeCloseTo(element.getBoundingClientRect().bottom, 0);
-        expect(footer().getBoundingClientRect().bottom).toBeCloseTo(stage().getBoundingClientRect().bottom, 0);
+        expect(footer().getBoundingClientRect().bottom).toBeCloseTo(
+          element.getBoundingClientRect().bottom,
+          0
+        );
+        expect(footer().getBoundingClientRect().bottom).toBeCloseTo(
+          exitSection().getBoundingClientRect().bottom,
+          0
+        );
       });
 
-      it("gives the exit the last screenful to itself: its label in the middle, with room for the header above and the foot below", () => {
-        const [section, label] = [stage().getBoundingClientRect(), exit().getBoundingClientRect()];
+      it("centres the exit label in the last viewport, clear of header and footer", () => {
+        const [section, label] = [
+          exitSection().getBoundingClientRect(),
+          exitLabel().getBoundingClientRect(),
+        ];
         const screenful = section.bottom - window.innerHeight;
 
-        expect(section.bottom - label.bottom).withContext("room for the foot").toBeGreaterThanOrEqual(80 - 0.5);
+        expect(section.bottom - label.bottom)
+          .withContext("clear of the footer")
+          .toBeGreaterThanOrEqual(80 - 0.5);
         if (label.height < window.innerHeight - 160) {
-          expect(label.top - screenful).withContext("room for the header").toBeGreaterThanOrEqual(80 - 0.5);
-          expect((label.top + label.bottom) / 2 - screenful).withContext("the middle of the label").toBeCloseTo(window.innerHeight / 2, 0);
+          expect(label.top - screenful)
+            .withContext("clear of the header")
+            .toBeGreaterThanOrEqual(80 - 0.5);
+          expect((label.top + label.bottom) / 2 - screenful)
+            .withContext("label centre")
+            .toBeCloseTo(window.innerHeight / 2, 0);
         }
       });
 
-      it("rests the exit's label where the page ends, so the walk there and the foot of the page are one place", () => {
+      it("glides to the end of the document when navigating to the exit", () => {
         element.querySelector<HTMLButtonElement>('[data-stop="9"] .onward')!.click();
-        const [section, label] = [stage().getBoundingClientRect(), exit().getBoundingClientRect()];
+        const [section, label] = [
+          exitSection().getBoundingClientRect(),
+          exitLabel().getBoundingClientRect(),
+        ];
         const scrolled = document.documentElement.scrollTop;
 
         if (label.height < window.innerHeight - 168) {
@@ -2804,7 +3241,7 @@ describe("GalleryComponent", () => {
         }
       });
 
-      it("is walked to from the letter by the way on under it, which names it", () => {
+      it("is reachable from the letter's next-stop button, which names it", () => {
         const onward = element.querySelector<HTMLButtonElement>('[data-stop="9"] .onward')!;
 
         expect(onward.textContent?.trim()).toBe("Continue to The Exit");
@@ -2814,43 +3251,51 @@ describe("GalleryComponent", () => {
         expect(push.calls.mostRecent().args[2]).toBe("#correspondence/exit");
       });
 
-      it("gives the way on under the letter a ground of its own: the letter is type on the scene, not a panel", () => {
+      it("gives the letter's next-stop row its own background, unlike other labels", () => {
         const foot = element.querySelector<HTMLElement>('[data-stop="9"] .label-foot')!;
 
         expect(getComputedStyle(foot).backgroundColor).toBe("rgba(20, 20, 23, 0.95)");
-        expect(getComputedStyle(element.querySelector<HTMLElement>('[data-stop="8"] .label-foot')!).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+        expect(
+          getComputedStyle(element.querySelector<HTMLElement>('[data-stop="8"] .label-foot')!)
+            .backgroundColor
+        ).toBe("rgba(0, 0, 0, 0)");
       });
 
-      it("announces itself, keeps Room IV lit on the plan and names the tab and the address", () => {
-        arriveAt(10);
+      it("updates the live region, floor plan, title, URL and place at the exit", () => {
+        scrollToStop(10);
 
-        expect(element.querySelector("[aria-live]")?.textContent?.trim()).toBe("Room IV, Correspondence, The Exit");
-        expect(element.querySelector("app-floor-plan [aria-current]")?.textContent).toContain("Room IV, Correspondence");
+        expect(element.querySelector("[aria-live]")?.textContent?.trim()).toBe(
+          "Room IV, Correspondence, The Exit"
+        );
+        expect(element.querySelector("app-floor-plan [aria-current]")?.textContent).toContain(
+          "Room IV, Correspondence"
+        );
         expect(document.title).toBe("The Exit - Felix Hollndonner");
         expect(replace.calls.mostRecent().args[2]).toBe("#correspondence/exit");
         expect(TestBed.inject(PlaceService).current()).toBe("correspondence/exit");
       });
 
-      it("ends the route: past it a walking key is the browser's, as it was past the letter when that came last", () => {
-        arriveAt(10);
-        forgetMoves();
+      it("leaves navigation keys to the browser at the exit", () => {
+        scrollToStop(10);
+        resetScrollSpies();
 
         expect(press("ArrowDown").defaultPrevented).toBeFalse();
         expect(press("PageDown").defaultPrevented).toBeFalse();
         expect(press(" ").defaultPrevented).toBeFalse();
-        expectStill();
+        expectNoScroll();
       });
 
-      it("tells the scene whose catalogues stand by the door", () => {
+      it("passes the catalogue addressee to the scene", () => {
         expect(options?.catalogue).toBe("Felix Hollndonner");
         expect(options?.catalogue).toBe(CORRESPONDENCE.addressee);
       });
 
-      it("tells the scene where the far end of the closing view may sit: in the middle of what the header and the label leave of the height", () => {
+      it("passes a vista line centred between the header and the exit label", () => {
         const { labelShare, vistaLine } = scene.resize.calls.mostRecent().args[0];
         const head = element.querySelector(".hud")!.getBoundingClientRect().bottom;
-        const label = exit().getBoundingClientRect().height;
-        const foot = labelShare > 0 ? window.innerHeight : Math.max((window.innerHeight - label) / 2, 84);
+        const label = exitLabel().getBoundingClientRect().height;
+        const foot =
+          labelShare > 0 ? window.innerHeight : Math.max((window.innerHeight - label) / 2, 84);
         const middle = (head + foot) / 2 / window.innerHeight;
 
         expect(vistaLine).toBeCloseTo(Math.min(Math.max(middle, 0.06), 0.6), 6);
@@ -2858,40 +3303,46 @@ describe("GalleryComponent", () => {
         expect(vistaLine).toBeLessThanOrEqual(0.6);
       });
 
-      it("sets that far end above a label that lies over the scene, and lower beside one that stands next to it", () => {
+      it("keeps the vista line above an exit label that overlays the scene", () => {
         spyOnProperty(document.documentElement, "clientWidth").and.returnValue(600);
         window.dispatchEvent(new Event("resize"));
         const over = scene.resize.calls.mostRecent().args[0];
 
         expect(over.labelShare).toBe(0);
-        expect(over.vistaLine * window.innerHeight).toBeLessThanOrEqual(Math.max(exit().getBoundingClientRect().top - (stage().getBoundingClientRect().bottom - window.innerHeight), 84));
+        expect(over.vistaLine * window.innerHeight).toBeLessThanOrEqual(
+          Math.max(
+            exitLabel().getBoundingClientRect().top -
+              (exitSection().getBoundingClientRect().bottom - window.innerHeight),
+            84
+          )
+        );
         expect(over.vistaLine).toBeLessThan(0.5);
       });
 
-      it("hands a catalogue over when the stand is clicked at the exit: the label's own link is followed, and nothing walks", () => {
-        arriveAt(10);
-        forgetMoves();
-        const clicks = followed();
+      it("clicks the label's download link when the stand is chosen at the exit", () => {
+        scrollToStop(10);
+        resetScrollSpies();
+        const clicks = countDownloadClicks();
 
         options!.onChosen(10);
 
         expect(clicks.count).toBe(1);
-        expectStill();
+        expectNoScroll();
       });
 
-      it("walks to the exit when the stand is clicked from elsewhere, and hands nothing over on the way", () => {
-        const clicks = followed();
+      it("glides to the exit without downloading when the stand is chosen elsewhere", () => {
+        const clicks = countDownloadClicks();
 
         options!.onChosen(10);
 
         expect(clicks.count).toBe(0);
-        expect(walk).toHaveBeenCalledTimes(1);
+        expect(glideTo).toHaveBeenCalledTimes(1);
         expect(document.activeElement?.textContent?.trim()).toBe("The Exit");
       });
 
-      it("hands nothing over while a closer look is open over the page", async () => {
-        arriveAt(10);
-        const clicks = followed();
+      it("does not download while the lightbox is open", async () => {
+        scrollToStop(10);
+        const clicks = countDownloadClicks();
         fixture.componentInstance.openLightbox(WORKS[0]);
         fixture.detectChanges();
         await fixture.whenStable();
@@ -2902,13 +3353,13 @@ describe("GalleryComponent", () => {
         element.querySelector("dialog")!.close();
       });
 
-      it("leads back to the entrance by the statue seen at the far end, as by the label's button", () => {
-        arriveAt(10);
-        forgetMoves();
+      it("glides back to the entrance when the distant statue is chosen at the exit", () => {
+        scrollToStop(10);
+        resetScrollSpies();
 
         options!.onChosen(0);
 
-        expect(walk).toHaveBeenCalledTimes(1);
+        expect(glideTo).toHaveBeenCalledTimes(1);
         expect(glide.target).toBe(0);
       });
     });
@@ -2916,68 +3367,79 @@ describe("GalleryComponent", () => {
     describe("without a CV", () => {
       beforeEach(() => {
         CORRESPONDENCE.cvHref = null;
-        return openQuietly();
+        return openWithHistorySpies();
       });
 
-      it("offers no download in the label and speaks of no catalogue", () => {
-        expect(shown(exit())).toEqual(["H3", "P", "P", "P"]);
+      it("renders no download link and no mention of a CV", () => {
+        expect(childTags(exitLabel())).toEqual(["H3", "P", "P", "P"]);
         expect(download()).toBeNull();
-        expect(exit().querySelector("p")?.textContent?.trim()).toBe("You have reached the end of the collection.");
-        expect(exit().textContent).not.toContain("CV");
+        expect(exitLabel().querySelector("p")?.textContent?.trim()).toBe(
+          "You have reached the end of the collection."
+        );
+        expect(exitLabel().textContent).not.toContain("CV");
       });
 
-      it("still links elsewhere and leads back to the entrance", () => {
-        expect(exit().querySelectorAll('a[target="_blank"]').length).toBe(CORRESPONDENCE.links.length);
-        expect(exit().querySelector("button")?.textContent?.trim()).toBe("Back to the entrance");
+      it("still renders the external links and the back button", () => {
+        expect(exitLabel().querySelectorAll('a[target="_blank"]').length).toBe(
+          CORRESPONDENCE.links.length
+        );
+        expect(exitLabel().querySelector("button")?.textContent?.trim()).toBe(
+          "Back to the entrance"
+        );
       });
 
-      it("has the scene build no stand", () => {
+      it("passes no catalogue to the scene", () => {
         expect(options).toBeDefined();
         expect(options?.catalogue).toBeUndefined();
       });
 
-      it("has no CV in the header, and nothing else moves for it", () => {
+      it("renders no CV link in the header and keeps its other controls", () => {
         expect(element.querySelector(".hud a[download]")).toBeNull();
         expect(element.querySelector(".hud .to-letter")).not.toBeNull();
         expect(element.querySelector(".hud app-view-switch button")).not.toBeNull();
       });
 
-      it("does nothing when the exit's place in the scene is clicked", () => {
-        arriveAt(10);
-        forgetMoves();
+      it("does nothing when the exit is chosen in the scene", () => {
+        scrollToStop(10);
+        resetScrollSpies();
 
         expect(() => options!.onChosen(10)).not.toThrow();
-        expectStill();
+        expectNoScroll();
       });
     });
 
-    describe("the CV in the header", () => {
-      beforeEach(() => openQuietly());
+    describe("the header CV link", () => {
+      beforeEach(() => openWithHistorySpies());
       const link = () => element.querySelector<HTMLAnchorElement>(".hud app-cv-link a");
 
-      it("is two letters named in full for a screen reader, and downloads the same file as the label's link", () => {
+      it("has a full accessible name and downloads the same file as the label's link", () => {
         expect(link()?.textContent).toBe("CV");
         expect(link()?.getAttribute("aria-label")).toBe("Download my CV (PDF)");
         expect(link()?.getAttribute("href")).toBe(cvHref);
         expect(link()?.hasAttribute("download")).toBeTrue();
       });
 
-      it("stands before the letter and the way to the catalogue, at every stop of the walk", () => {
-        const follows = (first: Node, second: Node) => !!(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
+      it("follows the floor plan and precedes the letter and view switch at every stop", () => {
+        const follows = (first: Node, second: Node) =>
+          !!(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
 
         for (const stop of [0, 1, 4, 8, 9, 10]) {
-          arriveAt(stop);
+          scrollToStop(stop);
           expect(link()).withContext(`stop ${stop}`).not.toBeNull();
-          expect(follows(link()!, element.querySelector(".hud app-view-switch")!)).withContext(`stop ${stop}`).toBeTrue();
+          expect(follows(link()!, element.querySelector(".hud app-view-switch")!))
+            .withContext(`stop ${stop}`)
+            .toBeTrue();
         }
         expect(follows(element.querySelector("app-floor-plan")!, link()!)).toBeTrue();
-        arriveAt(0);
+        scrollToStop(0);
         expect(follows(link()!, element.querySelector(".hud .to-letter")!)).toBeTrue();
       });
 
-      it("is a target of at least 24 by 24 pixels that leaves the header its height", () => {
+      it("is a 24 by 24 px target no taller than the other header controls", () => {
         const box = link()!.getBoundingClientRect();
-        const others = Array.from(element.querySelectorAll<HTMLElement>(".hud .wordmark, .hud app-view-switch button")).map((part) => part.getBoundingClientRect().height);
+        const others = Array.from(
+          element.querySelectorAll<HTMLElement>(".hud .wordmark, .hud app-view-switch button")
+        ).map((part) => part.getBoundingClientRect().height);
 
         expect(box.width).toBeGreaterThanOrEqual(24);
         expect(box.height).toBeGreaterThanOrEqual(24);
@@ -2994,18 +3456,20 @@ describe("GalleryComponent", () => {
       sound = fixture.debugElement.injector.get(GallerySound);
     }
 
-    it("has its switch in the header, off, and nothing sounding until it is pressed", async () => {
+    it("renders an unpressed switch in the header and starts with the sound off", async () => {
       await openWithSound();
       const button = element.querySelector<HTMLButtonElement>("header app-sound-switch button")!;
 
       expect(button.getAttribute("aria-pressed")).toBe("false");
-      expect(sound.on()).toBeFalse();
-      expect(TestBed.inject(GallerySound, null)).withContext("the catalogue shares none of it").toBeNull();
+      expect(sound.isOn()).toBeFalse();
+      expect(TestBed.inject(GallerySound, null))
+        .withContext("provided by the gallery component only")
+        .toBeNull();
     });
 
-    it("switches on and off from the header", async () => {
+    it("toggles the sound from the header switch", async () => {
       await openWithSound();
-      const toggle = spyOn(sound, "toggle").and.callFake(() => sound.on.update((on) => !on));
+      const toggle = spyOn(sound, "toggle").and.callFake(() => sound.isOn.update((on) => !on));
       const button = element.querySelector<HTMLButtonElement>("header app-sound-switch button")!;
 
       button.click();
@@ -3015,61 +3479,78 @@ describe("GalleryComponent", () => {
       expect(button.getAttribute("aria-pressed")).toBe("true");
     });
 
-    it("hears the walk as it moves, and the room the visitor comes to", async () => {
+    it("reports progress and the current room to the sound service", async () => {
       await openWithSound();
-      const walked = spyOn(sound, "walked");
-      const enter = spyOn(sound, "enter");
+      const updateProgress = spyOn(sound, "updateProgress");
+      const setRoom = spyOn(sound, "setRoom");
 
-      standAt(centreOf(1) / 2);
-      arriveAt(1);
+      simulateScrollTo(centredScrollTop(1) / 2);
+      scrollToStop(1);
 
-      expect(walked.calls.count()).toBe(2);
-      expect(walked.calls.mostRecent().args[0]).toBeCloseTo(1, 1);
-      expect(enter.calls.allArgs()).toEqual([["developer"]]);
+      expect(updateProgress.calls.count()).toBe(2);
+      expect(updateProgress.calls.mostRecent().args[0]).toBeCloseTo(1, 1);
+      expect(setRoom.calls.allArgs()).toEqual([["developer"]]);
     });
 
-    it("hears no walk where the scene cuts from stop to stop for a visitor who asked for less motion", async () => {
+    it("reports no progress with reduced motion", async () => {
       environment.reducedMotion = true;
       await openWithSound();
-      const walked = spyOn(sound, "walked");
+      const updateProgress = spyOn(sound, "updateProgress");
 
-      arriveAt(1);
+      scrollToStop(1);
 
-      expect(walked).not.toHaveBeenCalled();
+      expect(updateProgress).not.toHaveBeenCalled();
     });
 
-    it("passes on the lamps the scene lights, the letter posted, and makes way for the closer look", async () => {
+    it("forwards lamp and letter events and mutes while the lightbox is open", async () => {
       await openWithSound();
-      const lampsLit = spyOn(sound, "lampsLit");
-      const posted = spyOn(sound, "posted");
-      const hush = spyOn(sound, "hush");
+      const playLampSwitches = spyOn(sound, "playLampSwitches");
+      const playLetter = spyOn(sound, "playLetter");
+      const setMuted = spyOn(sound, "setMuted");
 
       options?.onLampsLit?.(5, 0.22);
-      (fixture.debugElement.query(By.directive(LetterComponent)).componentInstance as LetterComponent).posted.emit();
+      (
+        fixture.debugElement.query(By.directive(LetterComponent))
+          .componentInstance as LetterComponent
+      ).posted.emit();
       fixture.componentInstance.openLightbox(WORKS[0]);
       fixture.componentInstance.onLightboxClosed();
 
-      expect(lampsLit.calls.allArgs()).toEqual([[5, 0.22]]);
-      expect(posted).toHaveBeenCalledTimes(1);
-      expect(posted.calls.mostRecent().args[0]).toBeGreaterThan(0);
-      expect(hush.calls.allArgs()).toEqual([[true], [false]]);
+      expect(playLampSwitches.calls.allArgs()).toEqual([[5, 0.22]]);
+      expect(playLetter).toHaveBeenCalledTimes(1);
+      expect(playLetter.calls.mostRecent().args[0]).toBeGreaterThan(0);
+      expect(setMuted.calls.allArgs()).toEqual([[true], [false]]);
     });
   });
 
-  describe("behind the wall", () => {
-    const READING: SceneReading = { interval: 16.7, calls: 182, triangles: 12214, wired: true, textures: 19, programs: 45, tier: 1, tiers: 6, width: 2576, height: 1308, pixelRatio: 2 };
-    const switches = () => Array.from(element.querySelectorAll<HTMLButtonElement>("app-behind-switch button"));
-    const headerSwitch = () => element.querySelector<HTMLButtonElement>(".hud app-behind-switch button")!;
+  describe("the construction view", () => {
+    const READING: SceneReading = {
+      interval: 16.7,
+      calls: 182,
+      triangles: 12214,
+      wired: true,
+      textures: 19,
+      programs: 45,
+      tier: 1,
+      tiers: 6,
+      width: 2576,
+      height: 1308,
+      pixelRatio: 2,
+    };
+    const switches = () =>
+      Array.from(element.querySelectorAll<HTMLButtonElement>("app-behind-switch button"));
+    const headerSwitch = () =>
+      element.querySelector<HTMLButtonElement>(".hud app-behind-switch button")!;
     const panel = () => element.querySelector<HTMLElement>("app-behind-panel");
-    const pressed = () => switches().map((button) => button.getAttribute("aria-pressed"));
-    const on = () => fixture.componentInstance.isConstructionView();
-    /** What the scene was last told: the function it reports its frames to, or null. */
-    const told = () => show.calls.mostRecent().args[0];
-    let show: jasmine.Spy<GalleryView["showConstruction"]>;
+    const pressedStates = () => switches().map((button) => button.getAttribute("aria-pressed"));
+    const isOn = () => fixture.componentInstance.isConstructionView();
+    /** Last argument of showConstruction: the frame callback, or null. */
+    const frameCallback = () => showConstruction.calls.mostRecent().args[0];
+    let showConstruction: jasmine.Spy<GalleryView["showConstruction"]>;
 
     async function openWithScene(): Promise<void> {
       await open();
-      show = scene.showConstruction = jasmine.createSpy("showConstruction");
+      showConstruction = scene.showConstruction = jasmine.createSpy("showConstruction");
     }
 
     function toggle(): void {
@@ -3080,93 +3561,118 @@ describe("GalleryComponent", () => {
     describe("the switch", () => {
       beforeEach(() => openWithScene());
 
-      it("is off when the gallery opens: no panel, and the scene is told nothing", () => {
-        expect(on()).toBeFalse();
+      it("is off initially, with no panel and no call to the scene", () => {
+        expect(isOn()).toBeFalse();
         expect(panel()).toBeNull();
-        expect(pressed()).toEqual(["false", "false", "false"]);
-        expect(show).not.toHaveBeenCalled();
+        expect(pressedStates()).toEqual(["false", "false", "false"]);
+        expect(showConstruction).not.toHaveBeenCalled();
       });
 
-      it("stands in the header, cut down to its icon there, and in words at the entrance and at the exit", () => {
+      it("is compact in the header and labelled in full at the entrance and exit", () => {
         expect(headerSwitch().classList.contains("compact")).toBeTrue();
-        expect(element.querySelector('[data-stop="0"] .plaques app-behind-switch button')?.classList.contains("compact")).toBeFalse();
-        expect(element.querySelector('[data-stop="10"] app-behind-switch button')?.classList.contains("compact")).toBeFalse();
-        expect(switches().map((button) => button.textContent?.trim())).toEqual(["Behind the wall", "Behind the wall", "Behind the wall"]);
+        expect(
+          element
+            .querySelector('[data-stop="0"] .plaques app-behind-switch button')
+            ?.classList.contains("compact")
+        ).toBeFalse();
+        expect(
+          element
+            .querySelector('[data-stop="10"] app-behind-switch button')
+            ?.classList.contains("compact")
+        ).toBeFalse();
+        expect(switches().map((button) => button.textContent?.trim())).toEqual([
+          "Behind the wall",
+          "Behind the wall",
+          "Behind the wall",
+        ]);
       });
 
-      it("stands beside the wordmark and out of the header's grid, so the floor plan stays where it was", () => {
+      it("is positioned next to the wordmark, outside the header grid", () => {
         const header = element.querySelector(".hud")!;
         const host = header.querySelector<HTMLElement>("app-behind-switch")!;
 
         expect(host.previousElementSibling?.classList.contains("wordmark")).toBeTrue();
         expect(getComputedStyle(host).position).toBe("absolute");
-        expect(Array.from(header.children).filter((child) => getComputedStyle(child).position !== "absolute").map((child) => child.tagName)).toEqual(["BUTTON", "APP-FLOOR-PLAN", "DIV"]);
+        expect(
+          Array.from(header.children)
+            .filter((child) => getComputedStyle(child).position !== "absolute")
+            .map((child) => child.tagName)
+        ).toEqual(["BUTTON", "APP-FLOOR-PLAN", "DIV"]);
         expect(header.querySelector(":scope > div app-behind-switch")).toBeNull();
       });
 
-      it("is not in the header of a narrow screen, and leaves the catalogue's switch last in it", () => {
+      it("is hidden in a narrow header, leaving the view switch as its last control", () => {
         const narrow = Array.from(document.styleSheets)
           .flatMap((sheet) => Array.from(sheet.cssRules))
-          .filter((rule): rule is CSSMediaRule => rule instanceof CSSMediaRule && rule.conditionText.includes("max-width: 899px"))
+          .filter(
+            (rule): rule is CSSMediaRule =>
+              rule instanceof CSSMediaRule && rule.conditionText.includes("max-width: 899px")
+          )
           .flatMap((rule) => Array.from(rule.cssRules))
           .map((rule) => rule.cssText)
           .filter((text) => text.includes(".behind-header"));
 
         expect(narrow.length).toBe(1);
         expect(narrow[0]).toContain("display: none");
-        expect(Array.from(element.querySelectorAll(".hud a, .hud button")).pop()?.closest("app-view-switch")).not.toBeNull();
+        expect(
+          Array.from(element.querySelectorAll(".hud a, .hud button"))
+            .pop()
+            ?.closest("app-view-switch")
+        ).not.toBeNull();
       });
 
-      it("keeps the catalogue's switch last among the entrance's plaques, where the page's layout counts on it", () => {
-        expect(element.querySelector(".plaques")!.lastElementChild?.tagName).toBe("APP-VIEW-SWITCH");
+      it("keeps the view switch last among the entrance plaques, as the layout requires", () => {
+        expect(element.querySelector(".plaques")!.lastElementChild?.tagName).toBe(
+          "APP-VIEW-SWITCH"
+        );
       });
 
-      it("shows the panel and has the scene show its construction when pressed", () => {
+      it("shows the panel and the scene's construction view when pressed", () => {
         toggle();
 
-        expect(on()).toBeTrue();
+        expect(isOn()).toBeTrue();
         expect(panel()).not.toBeNull();
-        expect(pressed()).toEqual(["true", "true", "true"]);
-        expect(show).toHaveBeenCalledTimes(1);
-        expect(told()).toEqual(jasmine.any(Function));
+        expect(pressedStates()).toEqual(["true", "true", "true"]);
+        expect(showConstruction).toHaveBeenCalledTimes(1);
+        expect(frameCallback()).toEqual(jasmine.any(Function));
       });
 
-      it("puts the scene back and takes the panel away when pressed again", () => {
+      it("restores the scene and removes the panel when pressed again", () => {
         toggle();
         toggle();
 
-        expect(on()).toBeFalse();
+        expect(isOn()).toBeFalse();
         expect(panel()).toBeNull();
-        expect(pressed()).toEqual(["false", "false", "false"]);
-        expect(show).toHaveBeenCalledTimes(2);
-        expect(told()).toBeNull();
+        expect(pressedStates()).toEqual(["false", "false", "false"]);
+        expect(showConstruction).toHaveBeenCalledTimes(2);
+        expect(frameCallback()).toBeNull();
       });
 
-      it("is the same switch wherever it is pressed", () => {
+      it("shares one state across all instances", () => {
         switches()[2].click();
         fixture.detectChanges();
-        expect(on()).toBeTrue();
+        expect(isOn()).toBeTrue();
 
         switches()[1].click();
         fixture.detectChanges();
 
-        expect(on()).toBeFalse();
-        expect(told()).toBeNull();
+        expect(isOn()).toBeFalse();
+        expect(frameCallback()).toBeNull();
       });
 
-      it("moves nothing: no walk, no jump, and the address stays", () => {
+      it("neither scrolls nor changes the URL", () => {
         const before = location.href;
-        forgetMoves();
+        resetScrollSpies();
 
         toggle();
         toggle();
 
-        expectStill();
+        expectNoScroll();
         expect(location.href).toBe(before);
         expect(fixture.componentInstance.activeIndex()).toBe(0);
       });
 
-      it("is kept for this visit only: nothing is written where a later visit could find it", () => {
+      it("persists nothing to storage or cookies", () => {
         const stored = spyOn(Storage.prototype, "setItem");
         const cookies = document.cookie;
 
@@ -3176,7 +3682,7 @@ describe("GalleryComponent", () => {
         expect(document.cookie).toBe(cookies);
       });
 
-      it("gives the name a dark ground of its own while the wires cross behind it, and no other height", () => {
+      it("adds a dark background to the entrance name without changing its height", () => {
         const head = element.querySelector<HTMLElement>(".entrance-head")!;
         const height = head.getBoundingClientRect().height;
         expect(head.classList.contains("bg-graphite")).toBeFalse();
@@ -3184,7 +3690,7 @@ describe("GalleryComponent", () => {
         toggle();
         expect(head.classList.contains("bg-graphite")).toBeTrue();
         expect(getComputedStyle(head).backgroundColor).toBe("rgb(20, 20, 23)");
-        // The statue is framed under the name: a name that grew would move it
+        // The statue is framed below the name, so a taller name would move it.
         expect(head.getBoundingClientRect().height).toBe(height);
 
         toggle();
@@ -3192,36 +3698,36 @@ describe("GalleryComponent", () => {
       });
     });
 
-    describe("the keyboard", () => {
+    describe("keyboard", () => {
       beforeEach(() => openWithScene());
 
-      it("has no letter of its own: one typed anywhere is left to the browser and to speech input", () => {
+      it("has no single-letter shortcut, which would conflict with speech input", () => {
         for (const key of ["b", "B"]) {
           const event = press(key);
 
-          expect(on()).withContext(key).toBeFalse();
+          expect(isOn()).withContext(key).toBeFalse();
           expect(event.defaultPrevented).withContext(key).toBeFalse();
         }
       });
 
-      it("leaves the keys of the walk as they were, on or off", () => {
+      it("keeps keyboard navigation working while on", () => {
         toggle();
-        forgetMoves();
+        resetScrollSpies();
 
         press("ArrowDown");
 
-        expect(walk).toHaveBeenCalledTimes(1);
+        expect(glideTo).toHaveBeenCalledTimes(1);
       });
     });
 
     describe("the panel", () => {
       beforeEach(() => openWithScene());
 
-      it("shows what the scene reports of its frames, and is told at most twice a second", () => {
+      it("shows the scene's frame statistics and updates at most twice a second", () => {
         jasmine.clock().install();
         try {
           toggle();
-          const report = told()!;
+          const report = frameCallback()!;
           expect(panel()!.querySelector(".pulse")?.textContent).toBe("Waiting for a frame");
 
           report(READING);
@@ -3231,22 +3737,22 @@ describe("GalleryComponent", () => {
 
           report({ ...READING, calls: 76 });
           fixture.detectChanges();
-          expect(fixture.componentInstance.meter.shown()?.reading.calls).toBe(182);
+          expect(fixture.componentInstance.meter.readout()?.reading.calls).toBe(182);
 
           jasmine.clock().tick(500);
           fixture.detectChanges();
-          expect(fixture.componentInstance.meter.shown()?.reading.calls).toBe(76);
+          expect(fixture.componentInstance.meter.readout()?.reading.calls).toBe(76);
         } finally {
           jasmine.clock().uninstall();
         }
       });
 
-      it("forgets its readings when switched off, and starts from none when switched on again", () => {
+      it("clears its readout when switched off and starts empty when switched on again", () => {
         toggle();
-        told()!(READING);
+        frameCallback()!(READING);
         toggle();
 
-        expect(fixture.componentInstance.meter.shown()).toBeNull();
+        expect(fixture.componentInstance.meter.readout()).toBeNull();
         expect(fixture.componentInstance.meter.running).toBeFalse();
 
         toggle();
@@ -3254,33 +3760,36 @@ describe("GalleryComponent", () => {
         expect(panel()!.querySelector(".pulse")?.textContent).toBe("Waiting for a frame");
       });
 
-      it("takes no reading from a scene that reports after it was switched off", () => {
+      it("ignores frames reported after it was switched off", () => {
         toggle();
-        const report = told()!;
+        const report = frameCallback()!;
         toggle();
 
         report(READING);
 
-        expect(fixture.componentInstance.meter.shown()).toBeNull();
+        expect(fixture.componentInstance.meter.readout()).toBeNull();
       });
 
-      it("is for the room the visitor stands in, and follows the walk", () => {
+      it("shows the notes for the current room and updates on navigation", () => {
         toggle();
         panel()!.querySelector<HTMLButtonElement>("button[aria-expanded=false]")?.click();
         fixture.detectChanges();
         expect(panel()!.querySelector("h3")?.textContent).toBe("Entrance");
 
-        arriveAt(4);
+        scrollToStop(4);
 
         expect(panel()!.querySelector("h3")?.textContent).toBe("Room II, The Works");
       });
 
-      it("is no live region and stands in none: the page's own announcement is all that speaks", () => {
-        const spoken = () => Array.from(element.querySelectorAll("[aria-live], [role=status]")).map((region) => region.textContent?.trim());
+      it("is not a live region and leaves the existing announcements unchanged", () => {
+        const spoken = () =>
+          Array.from(element.querySelectorAll("[aria-live], [role=status]")).map((region) =>
+            region.textContent?.trim()
+          );
         const before = spoken();
 
         toggle();
-        told()!(READING);
+        frameCallback()!(READING);
         fixture.detectChanges();
 
         expect(panel()!.closest("[aria-live], [role=status]")).toBeNull();
@@ -3288,7 +3797,7 @@ describe("GalleryComponent", () => {
         expect(spoken()).toEqual(before);
       });
 
-      it("keeps clear of the tour's bar where the notice of a slow device has lifted it", () => {
+      it("gets the raised class when the slow-device notice shows", () => {
         toggle();
         expect(panel()!.classList.contains("raised")).toBeFalse();
 
@@ -3298,11 +3807,12 @@ describe("GalleryComponent", () => {
         expect(panel()!.classList.contains("raised")).toBeTrue();
       });
 
-      it("lies under the header and the notice, and over the scene", () => {
+      it("is stacked above main and below the header and the notice", () => {
         toggle();
         options!.onSlow();
         fixture.detectChanges();
-        const level = (selector: string) => Number(getComputedStyle(element.querySelector(selector)!).zIndex);
+        const level = (selector: string) =>
+          Number(getComputedStyle(element.querySelector(selector)!).zIndex);
 
         expect(getComputedStyle(panel()!).position).toBe("fixed");
         expect(level("app-behind-panel")).toBeLessThan(level(".hud"));
@@ -3310,32 +3820,42 @@ describe("GalleryComponent", () => {
         expect(level("app-behind-panel")).toBeGreaterThan(level("main"));
       });
 
-      it("is no part of the bare scene: a mouse over it points at no piece", () => {
+      it("does not count as scene surface for mouse hover", () => {
         toggle();
         scene.pointAt.calls.reset();
         scene.pointAway.calls.reset();
 
-        panel()!.querySelector("aside")!.dispatchEvent(new PointerEvent("pointermove", { pointerType: "mouse", bubbles: true, clientX: 60, clientY: 120 }));
+        panel()!
+          .querySelector("aside")!
+          .dispatchEvent(
+            new PointerEvent("pointermove", {
+              pointerType: "mouse",
+              bubbles: true,
+              clientX: 60,
+              clientY: 120,
+            })
+          );
 
         expect(scene.pointAt).not.toHaveBeenCalled();
         expect(scene.pointAway).toHaveBeenCalled();
       });
 
-      describe("closed at its own button", () => {
-        const close = () => panel()!.querySelector<HTMLButtonElement>('button[aria-label^="Close"]')!;
+      describe("close button", () => {
+        const close = () =>
+          panel()!.querySelector<HTMLButtonElement>('button[aria-label^="Close"]')!;
 
-        it("puts the scene back", () => {
+        it("turns the construction view off", () => {
           toggle();
 
           close().click();
           fixture.detectChanges();
 
-          expect(on()).toBeFalse();
+          expect(isOn()).toBeFalse();
           expect(panel()).toBeNull();
-          expect(told()).toBeNull();
+          expect(frameCallback()).toBeNull();
         });
 
-        it("hands the focus to a switch in sight, or to the heading of the stop: it is not lost with the panel", () => {
+        it("moves focus to a visible switch or the stop's heading", () => {
           toggle();
           close().focus();
 
@@ -3343,97 +3863,145 @@ describe("GalleryComponent", () => {
           fixture.detectChanges();
 
           const inSight = headerSwitch().getClientRects().length > 0;
-          const entrance = element.querySelector<HTMLElement>('[data-stop="0"] app-behind-switch button')!;
-          const expected = inSight ? headerSwitch() : entrance.getClientRects().length > 0 ? entrance : element.querySelector('[data-stop="0"] h1');
+          const entrance = element.querySelector<HTMLElement>(
+            '[data-stop="0"] app-behind-switch button'
+          )!;
+          const expected = inSight
+            ? headerSwitch()
+            : entrance.getClientRects().length > 0
+              ? entrance
+              : element.querySelector('[data-stop="0"] h1');
           expect(document.activeElement).toBe(expected);
         });
 
-        it("never hands the focus to the switch in another stop's label, which would walk the visitor there", () => {
-          arriveAt(4);
+        it("never focuses a switch in another stop's label, which would scroll there", () => {
+          scrollToStop(4);
           toggle();
-          forgetMoves();
+          resetScrollSpies();
 
           close().click();
           fixture.detectChanges();
 
           expect(document.activeElement?.closest('[data-stop="0"], [data-stop="10"]')).toBeNull();
-          expectStill();
+          expectNoScroll();
           expect(fixture.componentInstance.activeIndex()).toBe(4);
         });
       });
     });
 
-    describe("with the rest of the gallery", () => {
-      it("works for a visitor who asked for less motion", async () => {
+    describe("integration", () => {
+      it("works with reduced motion", async () => {
         environment.reducedMotion = true;
         await openWithScene();
 
         toggle();
 
         expect(panel()).not.toBeNull();
-        expect(told()).toEqual(jasmine.any(Function));
+        expect(frameCallback()).toEqual(jasmine.any(Function));
       });
 
-      it("tells a scene that arrives late that it was already switched on", async () => {
+      it("enables the view in a scene that loads after it was switched on", async () => {
         let deliver!: (view: GalleryView) => void;
         await open();
-        const late = jasmine.createSpyObj<GalleryView>("GalleryView", ["setProgress", "jumpTo", "setPointer", "pointAt", "pointAway", "click", "resize", "setPaused", "setFilmHeld", "post", "showConstruction", "dispose"]);
+        const late = jasmine.createSpyObj<GalleryView>("GalleryView", [
+          "setProgress",
+          "jumpTo",
+          "setPointer",
+          "pointAt",
+          "pointAway",
+          "click",
+          "resize",
+          "setPaused",
+          "setFilmHeld",
+          "post",
+          "showConstruction",
+          "dispose",
+        ]);
         factory.and.returnValue(new Promise<GalleryView>((resolve) => (deliver = resolve)));
         fixture.destroy();
         element.remove();
 
         mount();
         await fixture.whenStable();
-        await sceneStarted();
+        await waitForSceneStart();
         toggle();
         expect(panel()).not.toBeNull();
         expect(late.showConstruction).not.toHaveBeenCalled();
 
         deliver(late);
-        await sceneStarted();
+        await waitForSceneStart();
 
         expect(late.showConstruction).toHaveBeenCalledOnceWith(jasmine.any(Function));
       });
 
-      it("tells a scene that arrives late nothing while it is off", async () => {
+      it("leaves a late-loading scene alone while it is off", async () => {
         let deliver!: (view: GalleryView) => void;
         await open();
-        const late = jasmine.createSpyObj<GalleryView>("GalleryView", ["setProgress", "jumpTo", "setPointer", "pointAt", "pointAway", "click", "resize", "setPaused", "setFilmHeld", "post", "showConstruction", "dispose"]);
+        const late = jasmine.createSpyObj<GalleryView>("GalleryView", [
+          "setProgress",
+          "jumpTo",
+          "setPointer",
+          "pointAt",
+          "pointAway",
+          "click",
+          "resize",
+          "setPaused",
+          "setFilmHeld",
+          "post",
+          "showConstruction",
+          "dispose",
+        ]);
         factory.and.returnValue(new Promise<GalleryView>((resolve) => (deliver = resolve)));
         fixture.destroy();
         element.remove();
 
         mount();
         await fixture.whenStable();
-        await sceneStarted();
+        await waitForSceneStart();
         toggle();
         toggle();
         deliver(late);
-        await sceneStarted();
+        await waitForSceneStart();
 
         expect(late.showConstruction).not.toHaveBeenCalled();
       });
 
-      it("does not take the walk from a guided tour", async () => {
+      it("does not interrupt a running tour", async () => {
         await openWithScene();
         element.querySelector<HTMLButtonElement>(".tour-start")!.click();
         fixture.detectChanges();
         expect(fixture.componentInstance.tour.running()).toBeTrue();
 
-        const spared = (target: EventTarget, event: Event) => glide.spares(Object.defineProperty(event, "target", { value: target }));
-        expect(spared(headerSwitch(), new Event("touchstart", { bubbles: true }))).toBeTrue();
-        expect(spared(headerSwitch(), new PointerEvent("pointerdown", { pointerType: "touch", bubbles: true }))).toBeTrue();
-        for (const key of ["Enter", " ", "Tab"]) expect(spared(headerSwitch(), new KeyboardEvent("keydown", { key, bubbles: true }))).withContext(key).toBeTrue();
-        expect(spared(headerSwitch(), new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }))).toBeFalse();
-        expect(spared(headerSwitch(), new Event("wheel", { bubbles: true }))).withContext("the wheel over the header turns the page").toBeFalse();
+        const isExempt = (target: EventTarget, event: Event) =>
+          glide.spares(Object.defineProperty(event, "target", { value: target }));
+        expect(isExempt(headerSwitch(), new Event("touchstart", { bubbles: true }))).toBeTrue();
+        expect(
+          isExempt(
+            headerSwitch(),
+            new PointerEvent("pointerdown", { pointerType: "touch", bubbles: true })
+          )
+        ).toBeTrue();
+        for (const key of ["Enter", " ", "Tab"])
+          expect(isExempt(headerSwitch(), new KeyboardEvent("keydown", { key, bubbles: true })))
+            .withContext(key)
+            .toBeTrue();
+        expect(
+          isExempt(
+            headerSwitch(),
+            new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true })
+          )
+        ).toBeFalse();
+        expect(isExempt(headerSwitch(), new Event("wheel", { bubbles: true })))
+          .withContext("the wheel over the header scrolls the page")
+          .toBeFalse();
         toggle();
 
         expect(fixture.componentInstance.tour.running()).toBeTrue();
         expect(glide.active).toBeTrue();
-        expect(on()).toBeTrue();
+        expect(isOn()).toBeTrue();
       });
 
-      it("lets the notes be scrolled through under a guided tour, and gives the walk up to a wheel anywhere else", async () => {
+      it("lets the panel scroll during a tour; the wheel elsewhere interrupts it", async () => {
         await openWithScene();
         toggle();
         element.querySelector<HTMLButtonElement>(".tour-start")!.click();
@@ -3442,13 +4010,19 @@ describe("GalleryComponent", () => {
         panel()!.dispatchEvent(new Event("wheel", { bubbles: true }));
         panel()!.dispatchEvent(new Event("touchmove", { bubbles: true }));
         expect(fixture.componentInstance.tour.running()).toBeTrue();
-        expect(glide.spares(Object.defineProperty(new Event("wheel", { bubbles: true }), "target", { value: panel()! }))).toBeTrue();
+        expect(
+          glide.spares(
+            Object.defineProperty(new Event("wheel", { bubbles: true }), "target", {
+              value: panel()!,
+            })
+          )
+        ).toBeTrue();
 
         document.body.dispatchEvent(new Event("wheel", { bubbles: true }));
         expect(fixture.componentInstance.tour.running()).toBeFalse();
       });
 
-      it("stops counting when the gallery is left", async () => {
+      it("stops the frame meter on destroy", async () => {
         await openWithScene();
         toggle();
         const meter = fixture.componentInstance.meter;
@@ -3459,7 +4033,7 @@ describe("GalleryComponent", () => {
         expect(meter.running).toBeFalse();
       });
 
-      it("starts off again on the next visit to the gallery", async () => {
+      it("starts off again when the gallery is opened again", async () => {
         await openWithScene();
         toggle();
         fixture.destroy();
@@ -3468,23 +4042,25 @@ describe("GalleryComponent", () => {
         mount();
         await fixture.whenStable();
 
-        expect(on()).toBeFalse();
+        expect(isOn()).toBeFalse();
         expect(panel()).toBeNull();
       });
     });
   });
 
-  describe("arriving at the exit's own address", () => {
-    it("opens at the exit without animating, in Room IV", async () => {
+  describe("initial URL at the exit", () => {
+    it("jumps to the exit in Room IV without a glide", async () => {
       history.replaceState(null, "", "#correspondence/exit");
       scrollTo.and.callThrough();
 
       await open();
 
       expect(fixture.componentInstance.activeIndex()).toBe(10);
-      expect(walk).not.toHaveBeenCalled();
+      expect(glideTo).not.toHaveBeenCalled();
       expect(element.querySelector(".stop--active")?.getAttribute("data-stop")).toBe("10");
-      expect(element.querySelector("app-floor-plan [aria-current]")?.textContent).toContain("Room IV");
+      expect(element.querySelector("app-floor-plan [aria-current]")?.textContent).toContain(
+        "Room IV"
+      );
       expect(document.title).toBe("The Exit - Felix Hollndonner");
     });
   });

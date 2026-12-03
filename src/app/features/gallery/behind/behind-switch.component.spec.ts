@@ -21,7 +21,7 @@ describe("BehindSwitchComponent", () => {
 
   afterEach(() => element.remove());
 
-  it("is a real button named in words", () => {
+  it("is a button named by its visible text", () => {
     show(false);
 
     expect(button().type).toBe("button");
@@ -29,7 +29,7 @@ describe("BehindSwitchComponent", () => {
     expect(button().hasAttribute("aria-label")).toBeFalse();
   });
 
-  it("says whether it is on", () => {
+  it("reflects the pressed state in aria-pressed and its class", () => {
     show(false);
     expect(button().getAttribute("aria-pressed")).toBe("false");
     expect(button().classList.contains("behind-on")).toBeFalse();
@@ -40,7 +40,7 @@ describe("BehindSwitchComponent", () => {
     expect(button().classList.contains("behind-on")).toBeTrue();
   });
 
-  it("asks to be switched when pressed, and switches nothing by itself", () => {
+  it("emits toggled on click without changing its own state", () => {
     show(false);
     const toggled = jasmine.createSpy("toggled");
     fixture.componentInstance.toggled.subscribe(toggled);
@@ -51,13 +51,13 @@ describe("BehindSwitchComponent", () => {
     expect(button().getAttribute("aria-pressed")).toBe("false");
   });
 
-  it("draws its icon as SVG, kept from assistive technology", () => {
+  it("renders an aria-hidden SVG icon", () => {
     show(false);
 
     expect(button().querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
   });
 
-  it("keeps its words as its name where it is cut down to the icon, and says them to a mouse resting on it", () => {
+  it("keeps its text as the name and adds a title tooltip when compact", () => {
     show(false, true);
 
     expect(button().classList.contains("compact")).toBeTrue();
@@ -65,14 +65,14 @@ describe("BehindSwitchComponent", () => {
     expect(button().getAttribute("title")).toBe("Behind the wall");
   });
 
-  it("needs no tooltip where its words show", () => {
+  it("has no title when not compact", () => {
     show(false);
 
     expect(button().classList.contains("compact")).toBeFalse();
     expect(button().hasAttribute("title")).toBeFalse();
   });
 
-  it("is a target of at least 24 pixels either way", () => {
+  it("has a target of at least 24 pixels in both variants", () => {
     for (const compact of [false, true]) {
       show(false, compact);
       const box = button().getBoundingClientRect();
