@@ -1,4 +1,4 @@
-/** What the letter sends; every field is required by the EmailJS template. */
+/** Contact form values; the EmailJS template requires every field. */
 export interface ContactForm {
   name: string;
   email: string;

@@ -8,7 +8,7 @@ describe("WorksService", () => {
     service = TestBed.inject(WorksService);
   });
 
-  it("hangs Küchenschelle first, then the two studies, then the gallery itself", () => {
+  it("lists Küchenschelle first, then the two studies, then this gallery", () => {
     expect(service.works().map((work) => work.slug)).toEqual([
       "kuechenschelle",
       "wheelwallet",
@@ -17,7 +17,7 @@ describe("WorksService", () => {
     ]);
   });
 
-  it("presents Küchenschelle as the commission with its live site and outcome", () => {
+  it("describes Küchenschelle as a commission with a live link and an outcome", () => {
     const first = service.works()[0];
 
     expect(first.kind).toBe("commission");
@@ -37,7 +37,7 @@ describe("WorksService", () => {
     }
   });
 
-  it("presents this gallery as the one self-portrait: finished, its code public, no live link", () => {
+  it("describes this gallery as the only self-portrait, with a code link and no live link", () => {
     const selfPortraits = service.works().filter((work) => work.kind === "self-portrait");
     const [gallery] = selfPortraits;
 
@@ -50,7 +50,7 @@ describe("WorksService", () => {
     expect(gallery.materials).toEqual(["Angular", "Three.js", "TypeScript"]);
   });
 
-  it("shows this gallery in one wide picture, with two more for the closer look", () => {
+  it("gives this gallery one landscape image plus two for the closer look", () => {
     const gallery = service.bySlug("this-gallery")!;
     const pictures = [...gallery.images, ...(gallery.detailImages ?? [])];
 
@@ -68,7 +68,7 @@ describe("WorksService", () => {
     ]);
   });
 
-  it("uses each slug once", () => {
+  it("uses unique slugs", () => {
     const slugs = service.works().map((work) => work.slug);
 
     expect(new Set(slugs).size).toBe(slugs.length);
@@ -81,7 +81,7 @@ describe("WorksService", () => {
     expect(service.bySlug("")).toBeUndefined();
   });
 
-  it("ships every image it references, in the closer look too, each with alt text and a caption", async () => {
+  it("serves every referenced image, each with alt text and a caption", async () => {
     const images = service
       .works()
       .flatMap((work) => [...work.images, ...(work.detailImages ?? [])]);
@@ -96,7 +96,7 @@ describe("WorksService", () => {
     }
   });
 
-  it("keeps the copy free of em dashes", () => {
-    expect(JSON.stringify(service.works())).not.toContain("—");
+  it("contains no em dashes", () => {
+    expect(JSON.stringify(service.works())).not.toContain("\u2014");
   });
 });

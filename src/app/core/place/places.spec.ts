@@ -14,7 +14,7 @@ const TITLES = { kuechenschelle: "Küchenschelle", reloo: "ReLoo" };
 const SITE_TITLE = "Felix Hollndonner, Technical Lead and Full-Stack Developer";
 
 describe("places", () => {
-  it("lists the five rooms in walking order", () => {
+  it("lists the five rooms in route order", () => {
     expect(ROOMS.map((room) => room.id)).toEqual([
       "entrance",
       "developer",
@@ -25,7 +25,7 @@ describe("places", () => {
     expect(ROOMS.map((room) => room.numeral)).toEqual(["", "I", "II", "III", "IV"]);
   });
 
-  it("gives every room an everyday word for the catalogue's navigation, beside its museum name", () => {
+  it("gives every room a plain navigation label next to its display name", () => {
     expect(ROOMS.map((room) => room.plain)).toEqual([
       "Home",
       "About",
@@ -76,7 +76,7 @@ describe("places", () => {
     ];
 
     for (const [hash, place] of cases) {
-      it(`reads "${hash}" as ${place}`, () => {
+      it(`resolves "${hash}" to ${place}`, () => {
         expect(placeFromHash(hash, SLUGS)).toBe(place);
       });
     }
@@ -93,7 +93,7 @@ describe("places", () => {
     expect(catalogueAnchor("nowhere")).toBe("home");
   });
 
-  it("puts every work in Room II and unknown places at the entrance", () => {
+  it("assigns works to Room II and unknown places to the entrance", () => {
     expect(roomOf("works/kuechenschelle").numeral).toBe("II");
     expect(roomOf("developer/skills").id).toBe("developer");
     expect(roomOf("developer/portrait").id).toBe("entrance");
@@ -101,14 +101,14 @@ describe("places", () => {
     expect(roomOf("nowhere").id).toBe("entrance");
   });
 
-  it("keeps the skills as a place inside Room I and not a room of their own", () => {
+  it("treats skills as a place inside Room I, not as a room", () => {
     expect(SKILLS).toEqual({ id: "developer/skills", room: "developer", name: "Skills" });
     expect(ROOMS.some((room) => (room.id as string) === SKILLS.id)).toBeFalse();
     expect(placeFromHash("#" + SKILLS.id, SLUGS)).toBe(SKILLS.id);
     expect(placeFromHash("#" + catalogueAnchor(SKILLS.id), SLUGS)).toBe("developer");
   });
 
-  it("keeps the exit as a place inside Room IV: its own address and tab title, the letter's section in the catalogue", () => {
+  it("treats the exit as a place inside Room IV with its own hash and title", () => {
     expect(EXIT).toEqual({ id: "correspondence/exit", room: "correspondence", name: "The Exit" });
     expect(ROOMS.some((room) => (room.id as string) === EXIT.id)).toBeFalse();
     expect(roomOf(EXIT.id).numeral).toBe("IV");
@@ -125,7 +125,7 @@ describe("places", () => {
   });
 
   describe("titleFor", () => {
-    it("keeps the site's own title at the entrance, as index.html has it", () => {
+    it("uses the site title at the entrance, matching index.html", () => {
       expect(titleFor("entrance", TITLES)).toBe(SITE_TITLE);
     });
 
@@ -138,12 +138,12 @@ describe("places", () => {
     ];
 
     for (const [place, title] of rooms) {
-      it(`names the tab "${title}" in the room "${place}"`, () => {
+      it(`returns "${title}" for "${place}"`, () => {
         expect(titleFor(place, TITLES)).toBe(title);
       });
     }
 
-    it("names the tab after the work at a work's place, in either hash style", () => {
+    it("uses the work title for a work place in either hash style", () => {
       expect(titleFor(workPlace("kuechenschelle"), TITLES)).toBe(
         "Küchenschelle - Felix Hollndonner"
       );
@@ -162,12 +162,12 @@ describe("places", () => {
       "developer/portrait",
       "skills",
     ]) {
-      it(`falls back to the site's own title at the unknown place "${place}"`, () => {
+      it(`falls back to the site title for the unknown place "${place}"`, () => {
         expect(titleFor(place, TITLES)).toBe(SITE_TITLE);
       });
     }
 
-    it("needs no work titles to name a room", () => {
+    it("names rooms without any work titles", () => {
       expect(titleFor("works", {})).toBe("The Works - Felix Hollndonner");
       expect(titleFor(workPlace("reloo"), {})).toBe(SITE_TITLE);
     });

@@ -8,7 +8,7 @@ export const DEVELOPER = {
   viennaLine:
     "The lion at the entrance is a Viennese Löwe. My first teams and clients were in Austria and Switzerland.",
   portrait: { src: "assets/portrait.webp", alt: "Portrait of Felix Hollndonner" },
-  /** Skills by area: one plaque each on Room I's wall, one column each in the catalogue. */
+  /** Skills by area: one plaque per area in Room I, one column per area in the catalogue. */
   skills: [
     {
       area: "Backend",

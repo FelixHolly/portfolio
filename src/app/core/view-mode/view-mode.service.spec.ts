@@ -24,7 +24,7 @@ describe("ViewModeService", () => {
       expect(service.resolve(null)).toBe("gallery");
     });
 
-    const unsuited: [string, (env: FakeViewEnvironment) => void][] = [
+    const unsuitedDevices: [string, (env: FakeViewEnvironment) => void][] = [
       ["a narrow window", (env) => (env.size = { width: 1023, height: 900 })],
       ["a short window", (env) => (env.size = { width: 1440, height: 699 })],
       ["a touch device", (env) => (env.finePointer = false)],
@@ -32,21 +32,21 @@ describe("ViewModeService", () => {
       ["data saver", (env) => (env.dataSaver = true)],
       ["no WebGL", (env) => (env.webgl = false)],
     ];
-    for (const [name, shape] of unsuited) {
+    for (const [name, configure] of unsuitedDevices) {
       it(`opens the catalogue for ${name}`, () => {
-        shape(environment);
+        configure(environment);
 
         expect(service.resolve(undefined)).toBe("catalogue");
       });
     }
 
-    it("accepts the smallest suitable window exactly", () => {
+    it("accepts a window of exactly the minimum size", () => {
       environment.size = { width: 1024, height: 700 };
 
       expect(service.resolve(null)).toBe("gallery");
     });
 
-    it("is decided once, so enlarging the window mid-visit does not swap the view", () => {
+    it("keeps the device default when the window is resized later", () => {
       environment.size = { width: 1440, height: 600 };
       expect(service.resolve(null)).toBe("catalogue");
 
@@ -55,8 +55,8 @@ describe("ViewModeService", () => {
     });
   });
 
-  describe("explicit wishes", () => {
-    it("lets a stored choice beat the device default in both directions", () => {
+  describe("explicit choices", () => {
+    it("prefers a stored choice over the device default in both directions", () => {
       environment.stored = "catalogue";
       expect(service.resolve(null)).toBe("catalogue");
 
@@ -65,7 +65,7 @@ describe("ViewModeService", () => {
       expect(service.resolve(null)).toBe("gallery");
     });
 
-    it("lets ?view= beat the stored choice and keeps it for the rest of the visit", () => {
+    it("prefers ?view= over the stored choice and keeps it for the session", () => {
       environment.stored = "gallery";
 
       expect(service.resolve("catalogue")).toBe("catalogue");
@@ -73,9 +73,9 @@ describe("ViewModeService", () => {
       expect(environment.stored).toBe("gallery");
     });
 
-    for (const junk of ["", "3d", "GALLERY", "catalogue ", "<script>"]) {
-      it(`ignores the unknown request "${junk}"`, () => {
-        expect(service.resolve(junk)).toBe("gallery");
+    for (const unknown of ["", "3d", "GALLERY", "catalogue ", "<script>"]) {
+      it(`ignores the unknown value "${unknown}"`, () => {
+        expect(service.resolve(unknown)).toBe("gallery");
       });
     }
 
@@ -85,7 +85,7 @@ describe("ViewModeService", () => {
       expect(service.resolve(null)).toBe("gallery");
     });
 
-    it("never opens the gallery without WebGL, whatever was asked", () => {
+    it("never opens the gallery without WebGL, even when requested", () => {
       environment.webgl = false;
       environment.stored = "gallery";
 
@@ -95,7 +95,7 @@ describe("ViewModeService", () => {
   });
 
   describe("switching", () => {
-    it("remembers the choice and reloads the route at the entrance without a fragment", async () => {
+    it("stores the choice and reloads the root without a fragment from the entrance", async () => {
       await service.switchTo("catalogue");
 
       expect(environment.stored).toBe("catalogue");
@@ -106,7 +106,7 @@ describe("ViewModeService", () => {
       expect(service.resolve(null)).toBe("catalogue");
     });
 
-    it("carries the visitor's place into the catalogue's own anchors", async () => {
+    it("keeps the current place as a catalogue anchor", async () => {
       TestBed.inject(PlaceService).current.set("works/reloo");
 
       await service.switchTo("catalogue");
@@ -114,7 +114,7 @@ describe("ViewModeService", () => {
       expect(navigate.calls.mostRecent().args[1].fragment).toBe("works-reloo");
     });
 
-    it("carries the visitor's place into the gallery as a stop", async () => {
+    it("keeps the current place as a gallery stop", async () => {
       TestBed.inject(PlaceService).current.set("visitors-book");
 
       await service.switchTo("gallery");
@@ -123,8 +123,8 @@ describe("ViewModeService", () => {
     });
   });
 
-  describe("a gallery that fails to start", () => {
-    it("falls back to the catalogue for the visit without overwriting the stored choice", async () => {
+  describe("gallery failure", () => {
+    it("falls back to the catalogue for the session and keeps the stored choice", async () => {
       environment.stored = "gallery";
       TestBed.inject(PlaceService).current.set("developer");
 

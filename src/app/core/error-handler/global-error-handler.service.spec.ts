@@ -7,7 +7,7 @@ describe("GlobalErrorHandler", () => {
   let notifications: jasmine.SpyObj<NotificationService>;
   let logged: jasmine.Spy;
 
-  const titleFor = (error: unknown): string => {
+  const notifiedTitle = (error: unknown): string => {
     handler.handleError(error);
     return notifications.showError.calls.mostRecent().args[0];
   };
@@ -21,7 +21,7 @@ describe("GlobalErrorHandler", () => {
     handler = TestBed.inject(GlobalErrorHandler);
   });
 
-  it("logs the error itself and tells the visitor once", () => {
+  it("logs the error and shows one notification", () => {
     const error = new Error("boom");
 
     handler.handleError(error);
@@ -33,37 +33,39 @@ describe("GlobalErrorHandler", () => {
     );
   });
 
-  it("knows a lazy chunk that failed to load in each browser's own words", () => {
+  it("recognises chunk load failures in each browser's wording", () => {
     expect(
-      titleFor(new TypeError("Failed to fetch dynamically imported module: https://x/chunk-A.js"))
+      notifiedTitle(
+        new TypeError("Failed to fetch dynamically imported module: https://x/chunk-A.js")
+      )
     ).toBe("Loading Error");
-    expect(titleFor(new TypeError("error loading dynamically imported module"))).toBe(
+    expect(notifiedTitle(new TypeError("error loading dynamically imported module"))).toBe(
       "Loading Error"
     );
-    expect(titleFor(new TypeError("Importing a module script failed."))).toBe("Loading Error");
-    expect(titleFor(new Error("Loading chunk 12 failed"))).toBe("Loading Error");
+    expect(notifiedTitle(new TypeError("Importing a module script failed."))).toBe("Loading Error");
+    expect(notifiedTitle(new Error("Loading chunk 12 failed"))).toBe("Loading Error");
   });
 
-  it("knows a 3D failure and a network failure", () => {
-    expect(titleFor(new Error("Error creating WebGL context"))).toBe("3D Graphics Error");
-    expect(titleFor(new Error("THREE.GLTFLoader: could not parse"))).toBe("3D Graphics Error");
-    expect(titleFor(new TypeError("Failed to fetch"))).toBe("Network Error");
-    expect(titleFor(new Error("Request timeout"))).toBe("Network Error");
+  it("recognises 3D and network errors", () => {
+    expect(notifiedTitle(new Error("Error creating WebGL context"))).toBe("3D Graphics Error");
+    expect(notifiedTitle(new Error("THREE.GLTFLoader: could not parse"))).toBe("3D Graphics Error");
+    expect(notifiedTitle(new TypeError("Failed to fetch"))).toBe("Network Error");
+    expect(notifiedTitle(new Error("Request timeout"))).toBe("Network Error");
   });
 
-  it("reads an error's name as well as its message", () => {
+  it("matches the error name as well as the message", () => {
     const error = new Error("something");
     error.name = "NetworkError";
 
-    expect(titleFor(error)).toBe("Network Error");
+    expect(notifiedTitle(error)).toBe("Network Error");
   });
 
-  it("takes whatever was thrown: a string, a plain object with a message, or nothing at all", () => {
-    expect(titleFor("network down")).toBe("Network Error");
-    expect(titleFor({ message: "WebGL lost" })).toBe("3D Graphics Error");
-    expect(titleFor({ status: 412, text: "nope" })).toBe("Unexpected Error");
-    expect(titleFor(null)).toBe("Unexpected Error");
-    expect(titleFor(undefined)).toBe("Unexpected Error");
-    expect(titleFor(42)).toBe("Unexpected Error");
+  it("handles strings, plain objects and non-object values", () => {
+    expect(notifiedTitle("network down")).toBe("Network Error");
+    expect(notifiedTitle({ message: "WebGL lost" })).toBe("3D Graphics Error");
+    expect(notifiedTitle({ status: 412, text: "nope" })).toBe("Unexpected Error");
+    expect(notifiedTitle(null)).toBe("Unexpected Error");
+    expect(notifiedTitle(undefined)).toBe("Unexpected Error");
+    expect(notifiedTitle(42)).toBe("Unexpected Error");
   });
 });

@@ -6,8 +6,8 @@ import { ViewEnvironment } from "./view-environment";
 
 export type ViewMode = "gallery" | "catalogue";
 
-const MIN_WIDTH = 1024;
-const MIN_HEIGHT = 700;
+const MIN_GALLERY_WIDTH_PX = 1024;
+const MIN_GALLERY_HEIGHT_PX = 700;
 
 function isViewMode(value: unknown): value is ViewMode {
   return value === "gallery" || value === "catalogue";
@@ -18,56 +18,64 @@ export class ViewModeService {
   private readonly environment = inject(ViewEnvironment);
   private readonly place = inject(PlaceService);
   private readonly router = inject(Router);
-  private broken = false;
-  private visitChoice: ViewMode | null = null;
-  private deviceChoice: ViewMode | null = null;
+  private isGalleryBroken = false;
+  private sessionChoice: ViewMode | null = null;
+  private cachedDeviceDefault: ViewMode | null = null;
 
-  /** The view currently on screen, set by whichever page rendered. */
+  /** View currently on screen; set by the gallery or catalogue component. */
   readonly active = signal<ViewMode>("catalogue");
 
   galleryAvailable(): boolean {
-    return !this.broken && this.environment.hasWebGL();
+    return !this.isGalleryBroken && this.environment.hasWebGL();
   }
 
-  /** A `?view=` request wins and holds for the visit, then the visitor's own choice, then what suits the device. */
+  /**
+   * Picks the view: a `?view=` request (kept for the session), then the stored choice, then the
+   * device default. Falls back to the catalogue when the gallery is unavailable.
+   */
   resolve(requested: string | null | undefined): ViewMode {
-    if (isViewMode(requested)) this.visitChoice = requested;
-    const stored = this.visitChoice ?? this.environment.storedChoice();
-    // Decided once, so resizing the window mid-visit never swaps the view under the visitor.
-    const wanted = isViewMode(stored) ? stored : (this.deviceChoice ??= this.deviceDefault());
-    return wanted === "gallery" && !this.galleryAvailable() ? "catalogue" : wanted;
+    if (isViewMode(requested)) this.sessionChoice = requested;
+    const chosen = this.sessionChoice ?? this.environment.storedChoice();
+    const mode = isViewMode(chosen) ? chosen : this.deviceDefault();
+    return mode === "gallery" && !this.galleryAvailable() ? "catalogue" : mode;
   }
 
   switchTo(mode: ViewMode): Promise<boolean> {
-    this.visitChoice = mode;
+    this.sessionChoice = mode;
     this.environment.storeChoice(mode);
-    return this.show(mode);
+    return this.navigateTo(mode);
   }
 
-  /** The gallery failed on this device: fall back for this visit without overwriting the stored choice. */
+  /** Shows the catalogue for the session after a gallery failure; the stored choice is kept. */
   reportBroken(): Promise<boolean> {
-    this.broken = true;
-    return this.show("catalogue");
+    this.isGalleryBroken = true;
+    return this.navigateTo("catalogue");
   }
 
-  private show(mode: ViewMode): Promise<boolean> {
+  private navigateTo(mode: ViewMode): Promise<boolean> {
     const place = this.place.current();
     const fragment = mode === "catalogue" ? catalogueAnchor(place) : place;
-    const atEntrance = roomOf(place).id === "entrance";
+    const isAtEntrance = roomOf(place).id === "entrance";
     return this.router.navigate(["/"], {
-      fragment: atEntrance ? undefined : fragment,
+      fragment: isAtEntrance ? undefined : fragment,
       onSameUrlNavigation: "reload",
     });
   }
 
   private deviceDefault(): ViewMode {
+    // Computed once, so resizing the window never switches the view.
+    this.cachedDeviceDefault ??= this.isDeviceSuitedForGallery() ? "gallery" : "catalogue";
+    return this.cachedDeviceDefault;
+  }
+
+  private isDeviceSuitedForGallery(): boolean {
     const { width, height } = this.environment.viewport();
-    const suited =
-      width >= MIN_WIDTH &&
-      height >= MIN_HEIGHT &&
+    return (
+      width >= MIN_GALLERY_WIDTH_PX &&
+      height >= MIN_GALLERY_HEIGHT_PX &&
       this.environment.hasFinePointer() &&
       !this.environment.prefersReducedMotion() &&
-      !this.environment.savesData();
-    return suited ? "gallery" : "catalogue";
+      !this.environment.savesData()
+    );
   }
 }

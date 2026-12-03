@@ -1,6 +1,6 @@
 import { ViewEnvironment } from "./view-environment";
 
-/** A browser the specs can shape: by default a capable desktop with nothing stored. */
+/** Test double for ViewEnvironment; defaults to a desktop with WebGL and nothing stored. */
 export class FakeViewEnvironment
   implements
     Pick<
