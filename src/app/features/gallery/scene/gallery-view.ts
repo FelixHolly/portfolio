@@ -9,94 +9,97 @@ export interface SceneWork {
 
 export interface GalleryViewOptions {
   works: readonly SceneWork[];
-  /** Names lettered on the board behind the visitors' book. */
+  /** Company names shown on the board behind the visitors' book. */
   visitors: readonly string[];
-  /** The picture in the first frame of Room I. */
+  /** Image for the first frame in Room I. */
   portrait: string;
-  /** One plaque on Room I's wall per area, lettered with its tools. */
+  /** One wall plaque per skill area in Room I, listing its tools. */
   skills: readonly { area: string; tools: readonly string[] }[];
-  /** The year the last room's window is glazed with, once it is known; null leaves the window in plain glass. */
+  /** Contribution data for the window in Room IV; null keeps the window in plain glass. */
   contributions: Promise<ContributionYear | null>;
-  /** The name lettered on the catalogues by the exit; with none to hand out, the stand is not built. */
+  /** Name printed on the CV stand at the exit; without it the stand is not built. */
   catalogue?: string;
   reducedMotion: boolean;
-  /** False when nothing may play by itself: reduced motion, or a visitor saving data. */
+  /** False when autoplay is not allowed: reduced motion or data saver. */
   films: boolean;
   assets: { dracoPath: string; lionModel: string };
-  /** Called once if the film cannot be played, so the page can withdraw its control. */
+  /** Called once if the film cannot be played, so the page can remove its control. */
   onFilmLost(): void;
-  /** Called once if the scene is still too slow to watch after giving up all the quality it can. */
+  /** Called once if the frame rate stays too low at the lowest quality tier. */
   onSlow(): void;
-  /** Asked when a mouse that rested through a walk is tested again: false once the page has laid a label under it. */
+  /** Asked after a glide whether a resting mouse is still over the scene, not over a label. */
   mouseOnScene(): boolean;
-  /** Called with the stop of the piece the mouse has come to point at, and with null once it points at none. */
+  /** Called with the stop of the exhibit under the mouse, or null when there is none. */
   onPointed(stop: number | null): void;
-  /** Called with the stop of a piece the visitor clicked; the page decides what that does. */
+  /** Called with the stop of a clicked exhibit; the page decides what the click does. */
   onChosen(stop: number): void;
-  /** Called as a room's lamps begin to come on before the visitor: how many, and the seconds from one to the next. */
+  /** Called when a room's lamps start switching on: their count and the delay between them (s). */
   onLampsLit?(lamps: number, stagger: number): void;
 }
 
-/** Where the page's own text sits over the scene, so the camera can frame each piece clear of it. */
+/** Where the HTML overlays sit, so the camera can frame each exhibit clear of them. */
 export interface PageFraming {
-  /** The part of the width a side label covers (0 to 1); 0 when labels lie over the scene. */
+  /** Share of the width covered by a side label (0 to 1); 0 when labels overlay the scene. */
   labelShare: number;
-  /** Top and bottom of the band the entrance text leaves free for the statue, as shares of the height. */
+  /** Band the entrance text leaves free for the statue: top and bottom as shares of the height. */
   statueBand: readonly [top: number, bottom: number];
-  /** How far down the screen the far end of the closing view sits, as a share of the height: in the middle of what the page leaves free. */
+  /** Vertical position of the exit vista's vanishing line, as a share of the height. */
   vistaLine: number;
 }
 
-/** The statue's band until the page has measured its entrance text. */
+/** Default statue band, used until the entrance text has been measured. */
 export const OPEN_BAND: PageFraming["statueBand"] = [0.33, 0.82];
-/** The closing view's far end until the page has measured its header and last label. */
+/** Default vanishing line, used until the header and the last label have been measured. */
 export const MID_LINE = 0.5;
 
-/** What the renderer did for one frame and what it holds, for the page to show beside the scene. */
+/** Render statistics for one frame, shown in the panel of the construction view. */
 export interface SceneReading {
-  /** Milliseconds since the frame before; undefined for a frame drawn after a rest. */
+  /** Milliseconds since the previous frame; undefined for the first frame after a pause. */
   interval?: number;
   calls: number;
   triangles: number;
-  /** False on a device that has given up quality: there the wires are left out. */
+  /** False on a device that has dropped a quality tier, where the wireframe is not drawn. */
   wired: boolean;
   textures: number;
   programs: number;
-  /** The quality tier in use, counted from 1 at the best, and how many there are. */
+  /** Current quality tier, 1 being the best, out of `tiers`. */
   tier: number;
   tiers: number;
-  /** The canvas in device pixels, and how many of them it draws to a CSS pixel. */
+  /** Canvas size in device pixels. */
   width: number;
   height: number;
   pixelRatio: number;
 }
 
-/** What the page needs from the 3D scene; keeps three.js out of the page's own chunk. */
+/** The scene's API for the page. Depending on it alone keeps three.js out of the page's chunk. */
 export interface GalleryView {
   /**
-   * Glide towards a position on the route, measured in stops (2.5 is halfway between stops 2 and 3).
-   * `bound` is the stop a walk the page began is headed for, while that walk lasts.
+   * Moves the camera towards a route position in stops (2.5 is halfway between stops 2 and 3).
+   * `bound` is the target stop of a glide in progress, if there is one.
    */
   setProgress(progress: number, bound?: number): void;
   jumpTo(progress: number): void;
   /** Mouse position in -1..1 on both axes, for the look-around offset. */
   setPointer(x: number, y: number): void;
-  /** The mouse over the bare scene, in -1..1 across and down the canvas: the piece there, if any, is reported and lit. */
+  /** Mouse position over the visible scene in -1..1; an exhibit under it is lit and reported. */
   pointAt(x: number, y: number): void;
-  /** The mouse has left the bare scene, for the page's own text or for good. */
+  /** The mouse has left the visible scene. */
   pointAway(): void;
-  /** A click on the bare scene at that place; a piece there is reported as chosen. */
+  /** A click on the visible scene; an exhibit at that position is reported as chosen. */
   click(x: number, y: number): void;
-  /** Call when the canvas changes size or the page's text moves. */
+  /** Call when the canvas size or the page framing changes. */
   resize(framing: PageFraming): void;
   setPaused(paused: boolean): void;
-  /** Holds or releases the film in a work's frame; the scene alone decides when a released film plays. */
+  /** Holds or releases the film in its frame; a released film plays when the scene allows it. */
   setFilmHeld(held: boolean): void;
-  /** Sends the envelope on the writing desk into the letterbox, once the visitor's letter has gone. */
+  /** Plays the envelope animation from the writing desk into the letterbox. */
   post(): void;
-  /** Shows how the scene is built and tells `report` of every frame drawn; null puts the scene back as it was. */
+  /** Turns the wireframe view on and reports every rendered frame; null turns it off. */
   showConstruction(report: ((reading: SceneReading) => void) | null): void;
   dispose(): void;
 }
 
-export type GallerySceneFactory = (canvas: HTMLCanvasElement, options: GalleryViewOptions) => Promise<GalleryView>;
+export type GallerySceneFactory = (
+  canvas: HTMLCanvasElement,
+  options: GalleryViewOptions
+) => Promise<GalleryView>;

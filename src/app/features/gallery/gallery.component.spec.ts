@@ -315,7 +315,7 @@ describe("GalleryComponent", () => {
     it("shows the entrance text until the visitor walks on", () => {
       expect(element.querySelector(".stop--entrance")?.classList.contains("stop--left")).toBeFalse();
 
-      fixture.componentInstance.setOff.set(true);
+      fixture.componentInstance.hasLeftEntrance.set(true);
       fixture.detectChanges();
 
       expect(element.querySelector(".stop--entrance")?.classList.contains("stop--left")).toBeTrue();
@@ -333,7 +333,7 @@ describe("GalleryComponent", () => {
     it("offers the arrow keys in its hint in a part a touch screen can drop", () => {
       const hint = element.querySelector(".hint")!;
 
-      expect(hint.textContent).toBe("Scroll, or use the arrow keys, to walk through");
+      expect(hint.textContent?.trim()).toBe("Scroll, or use the arrow keys, to walk through");
       expect(hint.querySelector(".keys")?.textContent).toBe(", or use the arrow keys,");
     });
 
@@ -498,7 +498,7 @@ describe("GalleryComponent", () => {
 
     it("is told which stop a walk the page began is bound for, at every stop passed on the way, until the walk gets there", async () => {
       await open();
-      const letterStop = fixture.componentInstance.letter;
+      const letterStop = fixture.componentInstance.letterIndex;
 
       element.querySelector<HTMLButtonElement>(".to-letter")!.click();
       arriveAt(3);
@@ -510,7 +510,7 @@ describe("GalleryComponent", () => {
 
     it("is moved by every step of a walk, from the position the step set and not from what the window reports", async () => {
       await open();
-      const letterStop = fixture.componentInstance.letter;
+      const letterStop = fixture.componentInstance.letterIndex;
       scrollY = spyOnProperty(window, "scrollY").and.returnValue(0);
       element.querySelector<HTMLButtonElement>(".to-letter")!.click();
       scene.setProgress.calls.reset();
@@ -541,7 +541,7 @@ describe("GalleryComponent", () => {
 
     it("is not moved by the browser's own reports while a walk is under way: they can name a step already left behind", async () => {
       await open();
-      const letterStop = fixture.componentInstance.letter;
+      const letterStop = fixture.componentInstance.letterIndex;
       element.querySelector<HTMLButtonElement>(".to-letter")!.click();
       glide.step(centreOf(5));
       scene.setProgress.calls.reset();
@@ -1768,7 +1768,7 @@ describe("GalleryComponent", () => {
       });
 
       it("on a jump across the rooms holds every label from the start, and titles only the room the jump ends in", async () => {
-        const letterStop = fixture.componentInstance.letter;
+        const letterStop = fixture.componentInstance.letterIndex;
         element.querySelector<HTMLButtonElement>(".to-letter")!.click();
         fixture.detectChanges();
         const letter = element.querySelector<HTMLElement>(`[data-stop="${letterStop}"] [data-label]`)!;
@@ -1820,7 +1820,7 @@ describe("GalleryComponent", () => {
       });
 
       it("does not take the end of one step for the end of the walk: Chrome reports every step of a glide as a scroll that ended", () => {
-        const letterStop = fixture.componentInstance.letter;
+        const letterStop = fixture.componentInstance.letterIndex;
         element.querySelector<HTMLButtonElement>(".to-letter")!.click();
         arriveAt(4);
 
@@ -1834,7 +1834,7 @@ describe("GalleryComponent", () => {
       });
 
       it("ends the walk when its glide arrives, without the browser saying so and even short of the stop on a page too short for it", async () => {
-        const letterStop = fixture.componentInstance.letter;
+        const letterStop = fixture.componentInstance.letterIndex;
         element.querySelector<HTMLButtonElement>(".to-letter")!.click();
         stride(letterStop - 1, 0.3);
         expect(labelsShowing()).toBe(0);
@@ -1856,7 +1856,7 @@ describe("GalleryComponent", () => {
 
       await open();
 
-      expect(fixture.componentInstance.activeIndex()).toBe(fixture.componentInstance.letter - 1);
+      expect(fixture.componentInstance.activeIndex()).toBe(fixture.componentInstance.letterIndex - 1);
       expect(shown()).toBeFalse();
       expect(card().textContent?.trim()).toBe("");
       expect(labelsShowing()).toBe(1);
@@ -1882,7 +1882,7 @@ describe("GalleryComponent", () => {
         element.querySelector<HTMLButtonElement>(".to-letter")!.click();
         fixture.detectChanges();
         expect(labelsShowing()).toBe(1);
-        arriveAt(fixture.componentInstance.letter);
+        arriveAt(fixture.componentInstance.letterIndex);
         wait(2000);
 
         expect(shown()).toBeFalse();
@@ -2406,13 +2406,13 @@ describe("GalleryComponent", () => {
 
         it("stands clear of the notice about a slow device, which lies along the same foot of the screen", async () => {
           await tourTo(1);
-          fixture.componentInstance.slow.set(true);
+          fixture.componentInstance.isSlow.set(true);
           fixture.detectChanges();
 
           expect(bar()!.classList.contains("raised")).toBeTrue();
           expect(bar()!.getBoundingClientRect().bottom).toBeLessThanOrEqual(element.querySelector(".notice")!.getBoundingClientRect().top);
 
-          fixture.componentInstance.slow.set(false);
+          fixture.componentInstance.isSlow.set(false);
           fixture.detectChanges();
           expect(bar()!.classList.contains("raised")).toBeFalse();
         });
@@ -2627,7 +2627,7 @@ describe("GalleryComponent", () => {
           await tourTo(2);
           const lightbox = fixture.debugElement.query(By.directive(LightboxComponent)).componentInstance as LightboxComponent;
 
-          fixture.componentInstance.closerLook(WORKS[0]);
+          fixture.componentInstance.openLightbox(WORKS[0]);
           fixture.detectChanges();
           document.body.dispatchEvent(new WheelEvent("wheel", { bubbles: true }));
           main().dispatchEvent(new Event("touchmove", { bubbles: true }));
@@ -2705,10 +2705,10 @@ describe("GalleryComponent", () => {
       it("is the last stop of the route, after the letter and in its room", () => {
         const stops = fixture.componentInstance.stops;
 
-        expect(fixture.componentInstance.last).toBe(10);
+        expect(fixture.componentInstance.lastIndex).toBe(10);
         expect(stops[10].kind).toBe("exit");
         expect(stops[10].room).toBe(stops[9].room);
-        expect(fixture.componentInstance.letter).toBe(9);
+        expect(fixture.componentInstance.letterIndex).toBe(9);
       });
 
       it("keeps its label short: a heading, one sentence, the CV, two links elsewhere, the way back and the look behind the wall", () => {
@@ -2892,7 +2892,7 @@ describe("GalleryComponent", () => {
       it("hands nothing over while a closer look is open over the page", async () => {
         arriveAt(10);
         const clicks = followed();
-        fixture.componentInstance.closerLook(WORKS[0]);
+        fixture.componentInstance.openLightbox(WORKS[0]);
         fixture.detectChanges();
         await fixture.whenStable();
 
@@ -3046,8 +3046,8 @@ describe("GalleryComponent", () => {
 
       options?.onLampsLit?.(5, 0.22);
       (fixture.debugElement.query(By.directive(LetterComponent)).componentInstance as LetterComponent).posted.emit();
-      fixture.componentInstance.closerLook(WORKS[0]);
-      fixture.componentInstance.lookedCloser();
+      fixture.componentInstance.openLightbox(WORKS[0]);
+      fixture.componentInstance.onLightboxClosed();
 
       expect(lampsLit.calls.allArgs()).toEqual([[5, 0.22]]);
       expect(posted).toHaveBeenCalledTimes(1);
@@ -3062,7 +3062,7 @@ describe("GalleryComponent", () => {
     const headerSwitch = () => element.querySelector<HTMLButtonElement>(".hud app-behind-switch button")!;
     const panel = () => element.querySelector<HTMLElement>("app-behind-panel");
     const pressed = () => switches().map((button) => button.getAttribute("aria-pressed"));
-    const on = () => fixture.componentInstance.behind();
+    const on = () => fixture.componentInstance.isConstructionView();
     /** What the scene was last told: the function it reports its frames to, or null. */
     const told = () => show.calls.mostRecent().args[0];
     let show: jasmine.Spy<GalleryView["showConstruction"]>;
