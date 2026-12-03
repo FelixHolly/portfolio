@@ -1,24 +1,28 @@
 import { SceneWork } from "./gallery-view";
 
-/** Stops before the first work: entrance, portrait, skills and the overview of the works. */
+/** Index of the first work's stop, after the entrance, portrait, skills and works overview. */
 export const FIRST_WORK_STOP = 4;
-/** How far from its stop, in stops, a film keeps playing. */
+/** Distance from its stop, in stops, within which a film keeps playing. */
 export const FILM_REACH = 0.25;
 
 export interface FilmPlacement {
-  /** The work's place in the hanging order, which is also its slot's. */
+  /** Index of the work in the works list, which is also the index of its slot. */
   work: number;
   stop: number;
   src: string;
 }
 
-/** One film at a time keeps a single decoder running: the first work that has one gets it. */
-export function filmPlacement(works: readonly SceneWork[], allowed: boolean): FilmPlacement | undefined {
-  const work = allowed ? works.findIndex((candidate) => !!candidate.film) : -1;
+/** Places the film of the first work that has one. Only one is placed, so one decoder runs. */
+export function filmPlacement(
+  works: readonly SceneWork[],
+  allowed: boolean
+): FilmPlacement | undefined {
+  if (!allowed) return undefined;
+  const work = works.findIndex((candidate) => !!candidate.film);
   const src = works[work]?.film;
   return src ? { work, stop: FIRST_WORK_STOP + work, src } : undefined;
 }
 
-export function filmShouldPlay(progress: number, stop: number, held: boolean): boolean {
-  return !held && Math.abs(progress - stop) <= FILM_REACH;
+export function filmShouldPlay(progress: number, stop: number, isHeld: boolean): boolean {
+  return !isHeld && Math.abs(progress - stop) <= FILM_REACH;
 }

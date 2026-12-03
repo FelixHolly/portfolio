@@ -1,10 +1,26 @@
-import { AdditiveBlending, Box3, BoxGeometry, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, Object3D, PlaneGeometry, ShaderMaterial, Vector3 } from "three";
+import {
+  AdditiveBlending,
+  Box3,
+  BoxGeometry,
+  Group,
+  Mesh,
+  MeshBasicMaterial,
+  MeshLambertMaterial,
+  Object3D,
+  PlaneGeometry,
+  ShaderMaterial,
+  Vector3,
+} from "three";
 import { createPalette, Palette } from "./building";
 import { framedPicture, pictureLight } from "./exhibits";
 import { FrameSlot, HANG_Z, pieceSlots, portraitSlot } from "./layout";
 
 const COMMISSION = pieceSlots([
-  { slug: "a", kind: "commission", images: [1, 2, 3].map((n) => ({ src: `a${n}`, portrait: false })) },
+  {
+    slug: "a",
+    kind: "commission",
+    images: [1, 2, 3].map((n) => ({ src: `a${n}`, portrait: false })),
+  },
   { slug: "b", kind: "study", images: [{ src: "b1", portrait: true }] },
 ]);
 const [MAIN, COMPANION] = COMMISSION[0].frames;
@@ -37,8 +53,12 @@ describe("framedPicture", () => {
     palette = createPalette();
   });
 
-  it("frames a large gilded picture, a small one and a study, each with its own mouldings", () => {
-    const sizes = (slot: FrameSlot, bar: number) => [bars(slot)[bar].width, bars(slot)[bar].height, bars(slot)[bar].depth];
+  it("sizes the mouldings by frame type: large gilded, small gilded and plain", () => {
+    const sizes = (slot: FrameSlot, bar: number) => [
+      bars(slot)[bar].width,
+      bars(slot)[bar].height,
+      bars(slot)[bar].depth,
+    ];
     const expected: [FrameSlot, number, number[]][] = [
       [MAIN, 0, [2.82, 0.09, 0.07]],
       [MAIN, 2, [0.09, 1.74, 0.07]],
@@ -47,11 +67,13 @@ describe("framedPicture", () => {
     ];
 
     for (const [slot, bar, size] of expected) {
-      sizes(slot, bar).forEach((value, axis) => expect(value).withContext(`${slot.src} bar ${bar}`).toBeCloseTo(size[axis], 6));
+      sizes(slot, bar).forEach((value, axis) =>
+        expect(value).withContext(`${slot.src} bar ${bar}`).toBeCloseTo(size[axis], 6)
+      );
     }
   });
 
-  it("hangs it at its slot, a mat behind the picture, with no lamp of its own", () => {
+  it("positions the group at its slot with the mat behind the picture and no lamp", () => {
     const { group, picture } = framedPicture(MAIN, palette, plain);
     const mat = group.children[4] as Mesh<PlaneGeometry>;
 
@@ -69,8 +91,14 @@ describe("pictureLight", () => {
   let palette: Palette;
   const plain = new MeshLambertMaterial();
 
-  /** A frame with its lamp on, as the scene hangs it. */
-  function lit(slot: FrameSlot): { frame: Group; light: Group; picture: Mesh; mat: Mesh; frameBox: Box3 } {
+  /** Builds a framed picture with its picture light attached, as the scene does. */
+  function framedWithLight(slot: FrameSlot): {
+    frame: Group;
+    light: Group;
+    picture: Mesh;
+    mat: Mesh;
+    frameBox: Box3;
+  } {
     const { group, picture } = framedPicture(slot, palette, plain);
     const frameBox = box(group);
     const light = pictureLight(slot, palette);
@@ -79,77 +107,107 @@ describe("pictureLight", () => {
     return { frame: group, light, picture, mat: group.children[4] as Mesh, frameBox };
   }
 
-  const wash = (light: Group) => light.getObjectByName("wash") as Mesh<PlaneGeometry, ShaderMaterial>;
+  const wash = (light: Group) =>
+    light.getObjectByName("wash") as Mesh<PlaneGeometry, ShaderMaterial>;
   const brass = (light: Group) => meshes(light).filter((mesh) => mesh.material === palette.gold);
   /** The hood is the longest brass part. */
   const hood = (light: Group) =>
-    brass(light).reduce((longest, mesh) => (box(mesh).getSize(new Vector3()).x > box(longest).getSize(new Vector3()).x ? mesh : longest));
+    brass(light).reduce((longest, mesh) =>
+      box(mesh).getSize(new Vector3()).x > box(longest).getSize(new Vector3()).x ? mesh : longest
+    );
 
   beforeEach(() => {
     palette = createPalette();
   });
 
-  it("arches over the frame: its hood above the top moulding, out in front of the picture and centred on it", () => {
+  it("places the hood above the top moulding, in front of the picture and centred on it", () => {
     for (const slot of [MAIN, COMPANION, PORTRAIT]) {
-      const { light, frameBox } = lit(slot);
+      const { light, frameBox } = framedWithLight(slot);
       const over = box(hood(light));
 
-      expect(over.min.y).withContext(slot.src).toBeGreaterThan(frameBox.max.y + 0.05);
-      expect(over.max.y).withContext(slot.src).toBeLessThan(frameBox.max.y + 0.2);
-      expect(over.min.z).withContext(slot.src).toBeGreaterThan(frameBox.max.z + 0.05);
+      expect(over.min.y)
+        .withContext(slot.src)
+        .toBeGreaterThan(frameBox.max.y + 0.05);
+      expect(over.max.y)
+        .withContext(slot.src)
+        .toBeLessThan(frameBox.max.y + 0.2);
+      expect(over.min.z)
+        .withContext(slot.src)
+        .toBeGreaterThan(frameBox.max.z + 0.05);
       expect(over.getCenter(new Vector3()).x).withContext(slot.src).toBeCloseTo(slot.x, 4);
-      expect(Math.min(...brass(light).map((mesh) => box(mesh).min.y))).withContext(slot.src).toBeLessThan(frameBox.max.y);
+      expect(Math.min(...brass(light).map((mesh) => box(mesh).min.y)))
+        .withContext(slot.src)
+        .toBeLessThan(frameBox.max.y);
     }
   });
 
-  it("is slim, and sized to its frame: under half as long, and never longer than a real one is made", () => {
-    const length = (slot: FrameSlot) => box(hood(lit(slot).light)).getSize(new Vector3());
-    const width = (slot: FrameSlot) => lit(slot).frameBox.getSize(new Vector3()).x;
+  it("sizes the hood between a third and half the frame width, at most 1.25 m long", () => {
+    const length = (slot: FrameSlot) =>
+      box(hood(framedWithLight(slot).light)).getSize(new Vector3());
+    const width = (slot: FrameSlot) => framedWithLight(slot).frameBox.getSize(new Vector3()).x;
 
     for (const slot of [MAIN, COMPANION, PORTRAIT]) {
-      expect(length(slot).x).withContext(slot.src).toBeLessThan(width(slot) / 2);
-      expect(length(slot).x).withContext(slot.src).toBeGreaterThan(width(slot) / 3);
+      expect(length(slot).x)
+        .withContext(slot.src)
+        .toBeLessThan(width(slot) / 2);
+      expect(length(slot).x)
+        .withContext(slot.src)
+        .toBeGreaterThan(width(slot) / 3);
       expect(length(slot).y).withContext(slot.src).toBeLessThan(0.08);
     }
     expect(length(MAIN).x).toBeGreaterThan(length(PORTRAIT).x * 1.8);
     expect(length(MAIN).x).toBeLessThanOrEqual(1.25);
   });
 
-  it("carries a long hood on two arms and a short one on one", () => {
-    const arms = (slot: FrameSlot) => meshes(lit(slot).light).filter((mesh) => mesh.geometry.type === "TubeGeometry").length;
+  it("mounts a long hood on two arms and a short one on one", () => {
+    const arms = (slot: FrameSlot) =>
+      meshes(framedWithLight(slot).light).filter((mesh) => mesh.geometry.type === "TubeGeometry")
+        .length;
 
     expect(arms(MAIN)).toBe(2);
     expect(arms(COMPANION)).toBe(1);
     expect(arms(PORTRAIT)).toBe(1);
   });
 
-  it("glows under its hood without tone mapping, so it reads as the brightest thing by the frame", () => {
-    const glowing = meshes(lit(PORTRAIT).light).filter((mesh) => mesh.material instanceof MeshBasicMaterial);
+  it("renders the lining and the tube without tone mapping", () => {
+    const glowing = meshes(framedWithLight(PORTRAIT).light).filter(
+      (mesh) => mesh.material instanceof MeshBasicMaterial
+    );
 
     expect(glowing.length).toBe(2);
     for (const mesh of glowing) expect((mesh.material as MeshBasicMaterial).toneMapped).toBeFalse();
   });
 
-  it("paints its light on the mat alone: a glow as large as the mat, lying between the mat and the picture", () => {
+  it("places a mat-sized additive glow between the mat and the picture", () => {
     for (const slot of [MAIN, PORTRAIT]) {
-      const { light, mat, picture } = lit(slot);
+      const { light, mat, picture } = framedWithLight(slot);
       const painted = wash(light);
       const depth = (mesh: Mesh) => mesh.getWorldPosition(new Vector3()).z;
 
       expect(painted.material.blending).toBe(AdditiveBlending);
       expect(painted.material.depthWrite).toBeFalse();
-      expect(painted.geometry.parameters).toEqual(jasmine.objectContaining((mat.geometry as PlaneGeometry).parameters));
-      expect(depth(painted)).withContext(slot.src).toBeGreaterThan(depth(mat) + 0.002);
-      expect(depth(painted)).withContext(slot.src).toBeLessThan(depth(picture) - 0.002);
+      expect(painted.geometry.parameters).toEqual(
+        jasmine.objectContaining((mat.geometry as PlaneGeometry).parameters)
+      );
+      expect(depth(painted))
+        .withContext(slot.src)
+        .toBeGreaterThan(depth(mat) + 0.002);
+      expect(depth(painted))
+        .withContext(slot.src)
+        .toBeLessThan(depth(picture) - 0.002);
     }
   });
 
-  it("makes that light strongest under the lamp, gone before the foot of the mat and faint at its top corners", () => {
-    const uv = wash(lit(MAIN).light).geometry.getAttribute("uv");
-    const position = wash(lit(MAIN).light).geometry.getAttribute("position");
-    /** The glow shader's own falloff: 1 at the middle of the unit square, 0 at half a unit from it. */
-    const level = (index: number) => Math.pow(1 - Math.min(Math.hypot(uv.getX(index) - 0.5, uv.getY(index) - 0.5) * 2, 1), 2);
-    const corners = Array.from({ length: position.count }, (_, index) => ({ top: position.getY(index) > 0, level: level(index) }));
+  it("peaks the glow under the lamp, fades it before the bottom, keeps top corners faint", () => {
+    const uv = wash(framedWithLight(MAIN).light).geometry.getAttribute("uv");
+    const position = wash(framedWithLight(MAIN).light).geometry.getAttribute("position");
+    /** Falloff of the glow shader: 1 at the UV centre, 0 at a distance of 0.5 from it. */
+    const level = (index: number) =>
+      Math.pow(1 - Math.min(Math.hypot(uv.getX(index) - 0.5, uv.getY(index) - 0.5) * 2, 1), 2);
+    const corners = Array.from({ length: position.count }, (_, index) => ({
+      top: position.getY(index) > 0,
+      level: level(index),
+    }));
     const topMiddle = Math.pow(1 - Math.abs((uv.getY(0) + uv.getY(1)) / 2 - 0.5) * 2, 2);
 
     expect(topMiddle).toBeCloseTo(1, 6);
@@ -160,8 +218,8 @@ describe("pictureLight", () => {
     for (const corner of corners.filter((entry) => !entry.top)) expect(corner.level).toBe(0);
   });
 
-  it("adds no real light and stays a small thing to draw", () => {
-    const { light } = lit(MAIN);
+  it("adds no light objects and stays under 500 triangles", () => {
+    const { light } = framedWithLight(MAIN);
     let lights = 0;
     light.traverse((child) => {
       if ((child as Object3D & { isLight?: boolean }).isLight) lights += 1;
