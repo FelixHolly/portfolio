@@ -19,7 +19,6 @@ import {
   WALL_THICKNESS,
 } from "./layout";
 
-/** A pickable object: the box a ray is tested against, and the stop it belongs to. */
 export interface PieceTarget {
   stop: number;
   box: Box3;
@@ -42,15 +41,12 @@ export interface WallRect {
 
 /** Margin that mat and moulding add around a picture. */
 const FRAME_MARGIN = 0.18;
-/** Depth of a wall target's box, out from the wall. */
 const WALL_TARGET_DEPTH = 0.1;
 /** Semi-axes of the statue's ellipsoid: along the hall, across it, and vertical with the base. */
 const STATUE = { along: 0.95, across: 0.8, tall: 1.5 } as const;
-/** Lectern with its book. */
+/** Furniture boxes include what stands on them: the book, the desk's objects, the upright copy. */
 const LECTERN_BOX = { half: 0.42, height: 1.36 } as const;
-/** Desk with the objects on it. */
 const DESK_BOX = { halfWidth: 0.8, halfDepth: 0.45, height: 1.25 } as const;
-/** Catalogue stand, including the upright copy. */
 const STAND_BOX = { halfDepth: 0.26, height: 1.22 } as const;
 
 function wallBox({ x, y, width, height }: WallRect, margin = 0): Box3 {
@@ -73,7 +69,7 @@ function floorBox(
   );
 }
 
-/** Every pickable piece with its stop. `nameBoard` is the visitors' board, when names are shown. */
+/** Every pickable piece and its stop; `nameBoard` is passed only when names are shown. */
 export function pieceTargets(
   slots: readonly PieceSlot[],
   nameBoard?: WallRect,
@@ -176,7 +172,6 @@ export function stopHit(
   return walls.some((wall) => distanceToBox(ray, wall) < nearest) ? null : stop;
 }
 
-/** Time for a highlight to fade fully in or out. */
 const HIGHLIGHT_FADE_S = 0.15;
 
 /** Highlight level per stop, 0 to 1. Only the pointed stop rises; the others fade out. */

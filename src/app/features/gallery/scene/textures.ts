@@ -40,7 +40,6 @@ export function inscriptionTexture(inscription: Inscription): CanvasTexture {
   return texture;
 }
 
-/** Dark board texture `width` pixels wide with a thin gold border; `draw` adds the lettering. */
 function boardTexture(width: number, aspect: number, draw: DrawCallback): CanvasTexture {
   const canvas = document.createElement("canvas");
   canvas.width = width;
@@ -246,7 +245,6 @@ export function seededRandom(seed: number): () => number {
   };
 }
 
-/** Repeating sRGB canvas texture of the given size, drawn by `draw`. */
 function tilingTexture(width: number, height: number, draw: DrawCallback): CanvasTexture {
   const canvas = document.createElement("canvas");
   canvas.width = width;
@@ -350,7 +348,6 @@ export function lampshadeTexture(): CanvasTexture {
   });
 }
 
-/** A sheet of paper with nine lines of scribbled handwriting. */
 export function writtenPageTexture(): CanvasTexture {
   const canvas = document.createElement("canvas");
   canvas.width = 256;

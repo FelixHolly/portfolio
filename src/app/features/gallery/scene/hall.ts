@@ -27,7 +27,6 @@ import {
 const HALL: Round = { x: ROTUNDA.x, radius: ROTUNDA.radius };
 /** Projection of the flat portal casing from the curved wall; enough to clear it at both jambs. */
 const PORTAL_PROUD = 0.2;
-/** Number of facets in the wall section above the door. */
 const OVER_DOOR_FACETS = 4;
 const SKIRTING: readonly ProfilePoint[] = [
   [0.05, 0],

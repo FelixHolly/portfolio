@@ -20,7 +20,6 @@ export interface GalleryViewOptions {
   /** Name printed on the CV stand at the exit; without it the stand is not built. */
   catalogue?: string;
   reducedMotion: boolean;
-  /** False when autoplay is not allowed: reduced motion or data saver. */
   autoplayFilms: boolean;
   assets: { dracoPath: string; lionModel: string };
   /** Called once if the film cannot be played, so the page can remove its control. */
@@ -29,9 +28,7 @@ export interface GalleryViewOptions {
   onSlow(): void;
   /** Asked after a glide whether a resting mouse is still over the scene, not over a label. */
   isMouseOverScene(): boolean;
-  /** Called with the stop of the exhibit under the mouse, or null when there is none. */
   onHover(stop: number | null): void;
-  /** Called with the stop of a clicked exhibit; the page decides what the click does. */
   onSelect(stop: number): void;
   /** Called when a room's lamps start switching on: their count and the delay between them (s). */
   onLampsLit?(lampCount: number, staggerS: number): void;
