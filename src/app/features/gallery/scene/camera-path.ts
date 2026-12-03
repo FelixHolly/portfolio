@@ -53,7 +53,6 @@ export function fitLens(camera: PerspectiveCamera, { zoom, across, up }: Lens): 
   }
 }
 
-/** Viewport aspect ratio, plus where the component's text sits over the scene. */
 export interface Framing extends PageFraming {
   aspect: number;
 }
@@ -67,9 +66,7 @@ const LOOK_AHEAD = { distance: 4, weight: 0.8, fullWeightStride: 8, drop: 0.05 }
 const MAX_WIDTH_FILL = 0.84;
 /** Largest share of the viewport height that a tall hanging, such as Room I's, may fill. */
 const MAX_HEIGHT_FILL = 0.72;
-/** Farthest the camera stands from the hanging wall. */
 const MAX_WALL_DISTANCE = 6.9;
-/** Arc-length samples between neighbouring points of the route. */
 const SAMPLES_PER_POINT = 24;
 /** Camera position for the works overview, just inside the door into Room II. */
 const OVERVIEW = { x: 19.4, z: 3 } as const;
@@ -88,13 +85,12 @@ const SKILL_VIEW = { rise: 0.1, margin: 0.06, aside: 0.2, nearest: 3.4 } as cons
  * for the look-around, and nearest camera distance.
  */
 const PORTRAIT_VIEW = { surround: 0.15, rise: 0.17, aside: 0.2, nearest: 2.8 } as const;
-/** Lectern: aim height, width to fit, and nearest camera distance. */
+/** Lectern and desk: aim height, width to fit, and nearest camera distance. */
 const LECTERN_VIEW = { y: 1.3, span: 3, nearest: 4.2 } as const;
-/** Desk: aim height, width to fit, and nearest camera distance. */
 const DESK_VIEW = { y: 1.25, span: 3.4, nearest: 4.4 } as const;
 /**
  * Closing view: largest height share for the nearest doorway, margin beside the stand, zoom range,
- * and look distance. A shifted lens keeps doorways square where a camera turn would skew them.
+ * and look distance.
  */
 const VISTA = { doorFill: 0.7, aside: 0.2, shortest: 0.85, longest: 1.5, ahead: 6 } as const;
 

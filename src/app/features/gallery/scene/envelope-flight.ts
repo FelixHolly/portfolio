@@ -49,7 +49,7 @@ export class EnvelopeFlight {
     }
   }
 
-  /** Moves the envelope along its flight. Returns true while it is still moving. */
+  /** Returns true while the envelope is still moving. */
   update(now: number): boolean {
     if (this.flightStart === null) return false;
     const t = Math.min((now - this.flightStart) / FLIGHT_MS, 1);

@@ -31,7 +31,6 @@ import {
 } from "./layout";
 import { Point } from "./stonework";
 
-/** Daylight color: pale, slightly cooler than the lamps. */
 const DAYLIGHT_COLOR = 0xe4e7ee;
 
 const WASH_VERTEX = /* glsl */ `
@@ -67,7 +66,6 @@ const WASH_FRAGMENT = /* glsl */ `
   }
 `;
 
-/** Distance of painted light from the surface it lies on. */
 const SURFACE_OFFSET = 0.005;
 /**
  * Peak strength of light from above: on the walls, on the floor under laylights, through doors,
@@ -80,7 +78,6 @@ const POOL_SPREAD = 1.3;
 const DOOR_POOL = { before: 3.4, past: 1, half: 1.24 } as const;
 /** Light in front of the end window: depth into the room, and half width. */
 const WINDOW_POOL = { reach: 3.6, half: END_WINDOW.width } as const;
-/** Half size of the square pool under the dome's oculus. */
 const DOME_POOL_HALF_SIZE = 3;
 
 /** Collects patches of painted light; `a`-`b` and `d`-`c` are a patch's two long edges. */
@@ -262,7 +259,7 @@ const SHAFT_VERTEX = /* glsl */ `
   }
 `;
 
-/** Formats a number as a GLSL float literal with three decimals, for interpolation into shaders. */
+/** `toFixed` always writes a decimal point, which a GLSL float literal requires. */
 export const glslFloat = (value: number) => value.toFixed(3);
 
 // Analytic in-scattering: intersects the view ray with the cone and integrates 1 - r^2 / R^2

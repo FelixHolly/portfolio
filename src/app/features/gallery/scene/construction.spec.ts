@@ -59,7 +59,6 @@ describe("WireframeOverlay", () => {
     });
     return found;
   };
-  /** Snapshot of every scene and renderer setting a draw could change. */
   const snapshot = () => ({
     objects: (() => {
       const found: unknown[] = [];

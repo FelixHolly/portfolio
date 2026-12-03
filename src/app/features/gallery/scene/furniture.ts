@@ -22,7 +22,7 @@ import { boxMesh, Palette } from "./building";
 import { DESK, HANG_Z, LECTERN, LETTERBOX, STAND } from "./layout";
 import { lampshadeTexture } from "./textures";
 
-/** Height of the writing desk's top surface; `post.ts` rests the envelope on it. */
+/** Height of the writing desk's top surface; `envelope-flight.ts` rests the envelope on it. */
 export const DESK_TOP = 0.795;
 
 type Axis = "x" | "y" | "z";
@@ -75,7 +75,6 @@ function board(
   return mesh;
 }
 
-/** A walnut board with its grain along `axis`. */
 function plank(
   width: number,
   height: number,
@@ -115,7 +114,6 @@ function taperedLeg(top: number, foot: number, height: number, material: Materia
   return new Mesh(geometry, material);
 }
 
-/** A grained walnut leg of `height` standing on a gilt shoe of `shoeHeight`, both at `x`, `z`. */
 function legOnShoe(
   palette: Palette,
   x: number,
@@ -261,7 +259,6 @@ function buildLecternColumn(palette: Palette): Mesh {
   return column;
 }
 
-/** The sloped reading top with the open book on it. */
 function buildLecternTop(palette: Palette): Group {
   const top = new Group();
   top.position.y = 1.08;
@@ -337,7 +334,6 @@ const INKWELL: Profile = [
   [0.0001, 0.067],
 ];
 
-/** The desk top, a leather blotter on it, and the blotter's gilt rules. */
 function buildDeskTop(palette: Palette): Mesh[] {
   const topY = DESK_TOP - DESK_TOP_THICKNESS / 2;
   const top = plank(1.5, DESK_TOP_THICKNESS, 0.78, 0, topY, 0, palette, "x", 0.012, 2);
@@ -360,7 +356,6 @@ function buildDeskTop(palette: Palette): Mesh[] {
   return parts;
 }
 
-/** The four aprons under the top, between the legs. */
 function buildDeskAprons(palette: Palette): Mesh[] {
   const { height, thickness } = DESK_APRON;
   const { x, z, size } = DESK_LEG;
@@ -376,7 +371,6 @@ function buildDeskAprons(palette: Palette): Mesh[] {
   return parts;
 }
 
-/** The four legs, each with a block under the top, a collar below it and a gilt shoe. */
 function buildDeskLegs(palette: Palette): Mesh[] {
   const { size, foot, block, shoeHeight } = DESK_LEG;
   const legHeight = DESK_UNDERSIDE - block - shoeHeight;
@@ -396,7 +390,6 @@ function buildDeskLegs(palette: Palette): Mesh[] {
   return parts;
 }
 
-/** The drawer front in the front apron, with its gilt pull. */
 function buildDeskDrawer(palette: Palette): Mesh[] {
   const front = DESK_LEG.z + DESK_APRON_OFFSET + DESK_APRON.thickness / 2;
   const pull = latheMesh(DRAWER_PULL, 10, palette.gold);
@@ -411,7 +404,6 @@ function buildDeskDrawer(palette: Palette): Mesh[] {
   ];
 }
 
-/** Two sheets of paper on the blotter, the second one written on. */
 function buildDeskSheets(palette: Palette): Mesh[] {
   const sheets: [x: number, z: number, turn: number, material: Material][] = [
     [-0.05, 0.08, 0.12, palette.paper],
@@ -426,7 +418,6 @@ function buildDeskSheets(palette: Palette): Mesh[] {
   });
 }
 
-/** Inkwell, pen and reading lamp on the desk top. */
 function buildDeskItems(palette: Palette): Object3D[] {
   const inkwell = latheMesh(INKWELL, 12, palette.gold);
   inkwell.position.set(0.52, DESK_TOP, -0.22);
@@ -566,7 +557,6 @@ const STACK: readonly (readonly [x: number, z: number, turn: number])[] = [
   [0.003, 0.005, -0.11],
 ];
 
-/** The small table: contact shadow, top, aprons and four legs on gilt shoes. */
 function buildStandTable(palette: Palette): Mesh[] {
   const { depth, height, top, leg, foot, inset, apron, shoeHeight } = STAND_TABLE;
   const width = STAND.half * 2;
@@ -601,7 +591,6 @@ function buildCatalogueStack(palette: Palette): Mesh[] {
   });
 }
 
-/** One catalogue propped up on a brass rest. */
 function buildProppedCatalogue(palette: Palette): Group {
   const { width, height, thick } = CATALOGUE;
   const rest = new Group();
@@ -657,7 +646,6 @@ function buildLetterboxFlap(palette: Palette, face: number): Group {
   return flap;
 }
 
-/** The framed access door with its lock and hinges. */
 function buildLetterboxDoor(palette: Palette, face: number): Mesh[] {
   const door = LETTERBOX_DOOR;
   const railY = door.height / 2 - door.bar / 2;

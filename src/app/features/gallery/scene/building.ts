@@ -22,7 +22,6 @@ import { buildShading } from "./shading";
 import { Stonework } from "./stonework";
 import { brushedTexture, walnutTexture, writtenPageTexture } from "./textures";
 
-/** Materials shared across the gallery scene. */
 export interface Palette {
   /** Walls and everything built onto them, colored per vertex. */
   masonry: Material;
@@ -35,7 +34,6 @@ export interface Palette {
   wood: Material;
   pedestal: Material;
   walnut: Material;
-  /** Brushed brass for the larger metal surfaces. */
   brass: Material;
   paper: Material;
   /** Paper with handwriting on it. */

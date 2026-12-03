@@ -56,7 +56,6 @@ function pathFor(works: SceneWork[], framing: Framing): { path: CameraPath; pose
   return { path: new CameraPath(poses, buildWaypoints(slots.length)), poses };
 }
 
-/** True when a point is inside the rotunda, the enfilade, or the doorway joining them. */
 function insideBuilding(point: Vector3): boolean {
   const inRotunda = Math.hypot(point.x - ROTUNDA.x, point.z) < ROTUNDA.radius - 0.2;
   const inEnfilade =
@@ -636,7 +635,6 @@ describe("closing pose", () => {
     const poses = buildPoses(pieceSlots(WORKS), framing);
     return poses[poses.length - 1];
   };
-  /** Camera at the exit as the scene sets it, with an optional look-around yaw. */
   function cameraAtExit(framing: Framing, yaw = 0): PerspectiveCamera {
     const pose = exitPose(framing);
     const camera = new PerspectiveCamera(fieldOfView(framing.aspect), framing.aspect, 0.1, 80);

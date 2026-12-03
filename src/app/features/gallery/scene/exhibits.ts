@@ -17,7 +17,6 @@ import { boxMesh, Palette } from "./building";
 import { glowMaterial } from "./atmosphere";
 import { FrameSlot, HANG_Z } from "./layout";
 
-/** Colour of a picture surface before its texture has loaded. */
 export const EMPTY_PICTURE_COLOR = 0x1b1b1f;
 
 /** Mat width, moulding width and moulding depth, in metres. */
@@ -33,7 +32,6 @@ const FRAME_PROFILES = {
   largeGilded: { mat: 0.12, bar: 0.09, depth: 0.07 },
 } as const satisfies Record<string, FrameProfile>;
 
-/** Gilded pictures wider than this get the heavier profile. */
 const LARGE_PICTURE_WIDTH = 2;
 
 function frameProfile(slot: FrameSlot): FrameProfile {
@@ -62,7 +60,7 @@ function frameBars(
 
 export interface FramedPicture<Surface extends Material = MeshBasicMaterial> {
   group: Group;
-  /** The picture mesh; its texture is set once it has loaded. */
+  /** Its texture is set once it has loaded. */
   picture: Mesh<PlaneGeometry, Surface>;
   slot: FrameSlot;
 }
