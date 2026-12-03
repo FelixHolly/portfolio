@@ -283,7 +283,7 @@ export class HeroScene implements HeroView {
     this.renderer.setDrawingBufferSize(width, height, pixelRatio);
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
-    this.quality.settle();
+    this.quality.skipNextFrames();
     // Resizing clears the canvas; rendering immediately keeps the empty canvas from showing
     if (this.hasRendered) this.renderer.render(this.scene, this.camera);
     this.invalidate();
@@ -305,9 +305,9 @@ export class HeroScene implements HeroView {
     // Only steady frames measure performance: not the first after an idle period, and not those
     // during the pose hold, which include startup work such as texture uploads
     if (this.isRunning && this.secondsShown >= POSE_HOLD_S.start) {
-      this.quality.frame(elapsed, this.renderer.getPixelRatio());
+      this.quality.recordFrame(elapsed, this.renderer.getPixelRatio());
     } else {
-      this.quality.settle();
+      this.quality.skipNextFrames();
     }
     // A failed quality check can dispose the scene synchronously through onLost
     if (this.isDisposed) return;
@@ -384,7 +384,9 @@ export class HeroScene implements HeroView {
   private measureRefreshRate(frames: number, previousTime?: number): void {
     requestAnimationFrame((now) => {
       if (this.isDisposed) return;
-      if (previousTime !== undefined) this.quality.displayFrame((now - previousTime) / 1000);
+      if (previousTime !== undefined) {
+        this.quality.recordDisplayInterval((now - previousTime) / 1000);
+      }
       if (frames > 1) this.measureRefreshRate(frames - 1, now);
     });
   }

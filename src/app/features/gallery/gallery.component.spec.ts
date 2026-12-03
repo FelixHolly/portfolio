@@ -522,11 +522,14 @@ describe("GalleryComponent", () => {
     });
 
     it("falls back to the catalogue when the scene cannot start", async () => {
-      const reportBroken = spyOn(ViewModeService.prototype, "reportBroken").and.resolveTo(true);
+      const fallBackToCatalogue = spyOn(
+        ViewModeService.prototype,
+        "fallBackToCatalogue"
+      ).and.resolveTo(true);
 
       await open(true);
 
-      expect(reportBroken).toHaveBeenCalledTimes(1);
+      expect(fallBackToCatalogue).toHaveBeenCalledTimes(1);
     });
 
     it("passes mouse movement to the camera look-around and ignores touch", async () => {
@@ -3973,7 +3976,7 @@ describe("GalleryComponent", () => {
         expect(fixture.componentInstance.tour.running()).toBeTrue();
 
         const isExempt = (target: EventTarget, event: Event) =>
-          glide.spares(Object.defineProperty(event, "target", { value: target }));
+          glide.isExempt(Object.defineProperty(event, "target", { value: target }));
         expect(isExempt(headerSwitch(), new Event("touchstart", { bubbles: true }))).toBeTrue();
         expect(
           isExempt(
@@ -4011,7 +4014,7 @@ describe("GalleryComponent", () => {
         panel()!.dispatchEvent(new Event("touchmove", { bubbles: true }));
         expect(fixture.componentInstance.tour.running()).toBeTrue();
         expect(
-          glide.spares(
+          glide.isExempt(
             Object.defineProperty(new Event("wheel", { bubbles: true }), "target", {
               value: panel()!,
             })

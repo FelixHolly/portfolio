@@ -90,7 +90,7 @@ describe("ViewModeService", () => {
       environment.stored = "gallery";
 
       expect(service.resolve("gallery")).toBe("catalogue");
-      expect(service.galleryAvailable()).toBeFalse();
+      expect(service.isGalleryAvailable()).toBeFalse();
     });
   });
 
@@ -128,11 +128,11 @@ describe("ViewModeService", () => {
       environment.stored = "gallery";
       TestBed.inject(PlaceService).current.set("developer");
 
-      await service.reportBroken();
+      await service.fallBackToCatalogue();
 
       expect(navigate.calls.mostRecent().args[1].fragment).toBe("about");
       expect(environment.stored).toBe("gallery");
-      expect(service.galleryAvailable()).toBeFalse();
+      expect(service.isGalleryAvailable()).toBeFalse();
       expect(service.resolve("gallery")).toBe("catalogue");
     });
   });

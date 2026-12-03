@@ -12,7 +12,7 @@
         [attr.aria-current]="isCurrent ? 'location' : null"
         (click)="linkClick.emit()"
       >
-        {{ item.plain }}
+        {{ item.navLabel }}
         @if (sheet() && isCurrent) {
           <span class="nav-here" aria-hidden="true">You are here</span>
         }

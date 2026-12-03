@@ -3,7 +3,7 @@ import { CorrespondenceLink } from "../../core/content/correspondence.content";
 
 /** One sentence with the CV download and external profile links, shown below the letter. */
 @Component({
-  selector: "app-letter-elsewhere",
+  selector: "app-contact-links",
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <p>
@@ -23,9 +23,9 @@ import { CorrespondenceLink } from "../../core/content/correspondence.content";
       <span>.</span>
     </p>
   `,
-  styleUrl: "./elsewhere.component.scss",
+  styleUrl: "./contact-links.component.scss",
 })
-export class ElsewhereComponent {
+export class ContactLinksComponent {
   readonly links = input.required<readonly CorrespondenceLink[]>();
   readonly cvHref = input<string | null>(null);
 }

@@ -31,7 +31,7 @@ import { ArrowOutIconComponent } from "../../shared/icons/arrow-out.icon";
 import { DownloadIconComponent } from "../../shared/icons/download.icon";
 import { LetterComponent } from "../../shared/letter/letter.component";
 import { RoomLabelComponent } from "../../shared/room-label/room-label.component";
-import { GlideOutcome, GlideSpare, ScrollGlide } from "../../shared/scroll/scroll-glide";
+import { GlideOutcome, GlideInterruptFilter, ScrollGlide } from "../../shared/scroll/scroll-glide";
 import { ViewSwitchComponent } from "../../shared/view-switch/view-switch.component";
 import { WallLabelComponent } from "../../shared/wall-label/wall-label.component";
 import { BehindPanelComponent } from "./behind/behind-panel.component";
@@ -176,7 +176,7 @@ export class GalleryComponent {
   readonly glassTints = GLASS;
 
   /** Films autoplay only without reduced motion and data saver. */
-  private readonly filmsAllowed = !this.reducedMotion && !this.environment.savesData();
+  private readonly filmsAllowed = !this.reducedMotion && !this.environment.prefersReducedData();
   /** The scene plays a single film: that of the first work that has one. */
   private readonly filmSlug = this.filmsAllowed
     ? this.works.find((work) => work.film)?.slug
@@ -431,7 +431,7 @@ export class GalleryComponent {
       this.updateFilmHold();
       if (this.isConstructionView()) this.applyConstructionView();
     } catch {
-      if (!isCancelled()) void this.viewMode.reportBroken();
+      if (!isCancelled()) void this.viewMode.fallBackToCatalogue();
     }
   }
 
@@ -751,7 +751,7 @@ export class GalleryComponent {
   private glideToStop(
     index: number,
     top: number,
-    spared?: GlideSpare,
+    isExempt?: GlideInterruptFilter,
     onEnd?: (outcome: GlideOutcome) => void
   ): void {
     this.glideTarget = index;
@@ -760,7 +760,7 @@ export class GalleryComponent {
       .to(
         () => this.scrollTopFor(index) ?? top,
         (position) => this.syncFromScroll(position),
-        spared
+        isExempt
       )
       .then((outcome) => {
         // Safari does not always fire scrollend, and a short page may never reach the stop.

@@ -18,7 +18,7 @@ import {
 } from "@angular/forms";
 import { CORRESPONDENCE } from "../../core/content/correspondence.content";
 import { EmailService } from "../../core/email/email.service";
-import { ElsewhereComponent } from "./elsewhere.component";
+import { ContactLinksComponent } from "./contact-links.component";
 import { EnvelopeComponent } from "./envelope.component";
 
 type FieldName = "name" | "email" | "message";
@@ -31,7 +31,7 @@ function notBlank(control: AbstractControl<string>): ValidationErrors | null {
 @Component({
   selector: "app-letter",
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, ElsewhereComponent, EnvelopeComponent],
+  imports: [ReactiveFormsModule, ContactLinksComponent, EnvelopeComponent],
   templateUrl: "./letter.component.html",
   styleUrl: "./letter.component.scss",
 })

@@ -532,7 +532,7 @@ describe("ScrollGlide", () => {
       });
     });
 
-    describe("with a GlideSpare callback", () => {
+    describe("with a GlideInterruptFilter callback", () => {
       let bar: HTMLElement;
       const isOnBar = (event: Event) => event.target instanceof Node && bar.contains(event.target);
 
@@ -544,7 +544,7 @@ describe("ScrollGlide", () => {
 
       afterEach(() => bar.remove());
 
-      it("continues through wheel, touch, pointer and key events on the spared element", () => {
+      it("continues through wheel, touch, pointer and key events on the exempt element", () => {
         void glide.to(() => 2000, undefined, isOnBar);
         runFrame(0);
 
@@ -595,7 +595,7 @@ describe("ScrollGlide", () => {
         expect(await outcome).toBe("interrupted");
       });
 
-      it("arrives normally when only spared input occurs", async () => {
+      it("arrives normally when only exempt input occurs", async () => {
         const outcome = glide.to(() => 500, undefined, isOnBar);
         runFrame(0);
         dispatch("touchstart", {}, bar);

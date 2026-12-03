@@ -16,7 +16,7 @@ function createController(startAt = 0, ladder: readonly QualityTier[] = NON_REFL
 
   /** Records one frame, rendered at the tier's ratio or the display's, whichever is lower. */
   const frame = (seconds: number, displayRatio = 2) =>
-    controller.frame(seconds, Math.min(displayRatio, controller.tier.pixelRatio));
+    controller.recordFrame(seconds, Math.min(displayRatio, controller.tier.pixelRatio));
   const frames = (count: number, seconds: number, displayRatio = 2) => {
     for (let index = 0; index < count; index++) frame(seconds, displayRatio);
   };
@@ -24,7 +24,7 @@ function createController(startAt = 0, ladder: readonly QualityTier[] = NON_REFL
   const run = (seconds: number, duration: number, displayRatio = 2) =>
     frames(Math.ceil(duration / seconds), seconds, displayRatio);
   const recordDisplayIntervals = (...intervals: number[]) => {
-    for (const interval of intervals) controller.displayFrame(interval);
+    for (const interval of intervals) controller.recordDisplayInterval(interval);
   };
 
   return { controller, steps, tooSlow, frame, frames, run, recordDisplayIntervals };
@@ -248,25 +248,25 @@ describe("QualityController", () => {
   });
 
   describe("excluded frames", () => {
-    it("skips the four frames after settle()", () => {
+    it("skips the four frames after skipNextFrames()", () => {
       const { controller, steps, frames } = createController();
 
       for (let rest = 0; rest < 500; rest++) {
-        controller.settle();
+        controller.skipNextFrames();
         frames(4, 0.2);
       }
 
       expect(steps).toEqual([]);
     });
 
-    it("keeps its sample across settle(), so short bursts add up", () => {
+    it("keeps its sample across skipNextFrames(), so short bursts add up", () => {
       const { controller, steps, frames } = createController();
 
       // Each burst: 4 skipped, 6 counted.
       frames(10, 0.1);
       expect(steps).toEqual([]);
 
-      controller.settle();
+      controller.skipNextFrames();
       frames(10, 0.1);
       expect(steps.length).toBe(1);
     });

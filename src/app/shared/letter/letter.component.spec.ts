@@ -127,14 +127,14 @@ describe("LetterComponent", () => {
     });
 
     it("lists the CV and profile links below the sheet and no email address", () => {
-      const elsewhere = element.querySelector("app-letter-elsewhere")!;
-      const [cv, ...links] = Array.from(elsewhere.querySelectorAll("a"));
+      const contactLinks = element.querySelector("app-contact-links")!;
+      const [cv, ...links] = Array.from(contactLinks.querySelectorAll("a"));
 
-      expect(text(elsewhere)).toBe(
+      expect(text(contactLinks)).toBe(
         "Or download my CV, or find me on LinkedIn (opens in a new tab) or GitHub (opens in a new tab)."
       );
-      expect(precedes(sheet(), elsewhere)).toBeTrue();
-      expect(sheet().contains(elsewhere)).toBeFalse();
+      expect(precedes(sheet(), contactLinks)).toBeTrue();
+      expect(sheet().contains(contactLinks)).toBeFalse();
       expect(cv.getAttribute("href")).toBe("assets/felix-hollndonner-resume.pdf");
       expect(cv.hasAttribute("download")).toBeTrue();
       expect(links.map((link) => link.getAttribute("href"))).toEqual(
@@ -362,7 +362,7 @@ describe("LetterComponent", () => {
 
       expect(element.querySelector("h2")).toBe(heading);
       expect(element.querySelectorAll("h1, h2, h3, h4").length).toBe(1);
-      expect(element.querySelectorAll("app-letter-elsewhere a").length).toBe(
+      expect(element.querySelectorAll("app-contact-links a").length).toBe(
         CORRESPONDENCE.links.length + 1
       );
       expect(element.textContent!.replace("ada@example.com", "")).not.toMatch(/[\w.]+@[\w-]+\.\w+/);
@@ -399,7 +399,7 @@ describe("LetterComponent", () => {
       expect(sheet().contains(alert)).toBeFalse();
       expect(precedes(sheet(), alert)).toBeTrue();
       expect(precedes(alert, sendButton())).toBeTrue();
-      expect(precedes(alert, element.querySelector("app-letter-elsewhere")!)).toBeTrue();
+      expect(precedes(alert, element.querySelector("app-contact-links")!)).toBeTrue();
       expect(component.form.getRawValue()).toEqual(VALID);
       expect(message().value).toBe(VALID.message);
       expect(document.activeElement).toBe(sendButton());

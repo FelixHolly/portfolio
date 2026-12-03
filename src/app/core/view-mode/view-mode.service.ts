@@ -25,7 +25,7 @@ export class ViewModeService {
   /** View currently on screen; set by the gallery or catalogue component. */
   readonly active = signal<ViewMode>("catalogue");
 
-  galleryAvailable(): boolean {
+  isGalleryAvailable(): boolean {
     return !this.isGalleryBroken && this.environment.hasWebGL();
   }
 
@@ -37,7 +37,7 @@ export class ViewModeService {
     if (isViewMode(requested)) this.sessionChoice = requested;
     const chosen = this.sessionChoice ?? this.environment.storedChoice();
     const mode = isViewMode(chosen) ? chosen : this.deviceDefault();
-    return mode === "gallery" && !this.galleryAvailable() ? "catalogue" : mode;
+    return mode === "gallery" && !this.isGalleryAvailable() ? "catalogue" : mode;
   }
 
   switchTo(mode: ViewMode): Promise<boolean> {
@@ -47,7 +47,7 @@ export class ViewModeService {
   }
 
   /** Shows the catalogue for the session after a gallery failure; the stored choice is kept. */
-  reportBroken(): Promise<boolean> {
+  fallBackToCatalogue(): Promise<boolean> {
     this.isGalleryBroken = true;
     return this.navigateTo("catalogue");
   }
@@ -75,7 +75,7 @@ export class ViewModeService {
       height >= MIN_GALLERY_HEIGHT_PX &&
       this.environment.hasFinePointer() &&
       !this.environment.prefersReducedMotion() &&
-      !this.environment.savesData()
+      !this.environment.prefersReducedData()
     );
   }
 }

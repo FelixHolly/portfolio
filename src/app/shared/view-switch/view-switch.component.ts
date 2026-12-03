@@ -13,7 +13,7 @@ import { ViewModeService } from "../../core/view-mode/view-mode.service";
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: "inline-flex" },
   template: `
-    @if (target() === "catalogue" || viewMode.galleryAvailable()) {
+    @if (target() === "catalogue" || viewMode.isGalleryAvailable()) {
       <button
         type="button"
         class="view-switch"

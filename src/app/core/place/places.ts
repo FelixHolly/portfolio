@@ -4,27 +4,27 @@ export interface Room {
   numeral: "" | "I" | "II" | "III" | "IV";
   name: string;
   /** Plain navigation label, e.g. "About" for "The Developer". */
-  plain: string;
+  navLabel: string;
   /** Section id of the room in the catalogue view. */
   catalogueId: string;
 }
 
 export const ROOMS = [
-  { id: "entrance", numeral: "", name: "Entrance", plain: "Home", catalogueId: "home" },
-  { id: "developer", numeral: "I", name: "The Developer", plain: "About", catalogueId: "about" },
-  { id: "works", numeral: "II", name: "The Works", plain: "Work", catalogueId: "projects" },
+  { id: "entrance", numeral: "", name: "Entrance", navLabel: "Home", catalogueId: "home" },
+  { id: "developer", numeral: "I", name: "The Developer", navLabel: "About", catalogueId: "about" },
+  { id: "works", numeral: "II", name: "The Works", navLabel: "Work", catalogueId: "projects" },
   {
     id: "visitors-book",
     numeral: "III",
     name: "Visitors' Book",
-    plain: "References",
+    navLabel: "References",
     catalogueId: "visitors-book",
   },
   {
     id: "correspondence",
     numeral: "IV",
     name: "Correspondence",
-    plain: "Contact",
+    navLabel: "Contact",
     catalogueId: "contact",
   },
 ] as const satisfies readonly Room[];

@@ -8,9 +8,9 @@ import { ViewModeService } from "../../../core/view-mode/view-mode.service";
 @Component({
   selector: "app-gallery-door",
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: "inline-flex", "[class.hidden]": "!viewMode.galleryAvailable()" },
+  host: { class: "inline-flex", "[class.hidden]": "!viewMode.isGalleryAvailable()" },
   template: `
-    @if (viewMode.galleryAvailable()) {
+    @if (viewMode.isGalleryAvailable()) {
       <button
         type="button"
         class="inline-flex items-center min-h-11 px-4 bg-graphite border border-stone/50 rounded-sm font-mono text-xs uppercase tracking-[0.15em] whitespace-nowrap text-stone transition-colors hover:border-stone hover:text-bone"

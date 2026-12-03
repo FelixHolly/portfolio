@@ -26,7 +26,7 @@ describe("places", () => {
   });
 
   it("gives every room a plain navigation label next to its display name", () => {
-    expect(ROOMS.map((room) => room.plain)).toEqual([
+    expect(ROOMS.map((room) => room.navLabel)).toEqual([
       "Home",
       "About",
       "Work",

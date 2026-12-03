@@ -1,9 +1,9 @@
-import { GlideOutcome, GlideSpare, ScrollGlide } from "./scroll-glide";
+import { GlideOutcome, GlideInterruptFilter, ScrollGlide } from "./scroll-glide";
 
 interface RunningGlide {
   target: () => number;
   onStep?: (top: number) => void;
-  isSpared?: GlideSpare;
+  isExempt?: GlideInterruptFilter;
   finish: (outcome: GlideOutcome) => void;
 }
 
@@ -23,11 +23,11 @@ export class FakeScrollGlide implements Pick<ScrollGlide, "active" | "to" | "can
   to(
     target: () => number,
     onStep?: (top: number) => void,
-    isSpared?: GlideSpare
+    isExempt?: GlideInterruptFilter
   ): Promise<GlideOutcome> {
     this.cancel();
     return new Promise((resolve) => {
-      this.running = { target, onStep, isSpared, finish: resolve };
+      this.running = { target, onStep, isExempt, finish: resolve };
     });
   }
 
@@ -57,9 +57,9 @@ export class FakeScrollGlide implements Pick<ScrollGlide, "active" | "to" | "can
     await Promise.resolve();
   }
 
-  /** Returns the running glide's GlideSpare result for `event`, or false without a callback. */
-  spares(event: Event): boolean {
-    return this.runningGlide().isSpared?.(event) ?? false;
+  /** Returns the running glide's GlideInterruptFilter result for `event`, or false without a callback. */
+  isExempt(event: Event): boolean {
+    return this.runningGlide().isExempt?.(event) ?? false;
   }
 
   /** Throws when no glide is running, so a spec driving a glide that never started fails. */

@@ -26,7 +26,7 @@ export class ViewEnvironment {
     return this.matches("(pointer: fine)");
   }
 
-  savesData(): boolean {
+  prefersReducedData(): boolean {
     const navigator = this.window?.navigator as (Navigator & NavigatorConnection) | undefined;
     return navigator?.connection?.saveData === true;
   }

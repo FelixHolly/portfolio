@@ -29,7 +29,7 @@ export function isLogin(value) {
  * Returns the login from the profile link labelled "GitHub" in the content file, or null. Other
  * github.com links, such as repository URLs, are ignored.
  */
-export function loginFrom(source) {
+export function extractGitHubLogin(source) {
   const found =
     /label:\s*["']GitHub["'][^{}]*?href:\s*["']https:\/\/github\.com\/([A-Za-z\d-]+)\/?["']/.exec(
       String(source)
@@ -38,7 +38,7 @@ export function loginFrom(source) {
 }
 
 /** Formats an error for the Actions log: one line, token redacted, no "::" workflow commands. */
-export function reasonOf(error, token) {
+export function formatFailureReason(error, token) {
   const message = String(error instanceof Error ? error.message : error);
   const redacted = token ? message.replaceAll(token, "[token]") : message;
   return redacted.replace(/\s+/g, " ").replaceAll("::", ": ").slice(0, MAX_REASON_LENGTH);
@@ -63,7 +63,7 @@ function parseDay(date) {
  * Converts the GraphQL response to a snapshot: seven counts per week from Sunday, null for days
  * outside the range. Throws with a reason if the calendar is incomplete or inconsistent.
  */
-export function snapshotFrom(answer) {
+export function parseSnapshot(answer) {
   if (Array.isArray(answer?.errors) && answer.errors.length) {
     fail(`GitHub refused the query: ${answer.errors[0]?.message}`);
   }

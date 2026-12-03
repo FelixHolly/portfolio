@@ -1,10 +1,10 @@
 import {
   isLogin,
-  loginFrom,
+  extractGitHubLogin,
   QUERY,
-  reasonOf,
+  formatFailureReason,
   serialise,
-  snapshotFrom,
+  parseSnapshot,
 } from "../../../../../scripts/contribution-calendar.mjs";
 import { CORRESPONDENCE } from "../../../core/content/correspondence.content";
 import { readContributionYear } from "./contribution-year";
@@ -74,7 +74,7 @@ describe("contribution-calendar script", () => {
       const href = CORRESPONDENCE.links.find((link) => link.label === "GitHub")?.href ?? "";
 
       expect(href).toContain("https://github.com/");
-      expect(loginFrom(source)).toBe(href.split("/").pop() ?? "");
+      expect(extractGitHubLogin(source)).toBe(href.split("/").pop() ?? "");
     });
 
     it("ignores other GitHub URLs anywhere in the file", () => {
@@ -84,17 +84,21 @@ describe("contribution-calendar script", () => {
         entry("GitHub", "https://github.com/octo-cat/"),
       ].join("\n");
 
-      expect(loginFrom(source)).toBe("octo-cat");
+      expect(extractGitHubLogin(source)).toBe("octo-cat");
     });
 
     it("returns null when the GitHub link is not a profile URL", () => {
-      expect(loginFrom("")).toBeNull();
-      expect(loginFrom(entry("LinkedIn", "https://www.linkedin.com/in/someone"))).toBeNull();
-      expect(loginFrom(entry("GitHub", "https://github.com/octo-cat/a-repository"))).toBeNull();
-      expect(loginFrom(entry("GitHub", "https://github.com/"))).toBeNull();
-      expect(loginFrom(entry("GitHub", "https://github.com/-not-a-login"))).toBeNull();
+      expect(extractGitHubLogin("")).toBeNull();
       expect(
-        loginFrom(
+        extractGitHubLogin(entry("LinkedIn", "https://www.linkedin.com/in/someone"))
+      ).toBeNull();
+      expect(
+        extractGitHubLogin(entry("GitHub", "https://github.com/octo-cat/a-repository"))
+      ).toBeNull();
+      expect(extractGitHubLogin(entry("GitHub", "https://github.com/"))).toBeNull();
+      expect(extractGitHubLogin(entry("GitHub", "https://github.com/-not-a-login"))).toBeNull();
+      expect(
+        extractGitHubLogin(
           `${entry("GitHub", "https://example.com/octocat")}\n${entry("Other", "https://github.com/someone")}`
         )
       ).toBeNull();
@@ -131,7 +135,7 @@ describe("contribution-calendar script", () => {
 
   describe("parsing the GitHub response", () => {
     it("lays out one week per row from Sunday, with null outside the year", () => {
-      const snapshot = snapshotFrom(year());
+      const snapshot = parseSnapshot(year());
 
       expect(snapshot.from).toBe("2025-11-26");
       expect(snapshot.to).toBe("2026-11-25");
@@ -144,7 +148,7 @@ describe("contribution-calendar script", () => {
     });
 
     it("accepts a 54-week year, as from a Saturday to a Tuesday", () => {
-      const snapshot = snapshotFrom(
+      const snapshot = parseSnapshot(
         answerFor(
           "2025-11-22",
           Array.from({ length: 368 }, () => 1)
@@ -158,7 +162,7 @@ describe("contribution-calendar script", () => {
     });
 
     it("includes 29 February in a leap year", () => {
-      const snapshot = snapshotFrom(
+      const snapshot = parseSnapshot(
         answerFor(
           "2027-11-24",
           Array.from({ length: 366 }, () => 2)
@@ -170,7 +174,7 @@ describe("contribution-calendar script", () => {
     });
 
     it("serialises a snapshot that readContributionYear reads back unchanged", () => {
-      const snapshot = snapshotFrom(year());
+      const snapshot = parseSnapshot(year());
       const written = serialise(snapshot);
 
       expect(JSON.parse(written)).toEqual(snapshot);
@@ -195,26 +199,26 @@ describe("contribution-calendar script", () => {
           data: { user: { contributionsCollection: { contributionCalendar: { weeks: "none" } } } },
         },
       ]) {
-        expect(() => snapshotFrom(answer))
+        expect(() => parseSnapshot(answer))
           .withContext(JSON.stringify(answer))
           .toThrowError(/no calendar/);
       }
     });
 
     it("reports GraphQL errors and unknown users", () => {
-      expect(() => snapshotFrom({ errors: [{ message: "Bad credentials" }] })).toThrowError(
+      expect(() => parseSnapshot({ errors: [{ message: "Bad credentials" }] })).toThrowError(
         /refused the query: Bad credentials/
       );
-      expect(() => snapshotFrom({ data: { user: null } })).toThrowError(/no such user/);
+      expect(() => parseSnapshot({ data: { user: null } })).toThrowError(/no such user/);
     });
 
     it("rejects a calendar shorter or longer than a year", () => {
-      expect(() => snapshotFrom(answerFor(FROM, []))).toThrowError(/0 weeks are not a year/);
-      expect(() => snapshotFrom(answerFor(FROM, COUNTS.slice(0, 14)))).toThrowError(
+      expect(() => parseSnapshot(answerFor(FROM, []))).toThrowError(/0 weeks are not a year/);
+      expect(() => parseSnapshot(answerFor(FROM, COUNTS.slice(0, 14)))).toThrowError(
         /3 weeks are not a year/
       );
       expect(() =>
-        snapshotFrom(
+        parseSnapshot(
           answerFor(
             "2025-01-05",
             Array.from({ length: 55 * 7 }, () => 1)
@@ -225,7 +229,7 @@ describe("contribution-calendar script", () => {
 
     it("rejects a year without contributions", () => {
       expect(() =>
-        snapshotFrom(
+        parseSnapshot(
           answerFor(
             FROM,
             COUNTS.map(() => 0)
@@ -240,8 +244,8 @@ describe("contribution-calendar script", () => {
       const empty = year();
       weeksOf(empty).push({ contributionDays: [] });
 
-      expect(() => snapshotFrom(tooLong)).toThrowError(/week 1 is not a week/);
-      expect(() => snapshotFrom(empty)).toThrowError(/week 53 is not a week/);
+      expect(() => parseSnapshot(tooLong)).toThrowError(/week 1 is not a week/);
+      expect(() => parseSnapshot(empty)).toThrowError(/week 53 is not a week/);
     });
 
     it("rejects a missing or invalid date", () => {
@@ -250,8 +254,8 @@ describe("contribution-calendar script", () => {
       const impossible = year();
       weeksOf(impossible)[0].contributionDays[1].date = "2026-02-30";
 
-      expect(() => snapshotFrom(undated)).toThrowError(/no date/);
-      expect(() => snapshotFrom(impossible)).toThrowError(/2026-02-30 is not a date/);
+      expect(() => parseSnapshot(undated)).toThrowError(/no date/);
+      expect(() => parseSnapshot(impossible)).toThrowError(/2026-02-30 is not a date/);
     });
 
     it("rejects gaps and repeated days", () => {
@@ -260,8 +264,8 @@ describe("contribution-calendar script", () => {
       const twice = year();
       weeksOf(twice)[1].contributionDays[2].date = weeksOf(twice)[1].contributionDays[1].date;
 
-      expect(() => snapshotFrom(gap)).toThrowError(/does not follow the day before it/);
-      expect(() => snapshotFrom(twice)).toThrowError(/does not follow the day before it/);
+      expect(() => parseSnapshot(gap)).toThrowError(/does not follow the day before it/);
+      expect(() => parseSnapshot(twice)).toThrowError(/does not follow the day before it/);
     });
 
     it("rejects weeks that do not start on Sunday", () => {
@@ -271,8 +275,8 @@ describe("contribution-calendar script", () => {
       // The last week is short enough to take one more day and still have at most seven.
       weeksOf(earlyCut)[52].contributionDays.unshift(weeksOf(earlyCut)[51].contributionDays.pop()!);
 
-      expect(() => snapshotFrom(lateCut)).toThrowError(/week 0 runs past its Saturday/);
-      expect(() => snapshotFrom(earlyCut)).toThrowError(/week 52 does not begin on a Sunday/);
+      expect(() => parseSnapshot(lateCut)).toThrowError(/week 0 runs past its Saturday/);
+      expect(() => parseSnapshot(earlyCut)).toThrowError(/week 52 does not begin on a Sunday/);
     });
 
     it("rejects a count that is not a non-negative integer", () => {
@@ -282,31 +286,31 @@ describe("contribution-calendar script", () => {
           weeksOf(answer)[0].contributionDays[0] as { contributionCount: unknown }
         ).contributionCount = count;
 
-        expect(() => snapshotFrom(answer))
+        expect(() => parseSnapshot(answer))
           .withContext(String(count))
           .toThrowError(/has no count/);
       }
     });
 
     it("rejects a total that differs from the sum of the days", () => {
-      expect(() => snapshotFrom(answerFor(FROM, COUNTS, TOTAL - 1))).toThrowError(
+      expect(() => parseSnapshot(answerFor(FROM, COUNTS, TOTAL - 1))).toThrowError(
         new RegExp(`total of ${TOTAL - 1} is not the ${TOTAL}`)
       );
     });
   });
 
-  describe("reasonOf", () => {
+  describe("formatFailureReason", () => {
     it("collapses the reason to one line", () => {
-      expect(reasonOf(new Error("first\nsecond\r\n\tthird"))).toBe("first second third");
+      expect(formatFailureReason(new Error("first\nsecond\r\n\tthird"))).toBe("first second third");
     });
 
     it("strips '::' so the reason cannot inject workflow commands", () => {
-      expect(reasonOf(new Error("refused\n::error::deploy failed"))).not.toContain("::");
-      expect(reasonOf("::add-mask::x")).not.toContain("::");
+      expect(formatFailureReason(new Error("refused\n::error::deploy failed"))).not.toContain("::");
+      expect(formatFailureReason("::add-mask::x")).not.toContain("::");
     });
 
     it("masks the token if the error contains it", () => {
-      const reason = reasonOf(
+      const reason = formatFailureReason(
         new Error("invalid header value: Bearer s3cret-token"),
         "s3cret-token"
       );
@@ -316,9 +320,9 @@ describe("contribution-calendar script", () => {
     });
 
     it("truncates to 200 characters and stringifies any thrown value", () => {
-      expect(reasonOf(new Error("x".repeat(5000))).length).toBe(200);
-      expect(reasonOf("just a string")).toBe("just a string");
-      expect(reasonOf(undefined)).toBe("undefined");
+      expect(formatFailureReason(new Error("x".repeat(5000))).length).toBe(200);
+      expect(formatFailureReason("just a string")).toBe("just a string");
+      expect(formatFailureReason(undefined)).toBe("undefined");
     });
   });
 });

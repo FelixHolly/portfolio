@@ -63,18 +63,18 @@ export class QualityController {
   }
 
   /** Records the seconds between two idle display frames: the fastest any tier can render. */
-  displayFrame(seconds: number): void {
+  recordDisplayInterval(seconds: number): void {
     this.displayIntervals.push(seconds);
     this.displayIntervals.sort((a, b) => a - b);
   }
 
   /** Skips the next few frames, e.g. after a pause, a resize or a texture upload. */
-  settle(): void {
+  skipNextFrames(): void {
     this.framesToSkip = SETTLE_FRAMES;
   }
 
   /** Records the seconds a frame took at `pixelRatio`; call only for consecutive frames. */
-  frame(seconds: number, pixelRatio: number): void {
+  recordFrame(seconds: number, pixelRatio: number): void {
     if (this.hasReportedTooSlow) return;
     if (this.framesToSkip > 0) {
       this.framesToSkip -= 1;

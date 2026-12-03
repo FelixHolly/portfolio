@@ -1,9 +1,9 @@
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { CorrespondenceLink } from "../../core/content/correspondence.content";
-import { ElsewhereComponent } from "./elsewhere.component";
+import { ContactLinksComponent } from "./contact-links.component";
 
-describe("ElsewhereComponent", () => {
-  let fixture: ComponentFixture<ElsewhereComponent>;
+describe("ContactLinksComponent", () => {
+  let fixture: ComponentFixture<ContactLinksComponent>;
 
   const LINKS: CorrespondenceLink[] = [
     { label: "LinkedIn", href: "https://example.com/in" },
@@ -12,7 +12,7 @@ describe("ElsewhereComponent", () => {
   ];
 
   function renderSentence(links: CorrespondenceLink[], cvHref: string | null = null): string {
-    fixture = TestBed.createComponent(ElsewhereComponent);
+    fixture = TestBed.createComponent(ContactLinksComponent);
     fixture.componentRef.setInput("links", links);
     fixture.componentRef.setInput("cvHref", cvHref);
     fixture.detectChanges();

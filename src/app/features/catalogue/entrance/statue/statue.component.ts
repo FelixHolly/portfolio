@@ -60,7 +60,7 @@ export class StatueComponent {
     this.viewEnvironment.hasWebGL() &&
       this.viewEnvironment.hasFinePointer() &&
       !this.viewEnvironment.prefersReducedMotion() &&
-      !this.viewEnvironment.savesData()
+      !this.viewEnvironment.prefersReducedData()
   );
   /** True from the scene's first frame that shows the statue, when the canvas covers the image. */
   readonly isSceneShown = signal(false);

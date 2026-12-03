@@ -10,7 +10,7 @@
   </div>
   <div class="foot foot--sent">
     <button type="button" class="again" (click)="writeAnother()">Write another letter</button>
-    <app-letter-elsewhere [links]="content.links" [cvHref]="content.cvHref" />
+    <app-contact-links [links]="content.links" [cvHref]="content.cvHref" />
   </div>
 } @else {
   <form #letter [formGroup]="form" (ngSubmit)="send()" novalidate>
@@ -70,7 +70,7 @@
       <button type="submit" class="plaque shrink-0 justify-center" [disabled]="loading()">
         {{ loading() ? "Sending" : "Send the letter" }}
       </button>
-      <app-letter-elsewhere [links]="content.links" [cvHref]="content.cvHref" />
+      <app-contact-links [links]="content.links" [cvHref]="content.cvHref" />
     </div>
   </form>
 }

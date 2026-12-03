@@ -8,7 +8,7 @@ export class FakeViewEnvironment
       | "hasWebGL"
       | "prefersReducedMotion"
       | "hasFinePointer"
-      | "savesData"
+      | "prefersReducedData"
       | "viewport"
       | "storedChoice"
       | "storeChoice"
@@ -30,7 +30,7 @@ export class FakeViewEnvironment
   hasFinePointer(): boolean {
     return this.finePointer;
   }
-  savesData(): boolean {
+  prefersReducedData(): boolean {
     return this.dataSaver;
   }
   viewport(): { width: number; height: number } {

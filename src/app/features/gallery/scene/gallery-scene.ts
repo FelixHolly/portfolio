@@ -309,7 +309,7 @@ export class GalleryScene implements GalleryView {
   resize(framing: PageFraming): void {
     const [width, height] = this.canvasSize();
     this.renderer.setDrawingBufferSize(width, height, this.targetPixelRatio(width, height));
-    this.quality.settle();
+    this.quality.skipNextFrames();
     this.camera.aspect = width / height;
     this.camera.fov = fieldOfView(this.camera.aspect);
     this.camera.updateProjectionMatrix();
@@ -349,7 +349,7 @@ export class GalleryScene implements GalleryView {
     this.renderer.info.autoReset = !report;
     // The floor reflection is off while the wireframe is shown, to keep the frame cost down
     this.mirror.resting = !!report;
-    this.quality.settle();
+    this.quality.skipNextFrames();
     this.invalidate();
   }
 
@@ -595,7 +595,9 @@ export class GalleryScene implements GalleryView {
   private sampleDisplayRate(framesLeft: number, previousTime?: number): void {
     requestAnimationFrame((now) => {
       if (this.isDisposed) return;
-      if (previousTime !== undefined) this.quality.displayFrame((now - previousTime) / 1000);
+      if (previousTime !== undefined) {
+        this.quality.recordDisplayInterval((now - previousTime) / 1000);
+      }
       if (framesLeft > 1) this.sampleDisplayRate(framesLeft - 1, now);
     });
   }
@@ -672,9 +674,9 @@ export class GalleryScene implements GalleryView {
     const hasUploaded = counts.some((count, index) => count !== this.gpuResourceCounts[index]);
     this.gpuResourceCounts = counts;
     if (this.isAnimating && !hasUploaded && !isWarmingUp && !this.isWireframeShown) {
-      this.quality.frame(seconds, this.renderer.getPixelRatio());
+      this.quality.recordFrame(seconds, this.renderer.getPixelRatio());
     } else {
-      this.quality.settle();
+      this.quality.skipNextFrames();
     }
   }
 

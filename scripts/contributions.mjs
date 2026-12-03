@@ -10,9 +10,9 @@ const SNAPSHOT_FILE = resolve(ROOT, "public/assets/data/contributions.json");
 const GRAPHQL_URL = "https://api.github.com/graphql";
 const TIMEOUT_MS = 20_000;
 
-async function refresh({ isLogin, loginFrom, QUERY, serialise, snapshotFrom }, token) {
+async function refresh({ isLogin, extractGitHubLogin, QUERY, serialise, parseSnapshot }, token) {
   if (!token) throw new Error("GITHUB_TOKEN is not set");
-  const login = process.argv[2] ?? loginFrom(await readFile(CONTENT_FILE, "utf8"));
+  const login = process.argv[2] ?? extractGitHubLogin(await readFile(CONTENT_FILE, "utf8"));
   if (!isLogin(login)) throw new Error("no GitHub login to ask for");
 
   const response = await fetch(GRAPHQL_URL, {
@@ -27,7 +27,7 @@ async function refresh({ isLogin, loginFrom, QUERY, serialise, snapshotFrom }, t
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   if (!response.ok) throw new Error(`GitHub answered ${response.status}`);
-  const snapshot = snapshotFrom(await response.json());
+  const snapshot = parseSnapshot(await response.json());
 
   // Written to a draft and renamed, so an interrupted write leaves the old snapshot intact.
   const draft = `${SNAPSHOT_FILE}.draft`;
@@ -54,7 +54,7 @@ try {
     const { from, to, total, weeks } = await refresh(calendar, token);
     console.log(`contributions: ${total} from ${from} to ${to}, in ${weeks.length} weeks`);
   } catch (error) {
-    warnNotRefreshed(calendar.reasonOf(error, token));
+    warnNotRefreshed(calendar.formatFailureReason(error, token));
   }
 } catch {
   warnNotRefreshed("the script could not be loaded");

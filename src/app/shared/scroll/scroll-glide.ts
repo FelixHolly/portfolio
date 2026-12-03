@@ -2,7 +2,7 @@ import { DestroyRef, DOCUMENT, inject, Injectable } from "@angular/core";
 
 export type GlideOutcome = "arrived" | "interrupted";
 /** Returns true for events that must not interrupt the glide, e.g. input on its own controls. */
-export type GlideSpare = (event: Event) => boolean;
+export type GlideInterruptFilter = (event: Event) => boolean;
 
 /** Desktop Chrome scales its smooth-scroll duration with the square root of the distance. */
 const MS_PER_SQRT_PX = 16.7;
@@ -91,7 +91,7 @@ export class ScrollGlide {
   to(
     target: () => number,
     onStep?: (top: number) => void,
-    isSpared?: GlideSpare
+    isExempt?: GlideInterruptFilter
   ): Promise<GlideOutcome> {
     const window = this.window;
     const startTop = window?.scrollY ?? 0;
@@ -117,12 +117,12 @@ export class ScrollGlide {
         resolve(outcome);
       };
       const onInterrupt = (event: Event) => {
-        if (!isSpared?.(event) && !isControlPress(event)) finish("interrupted");
+        if (!isExempt?.(event) && !isControlPress(event)) finish("interrupted");
       };
       // A key whose default the app prevented is app navigation, e.g. a held arrow key repeating
       // the move that started this glide, so it does not interrupt.
       const onKeydown = (event: Event) => {
-        if (!event.defaultPrevented && !isSpared?.(event)) finish("interrupted");
+        if (!event.defaultPrevented && !isExempt?.(event)) finish("interrupted");
       };
       const step = (now: number) => {
         let progress = 1;
