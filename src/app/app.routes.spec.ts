@@ -22,7 +22,15 @@ describe("routes", () => {
 
   beforeEach(async () => {
     environment = new FakeViewEnvironment();
-    const scene = jasmine.createSpyObj<GalleryView>("GalleryView", ["setProgress", "jumpTo", "setPointer", "resize", "setPaused", "setFilmHeld", "dispose"]);
+    const scene = jasmine.createSpyObj<GalleryView>("GalleryView", [
+      "setProgress",
+      "jumpTo",
+      "setPointer",
+      "resize",
+      "setPaused",
+      "setFilmHeld",
+      "dispose",
+    ]);
     TestBed.configureTestingModule({
       providers: [
         provideRouter(routes),
@@ -42,7 +50,9 @@ describe("routes", () => {
     await harness.navigateByUrl("/");
 
     expect(shown()).toBe("gallery");
-    expect(harness.routeNativeElement?.querySelector("h1")?.textContent?.trim()).toBe("Felix Hollndonner");
+    expect(harness.routeNativeElement?.querySelector("h1")?.textContent?.trim()).toBe(
+      "Felix Hollndonner"
+    );
   });
 
   it("opens the catalogue at the same address on a phone", async () => {
@@ -52,7 +62,9 @@ describe("routes", () => {
     await harness.navigateByUrl("/");
 
     expect(shown()).toBe("catalogue");
-    expect(harness.routeNativeElement?.querySelector("h1")?.textContent?.trim()).toBe("Felix Hollndonner");
+    expect(harness.routeNativeElement?.querySelector("h1")?.textContent?.trim()).toBe(
+      "Felix Hollndonner"
+    );
   });
 
   it("lets ?view= force either view", async () => {
@@ -76,7 +88,9 @@ describe("routes", () => {
     await harness.navigateByUrl("/privacy-policy");
 
     expect(router.url).toBe("/privacy-policy");
-    expect(harness.routeNativeElement?.querySelector("main h1")?.textContent).toContain("Privacy Policy");
+    expect(harness.routeNativeElement?.querySelector("main h1")?.textContent).toContain(
+      "Privacy Policy"
+    );
   });
 
   for (const gone of ["/terms-conditions", "/no-such-page", "/works/kuechenschelle"]) {

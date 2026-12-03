@@ -16,8 +16,11 @@ import { CorrespondenceLink } from "../../core/content/correspondence.content";
         @if (!$first) {
           <span>{{ $last ? " or " : ", " }}</span>
         }
-        <a [href]="link.href" target="_blank" rel="noopener noreferrer">{{ link.label }}<span class="sr-only"> (opens in a new tab)</span></a>
-      }.
+        <a [href]="link.href" target="_blank" rel="noopener noreferrer"
+          >{{ link.label }}<span class="sr-only"> (opens in a new tab)</span></a
+        >
+      }
+      <span>.</span>
     </p>
   `,
   styleUrl: "./elsewhere.component.scss",

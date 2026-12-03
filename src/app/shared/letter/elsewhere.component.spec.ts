@@ -28,9 +28,13 @@ describe("ElsewhereComponent", () => {
   });
 
   it("offers the CV as a download once there is one", () => {
-    expect(sentence(LINKS.slice(0, 2), "assets/cv.pdf")).toBe("Or download my CV, or find me on LinkedIn or GitHub.");
+    expect(sentence(LINKS.slice(0, 2), "assets/cv.pdf")).toBe(
+      "Or download my CV, or find me on LinkedIn or GitHub."
+    );
 
-    const cv = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>("a[download]")!;
+    const cv = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>(
+      "a[download]"
+    )!;
     expect(cv.getAttribute("href")).toBe("assets/cv.pdf");
     expect(cv.target).toBe("");
   });
@@ -38,7 +42,9 @@ describe("ElsewhereComponent", () => {
   it("says of every outside link that it opens in a new tab", () => {
     sentence(LINKS);
 
-    const links = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLAnchorElement>("a"));
+    const links = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLAnchorElement>("a")
+    );
     expect(links.map((link) => link.getAttribute("href"))).toEqual(LINKS.map((link) => link.href));
     for (const link of links) {
       expect(link.target).toBe("_blank");

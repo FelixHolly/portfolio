@@ -13,14 +13,30 @@ export const ROOMS = [
   { id: "entrance", numeral: "", name: "Entrance", plain: "Home", catalogueId: "home" },
   { id: "developer", numeral: "I", name: "The Developer", plain: "About", catalogueId: "about" },
   { id: "works", numeral: "II", name: "The Works", plain: "Work", catalogueId: "projects" },
-  { id: "visitors-book", numeral: "III", name: "Visitors' Book", plain: "References", catalogueId: "visitors-book" },
-  { id: "correspondence", numeral: "IV", name: "Correspondence", plain: "Contact", catalogueId: "contact" },
+  {
+    id: "visitors-book",
+    numeral: "III",
+    name: "Visitors' Book",
+    plain: "References",
+    catalogueId: "visitors-book",
+  },
+  {
+    id: "correspondence",
+    numeral: "IV",
+    name: "Correspondence",
+    plain: "Contact",
+    catalogueId: "contact",
+  },
 ] as const satisfies readonly Room[];
 
 /** A stop inside a room that has an address and a tab title of its own. */
 export const SKILLS = { id: "developer/skills", room: "developer", name: "Skills" } as const;
 /** The last stop: the look back along the rooms, and the way out. */
-export const EXIT = { id: "correspondence/exit", room: "correspondence", name: "The Exit" } as const;
+export const EXIT = {
+  id: "correspondence/exit",
+  room: "correspondence",
+  name: "The Exit",
+} as const;
 const ALCOVES = [SKILLS, EXIT] as const;
 
 /** The tab title wherever no room or work names it; index.html carries the same text for the first paint. */
@@ -61,7 +77,8 @@ export function titleFor(place: string, workTitles: Readonly<Record<string, stri
   // Only a numbered room names the tab: the entrance stands for the whole site
   const room = ROOMS.find((candidate) => candidate.numeral && candidate.id === place);
   const alcove = ALCOVES.find((candidate) => candidate.id === place);
-  const name = slug && Object.hasOwn(workTitles, slug) ? workTitles[slug] : (alcove?.name ?? room?.name);
+  const name =
+    slug && Object.hasOwn(workTitles, slug) ? workTitles[slug] : (alcove?.name ?? room?.name);
   return name ? `${name} - Felix Hollndonner` : BASE_TITLE;
 }
 

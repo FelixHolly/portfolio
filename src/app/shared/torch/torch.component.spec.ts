@@ -6,7 +6,8 @@ describe("TorchComponent", () => {
   let glow: HTMLElement;
   let frames: FrameRequestCallback[];
 
-  const move = (x: number, y: number) => document.dispatchEvent(new MouseEvent("mousemove", { clientX: x, clientY: y }));
+  const move = (x: number, y: number) =>
+    document.dispatchEvent(new MouseEvent("mousemove", { clientX: x, clientY: y }));
   const runFrame = () => frames.shift()?.(performance.now());
 
   beforeEach(() => {
@@ -14,7 +15,7 @@ describe("TorchComponent", () => {
     // Angular's own scheduler also uses animation frames; only the torch's are held back here.
     const realFrame = window.requestAnimationFrame.bind(window);
     spyOn(window, "requestAnimationFrame").and.callFake((callback) =>
-      callback.name === "follow" ? frames.push(callback) : realFrame(callback),
+      callback.name === "follow" ? frames.push(callback) : realFrame(callback)
     );
     spyOn(window, "cancelAnimationFrame");
     fixture = TestBed.createComponent(TorchComponent);

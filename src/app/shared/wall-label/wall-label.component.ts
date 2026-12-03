@@ -1,8 +1,15 @@
-import { booleanAttribute, ChangeDetectionStrategy, Component, computed, input } from "@angular/core";
+import {
+  booleanAttribute,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  input,
+} from "@angular/core";
 import { KIND_LABEL, Work } from "../../core/content/work.model";
 import { ArrowOutIconComponent } from "../icons/arrow-out.icon";
 
-const WALL_LINK = "inline-flex items-center gap-2 min-h-6 text-gold hover:text-bone transition-colors";
+const WALL_LINK =
+  "inline-flex items-center gap-2 min-h-6 text-gold hover:text-bone transition-colors";
 
 @Component({
   selector: "app-wall-label",

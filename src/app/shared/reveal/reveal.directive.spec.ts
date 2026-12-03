@@ -18,12 +18,19 @@ class HostComponent {
 
 describe("RevealDirective", () => {
   let fixture: ComponentFixture<HostComponent>;
-  let observers: { callback: IntersectionObserverCallback; observe: jasmine.Spy; disconnect: jasmine.Spy }[];
+  let observers: {
+    callback: IntersectionObserverCallback;
+    observe: jasmine.Spy;
+    disconnect: jasmine.Spy;
+  }[];
   const original = window.IntersectionObserver;
 
   const node = (id: string) => fixture.nativeElement.querySelector(`#${id}`) as HTMLElement;
   const intersect = (index: number, isIntersecting: boolean) =>
-    observers[index].callback([{ isIntersecting } as IntersectionObserverEntry], {} as IntersectionObserver);
+    observers[index].callback(
+      [{ isIntersecting } as IntersectionObserverEntry],
+      {} as IntersectionObserver
+    );
 
   beforeEach(() => {
     observers = [];

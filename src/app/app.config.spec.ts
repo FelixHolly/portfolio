@@ -23,7 +23,8 @@ describe("the app as configured", () => {
 
   /** The router's word on where a navigation led, which it gives a moment after the navigation has ended. */
   const led = () => firstValueFrom(router.events.pipe(filter((event) => event instanceof Scroll)));
-  const restOf = (id: string) => document.getElementById(id)!.getBoundingClientRect().top + window.scrollY - 88;
+  const restOf = (id: string) =>
+    document.getElementById(id)!.getBoundingClientRect().top + window.scrollY - 88;
 
   /** Starts the app the way the browser does, on a phone so that the catalogue is the view, at the address given. */
   async function start(address: string): Promise<void> {
@@ -56,7 +57,10 @@ describe("the app as configured", () => {
         { provide: ViewEnvironment, useValue: environment },
         { provide: ScrollGlide, useValue: glide },
         { provide: HERO_SCENE_FACTORY, useValue: () => new Promise(() => undefined) },
-        { provide: EmailService, useValue: jasmine.createSpyObj<EmailService>("EmailService", ["sendContactEmail"]) },
+        {
+          provide: EmailService,
+          useValue: jasmine.createSpyObj<EmailService>("EmailService", ["sendContactEmail"]),
+        },
       ],
     });
     host = document.body.appendChild(document.createElement("app-root"));

@@ -9,7 +9,12 @@ describe("WorksService", () => {
   });
 
   it("hangs Küchenschelle first, then the two studies, then the gallery itself", () => {
-    expect(service.works().map((work) => work.slug)).toEqual(["kuechenschelle", "wheelwallet", "reloo", "this-gallery"]);
+    expect(service.works().map((work) => work.slug)).toEqual([
+      "kuechenschelle",
+      "wheelwallet",
+      "reloo",
+      "this-gallery",
+    ]);
   });
 
   it("presents Küchenschelle as the commission with its live site and outcome", () => {
@@ -56,7 +61,11 @@ describe("WorksService", () => {
       "assets/works/this-gallery-room-4.webp",
     ]);
     expect(pictures.every((image) => image.orientation === "landscape")).toBeTrue();
-    expect(pictures.map((image) => image.caption)).toEqual(["Self-portrait · Entrance", "Fig. II · Room I", "Fig. III · Room IV"]);
+    expect(pictures.map((image) => image.caption)).toEqual([
+      "Self-portrait · Entrance",
+      "Fig. II · Room I",
+      "Fig. III · Room IV",
+    ]);
   });
 
   it("uses each slug once", () => {
@@ -73,7 +82,9 @@ describe("WorksService", () => {
   });
 
   it("ships every image it references, in the closer look too, each with alt text and a caption", async () => {
-    const images = service.works().flatMap((work) => [...work.images, ...(work.detailImages ?? [])]);
+    const images = service
+      .works()
+      .flatMap((work) => [...work.images, ...(work.detailImages ?? [])]);
 
     expect(new Set(images.map((image) => image.src)).size).toBe(images.length);
     for (const image of images) {

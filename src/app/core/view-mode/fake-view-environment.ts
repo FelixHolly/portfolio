@@ -1,10 +1,19 @@
 import { ViewEnvironment } from "./view-environment";
 
 /** A browser the specs can shape: by default a capable desktop with nothing stored. */
-export class FakeViewEnvironment implements Pick<
-  ViewEnvironment,
-  "hasWebGL" | "prefersReducedMotion" | "hasFinePointer" | "savesData" | "viewport" | "storedChoice" | "storeChoice"
-> {
+export class FakeViewEnvironment
+  implements
+    Pick<
+      ViewEnvironment,
+      | "hasWebGL"
+      | "prefersReducedMotion"
+      | "hasFinePointer"
+      | "savesData"
+      | "viewport"
+      | "storedChoice"
+      | "storeChoice"
+    >
+{
   webgl = true;
   reducedMotion = false;
   finePointer = true;

@@ -31,7 +31,9 @@ describe("CvLinkComponent", () => {
 
       expect(link.textContent).toBe("CV");
       expect(link.getAttribute("aria-label")).toBe("Download my CV (PDF)");
-      expect(link.getAttribute("aria-label")).withContext("the name holds what is shown, for voice control").toContain(link.textContent!);
+      expect(link.getAttribute("aria-label"))
+        .withContext("the name holds what is shown, for voice control")
+        .toContain(link.textContent!);
     });
 
     it("is a real link that downloads the CV, as the one under the letter does", () => {
@@ -80,7 +82,9 @@ describe("CvLinkComponent", () => {
     });
 
     it("draws its arrow as an icon hidden from assistive technology", () => {
-      expect(mount(true)!.querySelector("app-icon-download svg")?.getAttribute("aria-hidden")).toBe("true");
+      expect(mount(true)!.querySelector("app-icon-download svg")?.getAttribute("aria-hidden")).toBe(
+        "true"
+      );
     });
 
     it("is a row a finger can find: as wide as it is given and at least 44 pixels high", () => {

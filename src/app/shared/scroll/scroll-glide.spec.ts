@@ -33,7 +33,9 @@ describe("ScrollGlide", () => {
       pending.set(--handle, callback);
       return handle;
     });
-    spyOn(window, "cancelAnimationFrame").and.callFake((id) => (id < 0 ? void pending.delete(id) : browserCancel(id)));
+    spyOn(window, "cancelAnimationFrame").and.callFake((id) =>
+      id < 0 ? void pending.delete(id) : browserCancel(id)
+    );
     listen = spyOn(window, "addEventListener").and.callThrough();
     unlisten = spyOn(window, "removeEventListener").and.callThrough();
     glide = TestBed.inject(ScrollGlide);
@@ -68,8 +70,11 @@ describe("ScrollGlide", () => {
   const act = (type: string, init: object = {}, on: EventTarget = document.body) =>
     on.dispatchEvent(Object.assign(new Event(type, { bubbles: true }), init));
   const key = (init: KeyboardEventInit = {}) =>
-    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true, ...init }));
-  const captures = (options: unknown) => options === true || (options as AddEventListenerOptions | undefined)?.capture === true;
+    document.body.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true, ...init })
+    );
+  const captures = (options: unknown) =>
+    options === true || (options as AddEventListenerOptions | undefined)?.capture === true;
   /** What is still listened for on the window: every listener added for one of the five and not taken off again from the same phase. */
   const listening = () =>
     listen.calls
@@ -77,7 +82,12 @@ describe("ScrollGlide", () => {
       .filter(([type]) => INTENT.includes(type))
       .filter(
         ([type, listener, options]) =>
-          !unlisten.calls.allArgs().some(([gone, same, from]) => gone === type && same === listener && captures(from) === captures(options)),
+          !unlisten.calls
+            .allArgs()
+            .some(
+              ([gone, same, from]) =>
+                gone === type && same === listener && captures(from) === captures(options)
+            )
       )
       .map(([type]) => type as string);
 
@@ -153,7 +163,9 @@ describe("ScrollGlide", () => {
       expect(eased[0]).toBeCloseTo(0, 5);
       expect(eased[200]).toBeCloseTo(1, 5);
       for (let index = 1; index < eased.length; index++) {
-        expect(eased[index]).withContext(`at ${shares[index]}`).toBeGreaterThanOrEqual(eased[index - 1]);
+        expect(eased[index])
+          .withContext(`at ${shares[index]}`)
+          .toBeGreaterThanOrEqual(eased[index - 1]);
       }
     });
 
@@ -175,7 +187,10 @@ describe("ScrollGlide", () => {
         [0.95, 0.999],
       ];
 
-      for (const [time, way] of chrome) expect(Math.abs(glideEase(time) - way)).withContext(`at ${time}`).toBeLessThan(0.02);
+      for (const [time, way] of chrome)
+        expect(Math.abs(glideEase(time) - way))
+          .withContext(`at ${time}`)
+          .toBeLessThan(0.02);
     });
 
     it("moves the page one way only, down as well as up", async () => {
@@ -184,7 +199,9 @@ describe("ScrollGlide", () => {
       expect(await down).toBe("arrived");
       const downward = tops();
       expect(downward.every((top, index) => index === 0 || top >= downward[index - 1])).toBeTrue();
-      expect(new Set(downward).size).withContext("a new position nearly every frame").toBeGreaterThan(downward.length - 3);
+      expect(new Set(downward).size)
+        .withContext("a new position nearly every frame")
+        .toBeGreaterThan(downward.length - 3);
 
       scrollTo.calls.reset();
       const up = glide.to(() => 0);
@@ -202,7 +219,8 @@ describe("ScrollGlide", () => {
       for (const at of [0, 100, 200, 600]) frame(at);
 
       expect(scrollTo).toHaveBeenCalledTimes(4);
-      for (const [options] of scrollTo.calls.allArgs()) expect((options as ScrollToOptions).behavior).toBe("instant");
+      for (const [options] of scrollTo.calls.allArgs())
+        expect((options as ScrollToOptions).behavior).toBe("instant");
     });
 
     it("lands exactly on the target, to the last fraction of a pixel", async () => {
@@ -228,9 +246,18 @@ describe("ScrollGlide", () => {
 
         const [low, high] = [Math.min(from, to), Math.max(from, to)];
         const onTheWay = tops().slice(0, -1);
-        expect(onTheWay.every((top) => top === from || Number.isInteger(top))).withContext(`from ${from}`).toBeTrue();
-        expect(onTheWay.every((top) => top >= low && top <= high)).withContext(`from ${from}`).toBeTrue();
-        expect(tops().every((top, index, all) => index === 0 || (to > from ? top >= all[index - 1] : top <= all[index - 1]))).toBeTrue();
+        expect(onTheWay.every((top) => top === from || Number.isInteger(top)))
+          .withContext(`from ${from}`)
+          .toBeTrue();
+        expect(onTheWay.every((top) => top >= low && top <= high))
+          .withContext(`from ${from}`)
+          .toBeTrue();
+        expect(
+          tops().every(
+            (top, index, all) =>
+              index === 0 || (to > from ? top >= all[index - 1] : top <= all[index - 1])
+          )
+        ).toBeTrue();
         expect(position).toBe(to);
       }
     });
@@ -239,7 +266,7 @@ describe("ScrollGlide", () => {
       const seen: [told: number, standing: number][] = [];
       void glide.to(
         () => 900,
-        (top) => seen.push([top, position]),
+        (top) => seen.push([top, position])
       );
 
       for (const at of [0, 150, 300, 600]) frame(at);
@@ -265,7 +292,9 @@ describe("ScrollGlide", () => {
 
       frame(duration);
       expect(position).toBe(1400);
-      expect(await outcome).withContext("in the time first set").toBe("arrived");
+      expect(await outcome)
+        .withContext("in the time first set")
+        .toBe("arrived");
     });
 
     it("stops at the page's end when the target lies beyond it, and eases into that", async () => {
@@ -296,7 +325,7 @@ describe("ScrollGlide", () => {
     it("takes no further step once its own caller has cancelled it from a step", async () => {
       const outcome = glide.to(
         () => 900,
-        () => glide.cancel(),
+        () => glide.cancel()
       );
 
       frame(0);
@@ -310,7 +339,7 @@ describe("ScrollGlide", () => {
       let second: Promise<GlideOutcome> | undefined;
       const first = glide.to(
         () => 900,
-        () => (second ??= glide.to(() => 300)),
+        () => (second ??= glide.to(() => 300))
       );
 
       frame(0);
@@ -326,8 +355,23 @@ describe("ScrollGlide", () => {
     });
 
     for (const [what, failing] of [
-      ["step", () => glide.to(() => 900, () => { throw new Error("the scene broke"); })],
-      ["target", () => glide.to(() => { throw new Error("the scene broke"); })],
+      [
+        "step",
+        () =>
+          glide.to(
+            () => 900,
+            () => {
+              throw new Error("the scene broke");
+            }
+          ),
+      ],
+      [
+        "target",
+        () =>
+          glide.to(() => {
+            throw new Error("the scene broke");
+          }),
+      ],
     ] as const) {
       it(`lets go of the page when its caller's ${what} throws, instead of holding it for a glide that will never end`, async () => {
         const outcome = failing();
@@ -444,7 +488,10 @@ describe("ScrollGlide", () => {
           if (prevent) event.preventDefault();
           void glide.to(() => 2000);
         });
-        const pressed = () => control.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+        const pressed = () =>
+          control.dispatchEvent(
+            new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })
+          );
 
         pressed();
         expect(glide.active).withContext("the key counts as a takeover").toBeFalse();
@@ -490,9 +537,13 @@ describe("ScrollGlide", () => {
         frame(0);
 
         for (const type of ["wheel", "touchstart", "touchmove"]) act(type, {}, bar);
-        bar.firstElementChild!.dispatchEvent(new PointerEvent("pointerdown", { pointerType: "touch", bubbles: true }));
+        bar.firstElementChild!.dispatchEvent(
+          new PointerEvent("pointerdown", { pointerType: "touch", bubbles: true })
+        );
         bar.dispatchEvent(new PointerEvent("pointerdown", { pointerType: "mouse", bubbles: true }));
-        bar.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+        bar.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })
+        );
 
         expect(glide.active).toBeTrue();
         frame(200);
@@ -513,13 +564,21 @@ describe("ScrollGlide", () => {
       }
 
       it("asks about every input afresh, so its caller can spare one key on the control and not another", async () => {
-        const outcome = glide.to(() => 2000, undefined, (event) => onBar(event) && (event as KeyboardEvent).key === "Tab");
+        const outcome = glide.to(
+          () => 2000,
+          undefined,
+          (event) => onBar(event) && (event as KeyboardEvent).key === "Tab"
+        );
         frame(0);
 
-        bar.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true }));
+        bar.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true })
+        );
         expect(glide.active).toBeTrue();
 
-        bar.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }));
+        bar.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true })
+        );
         expect(glide.active).toBeFalse();
         expect(await outcome).toBe("interrupted");
       });
@@ -552,7 +611,8 @@ describe("ScrollGlide", () => {
       const link = document.createElement("a");
       link.append(document.createElement("span"));
       document.body.append(button, link);
-      const press = (on: Element, pointerType: string) => on.dispatchEvent(new PointerEvent("pointerdown", { pointerType, bubbles: true }));
+      const press = (on: Element, pointerType: string) =>
+        on.dispatchEvent(new PointerEvent("pointerdown", { pointerType, bubbles: true }));
       void glide.to(() => 2000);
       frame(0);
 
@@ -565,7 +625,9 @@ describe("ScrollGlide", () => {
 
       void glide.to(() => 2000);
       press(button, "touch");
-      expect(glide.active).withContext("a finger, wherever it lands, may begin a scroll").toBeFalse();
+      expect(glide.active)
+        .withContext("a finger, wherever it lands, may begin a scroll")
+        .toBeFalse();
       button.remove();
       link.remove();
     });

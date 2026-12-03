@@ -18,7 +18,11 @@ describe("NotificationService", () => {
   it("shows a notice as information unless told otherwise", () => {
     service.showNotification("FYI", "Something happened.");
 
-    expect(service.notification()).toEqual({ title: "FYI", message: "Something happened.", type: "info" });
+    expect(service.notification()).toEqual({
+      title: "FYI",
+      message: "Something happened.",
+      type: "info",
+    });
   });
 
   it("names each kind of notice", () => {
@@ -52,7 +56,9 @@ describe("NotificationService", () => {
     service.showInfo("Second", "Two.");
 
     jasmine.clock().tick(1500);
-    expect(service.notification()?.title).withContext("past the first notice's time").toBe("Second");
+    expect(service.notification()?.title)
+      .withContext("past the first notice's time")
+      .toBe("Second");
     jasmine.clock().tick(3500);
     expect(service.notification()).toBeNull();
   });

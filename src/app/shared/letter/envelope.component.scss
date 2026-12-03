@@ -22,7 +22,10 @@ $envelope: #dcd7ca;
   position: absolute;
   top: 50%;
   left: 34%;
-  font: 400 clamp(1rem, 5.6cqi, 1.25rem) / 1.4 'Boska', Georgia, serif;
+  font:
+    400 clamp(1rem, 5.6cqi, 1.25rem) / 1.4 "Boska",
+    Georgia,
+    serif;
   color: var(--pen);
 }
 

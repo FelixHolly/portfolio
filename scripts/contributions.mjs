@@ -17,7 +17,11 @@ async function refresh({ isLogin, loginFrom, QUERY, serialise, snapshotFrom }, t
 
   const response = await fetch(API, {
     method: "POST",
-    headers: { authorization: `Bearer ${token}`, "content-type": "application/json", "user-agent": "contribution-window" },
+    headers: {
+      authorization: `Bearer ${token}`,
+      "content-type": "application/json",
+      "user-agent": "contribution-window",
+    },
     // The login travels as a variable, never as part of the query's text
     body: JSON.stringify({ query: QUERY, variables: { login } }),
     signal: AbortSignal.timeout(TIMEOUT_MS),
@@ -46,8 +50,12 @@ try {
     const { from, to, total, weeks } = await refresh(calendar, token);
     console.log(`contributions: ${total} from ${from} to ${to}, in ${weeks.length} weeks`);
   } catch (error) {
-    console.warn(`${mark}contributions not refreshed, the snapshot stays as it is (${calendar.reasonOf(error, token)})`);
+    console.warn(
+      `${mark}contributions not refreshed, the snapshot stays as it is (${calendar.reasonOf(error, token)})`
+    );
   }
 } catch {
-  console.warn(`${mark}contributions not refreshed, the snapshot stays as it is (the script could not be loaded)`);
+  console.warn(
+    `${mark}contributions not refreshed, the snapshot stays as it is (the script could not be loaded)`
+  );
 }

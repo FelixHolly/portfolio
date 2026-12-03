@@ -45,7 +45,7 @@ export class QualityController {
     private readonly ladder: readonly QualityTier[],
     startAt: number,
     private readonly onStep: (tier: QualityTier) => void,
-    private readonly onTooSlow: () => void,
+    private readonly onTooSlow: () => void
   ) {
     this.index = Math.min(Math.max(startAt, 0), ladder.length - 1);
   }

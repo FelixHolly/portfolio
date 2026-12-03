@@ -29,13 +29,17 @@ describe("GlobalErrorHandler", () => {
     expect(logged).toHaveBeenCalledOnceWith("Global error caught:", error);
     expect(notifications.showError).toHaveBeenCalledOnceWith(
       "Unexpected Error",
-      "Something went wrong. Please try again or refresh the page.",
+      "Something went wrong. Please try again or refresh the page."
     );
   });
 
   it("knows a lazy chunk that failed to load in each browser's own words", () => {
-    expect(titleFor(new TypeError("Failed to fetch dynamically imported module: https://x/chunk-A.js"))).toBe("Loading Error");
-    expect(titleFor(new TypeError("error loading dynamically imported module"))).toBe("Loading Error");
+    expect(
+      titleFor(new TypeError("Failed to fetch dynamically imported module: https://x/chunk-A.js"))
+    ).toBe("Loading Error");
+    expect(titleFor(new TypeError("error loading dynamically imported module"))).toBe(
+      "Loading Error"
+    );
     expect(titleFor(new TypeError("Importing a module script failed."))).toBe("Loading Error");
     expect(titleFor(new Error("Loading chunk 12 failed"))).toBe("Loading Error");
   });

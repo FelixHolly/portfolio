@@ -1,4 +1,9 @@
-import { ApplicationConfig, ErrorHandler, isDevMode, provideZonelessChangeDetection } from "@angular/core";
+import {
+  ApplicationConfig,
+  ErrorHandler,
+  isDevMode,
+  provideZonelessChangeDetection,
+} from "@angular/core";
 import { provideRouter, withInMemoryScrolling, withRouterConfig } from "@angular/router";
 import { provideServiceWorker } from "@angular/service-worker";
 
@@ -14,7 +19,7 @@ export const appConfig: ApplicationConfig = {
       // the catalogue glides there itself, because Mobile Safari rushes a scroll left to the browser
       withInMemoryScrolling({ anchorScrolling: "disabled" }),
       // Clicking the room you already scrolled away from must scroll back to it
-      withRouterConfig({ onSameUrlNavigation: "reload" }),
+      withRouterConfig({ onSameUrlNavigation: "reload" })
     ),
     { provide: ErrorHandler, useClass: GlobalErrorHandler },
     provideServiceWorker("ngsw-worker.js", {

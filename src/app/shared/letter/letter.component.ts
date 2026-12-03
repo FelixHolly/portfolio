@@ -9,7 +9,13 @@ import {
   signal,
   viewChild,
 } from "@angular/core";
-import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from "@angular/forms";
+import {
+  AbstractControl,
+  FormBuilder,
+  ReactiveFormsModule,
+  ValidationErrors,
+  Validators,
+} from "@angular/forms";
 import { CORRESPONDENCE } from "../../core/content/correspondence.content";
 import { EmailService } from "../../core/email/email.service";
 import { ElsewhereComponent } from "./elsewhere.component";
@@ -66,7 +72,9 @@ export class LetterComponent {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       // Focus after the error text exists, so it is read out with the field
-      this.focusNext(() => this.formElement()?.nativeElement.querySelector<HTMLElement>(".ng-invalid[formControlName]"));
+      this.focusNext(() =>
+        this.formElement()?.nativeElement.querySelector<HTMLElement>(".ng-invalid[formControlName]")
+      );
       return;
     }
 
@@ -82,11 +90,15 @@ export class LetterComponent {
       // The sheet is gone, so focus moves to what replaced it
       this.focusNext(() => this.sent()?.nativeElement);
       // The envelope is shorter than the sheet was, which can leave it half under the page header
-      afterNextRender(() => this.host.nativeElement.scrollIntoView({ block: "nearest" }), { injector: this.injector });
+      afterNextRender(() => this.host.nativeElement.scrollIntoView({ block: "nearest" }), {
+        injector: this.injector,
+      });
     } catch {
       this.failed.set(true);
       // The button was disabled under the visitor's focus while sending
-      this.focusNext(() => this.formElement()?.nativeElement.querySelector<HTMLElement>("button[type=submit]"));
+      this.focusNext(() =>
+        this.formElement()?.nativeElement.querySelector<HTMLElement>("button[type=submit]")
+      );
     } finally {
       this.loading.set(false);
     }

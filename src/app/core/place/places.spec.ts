@@ -1,4 +1,13 @@
-import { catalogueAnchor, EXIT, placeFromHash, roomOf, ROOMS, SKILLS, titleFor, workPlace } from "./places";
+import {
+  catalogueAnchor,
+  EXIT,
+  placeFromHash,
+  roomOf,
+  ROOMS,
+  SKILLS,
+  titleFor,
+  workPlace,
+} from "./places";
 
 const SLUGS = ["kuechenschelle", "reloo"];
 const TITLES = { kuechenschelle: "Küchenschelle", reloo: "ReLoo" };
@@ -6,13 +15,31 @@ const SITE_TITLE = "Felix Hollndonner, Technical Lead and Full-Stack Developer";
 
 describe("places", () => {
   it("lists the five rooms in walking order", () => {
-    expect(ROOMS.map((room) => room.id)).toEqual(["entrance", "developer", "works", "visitors-book", "correspondence"]);
+    expect(ROOMS.map((room) => room.id)).toEqual([
+      "entrance",
+      "developer",
+      "works",
+      "visitors-book",
+      "correspondence",
+    ]);
     expect(ROOMS.map((room) => room.numeral)).toEqual(["", "I", "II", "III", "IV"]);
   });
 
   it("gives every room an everyday word for the catalogue's navigation, beside its museum name", () => {
-    expect(ROOMS.map((room) => room.plain)).toEqual(["Home", "About", "Work", "References", "Contact"]);
-    expect(ROOMS.map((room) => room.name)).toEqual(["Entrance", "The Developer", "The Works", "Visitors' Book", "Correspondence"]);
+    expect(ROOMS.map((room) => room.plain)).toEqual([
+      "Home",
+      "About",
+      "Work",
+      "References",
+      "Contact",
+    ]);
+    expect(ROOMS.map((room) => room.name)).toEqual([
+      "Entrance",
+      "The Developer",
+      "The Works",
+      "Visitors' Book",
+      "Correspondence",
+    ]);
   });
 
   describe("placeFromHash", () => {
@@ -117,11 +144,24 @@ describe("places", () => {
     }
 
     it("names the tab after the work at a work's place, in either hash style", () => {
-      expect(titleFor(workPlace("kuechenschelle"), TITLES)).toBe("Küchenschelle - Felix Hollndonner");
+      expect(titleFor(workPlace("kuechenschelle"), TITLES)).toBe(
+        "Küchenschelle - Felix Hollndonner"
+      );
       expect(titleFor("works-reloo", TITLES)).toBe("ReLoo - Felix Hollndonner");
     });
 
-    for (const place of ["nowhere", "", "home", "DEVELOPER", "works/greenwave", "works/", "works/constructor", "developer/", "developer/portrait", "skills"]) {
+    for (const place of [
+      "nowhere",
+      "",
+      "home",
+      "DEVELOPER",
+      "works/greenwave",
+      "works/",
+      "works/constructor",
+      "developer/",
+      "developer/portrait",
+      "skills",
+    ]) {
       it(`falls back to the site's own title at the unknown place "${place}"`, () => {
         expect(titleFor(place, TITLES)).toBe(SITE_TITLE);
       });

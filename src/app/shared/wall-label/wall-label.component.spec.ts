@@ -3,7 +3,12 @@ import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { Work } from "../../core/content/work.model";
 import { WallLabelComponent } from "./wall-label.component";
 
-const IMAGE = { src: "assets/works/reloo.webp", alt: "A screen", caption: "Fig.", orientation: "portrait" } as const;
+const IMAGE = {
+  src: "assets/works/reloo.webp",
+  alt: "A screen",
+  caption: "Fig.",
+  orientation: "portrait",
+} as const;
 
 const COMMISSION: Work = {
   slug: "piece",
@@ -50,7 +55,10 @@ describe("WallLabelComponent", () => {
     expect(element.textContent).toContain("It shipped.");
 
     const links = Array.from(element.querySelectorAll("a"));
-    expect(links.map((link) => link.getAttribute("href"))).toEqual(["https://example.com", "https://example.com/code"]);
+    expect(links.map((link) => link.getAttribute("href"))).toEqual([
+      "https://example.com",
+      "https://example.com/code",
+    ]);
     for (const link of links) {
       expect(link.target).toBe("_blank");
       expect(link.rel).toContain("noopener");
@@ -63,7 +71,9 @@ describe("WallLabelComponent", () => {
     expect(element.querySelector(".room-number")?.textContent).toContain("Study");
     expect(element.querySelectorAll("a").length).toBe(0);
     expect(element.textContent).not.toContain("Outcome");
-    const empty = Array.from(element.querySelectorAll("p, dd, dt")).filter((node) => !node.textContent?.trim());
+    const empty = Array.from(element.querySelectorAll("p, dd, dt")).filter(
+      (node) => !node.textContent?.trim()
+    );
     expect(empty.length).toBe(0);
   });
 
@@ -72,7 +82,9 @@ describe("WallLabelComponent", () => {
 
     expect(element.querySelector(".room-number")?.textContent?.trim()).toBe("Self-portrait");
     expect(element.textContent).toContain("It shipped.");
-    expect(Array.from(element.querySelectorAll("a")).map((link) => link.getAttribute("href"))).toEqual(["https://example.com/code"]);
+    expect(
+      Array.from(element.querySelectorAll("a")).map((link) => link.getAttribute("href"))
+    ).toEqual(["https://example.com/code"]);
     expect(element.querySelector("a")?.textContent).toContain("View the code");
   });
 
@@ -106,33 +118,45 @@ describe("WallLabelComponent", () => {
   });
 
   describe("on the gallery's wall, with no options set", () => {
-    const WALL_LINK = "inline-flex items-center gap-2 min-h-6 text-gold hover:text-bone transition-colors";
+    const WALL_LINK =
+      "inline-flex items-center gap-2 min-h-6 text-gold hover:text-bone transition-colors";
 
     beforeEach(() => render(COMMISSION));
 
     it("keeps its one arrangement: kind, title, year and materials, the four entries, then the links", () => {
-      expect(Array.from(element.children).map((child) => child.tagName)).toEqual(["P", "H3", "P", "DL", "P"]);
+      expect(Array.from(element.children).map((child) => child.tagName)).toEqual([
+        "P",
+        "H3",
+        "P",
+        "DL",
+        "P",
+      ]);
       expect(Array.from(element.querySelectorAll("dt")).map((term) => term.textContent)).toEqual([
         "The problem",
         "What I built",
         "My role",
         "Outcome",
       ]);
-      expect(Array.from(element.querySelectorAll("dd")).map((detail) => detail.textContent)).toEqual([
-        "A problem.",
-        "A thing.",
-        "Sole developer.",
-        "It shipped.",
-      ]);
+      expect(
+        Array.from(element.querySelectorAll("dd")).map((detail) => detail.textContent)
+      ).toEqual(["A problem.", "A thing.", "Sole developer.", "It shipped."]);
     });
 
     it("carries none of the page's classes, so nothing on the wall changes size", () => {
       expect(element.className).toBe("block");
-      expect(element.querySelector(".lead, .meta, .actions, .role, .plaque, .quiet-action")).toBeNull();
-      expect(element.querySelector("h3 + p")?.className).toBe("mt-3 font-mono text-xs uppercase tracking-[0.2em] text-stone leading-relaxed");
-      expect(element.querySelector("dl + p")?.className).toBe("mt-4 flex flex-wrap gap-x-6 gap-y-2 font-mono text-sm");
+      expect(
+        element.querySelector(".lead, .meta, .actions, .role, .plaque, .quiet-action")
+      ).toBeNull();
+      expect(element.querySelector("h3 + p")?.className).toBe(
+        "mt-3 font-mono text-xs uppercase tracking-[0.2em] text-stone leading-relaxed"
+      );
+      expect(element.querySelector("dl + p")?.className).toBe(
+        "mt-4 flex flex-wrap gap-x-6 gap-y-2 font-mono text-sm"
+      );
       for (const term of Array.from(element.querySelectorAll("dt"))) {
-        expect(term.className).toBe("font-mono text-[0.7rem] uppercase tracking-[0.18em] text-stone");
+        expect(term.className).toBe(
+          "font-mono text-[0.7rem] uppercase tracking-[0.18em] text-stone"
+        );
       }
     });
 
@@ -164,8 +188,12 @@ describe("WallLabelComponent", () => {
 
       expect(live.className).toBe("plaque");
       expect(code.className).toBe("quiet-action");
-      expect(live.textContent?.replace(/\s+/g, " ").trim()).toBe("Visit the live site of Piece (opens in a new tab)");
-      expect(code.textContent?.replace(/\s+/g, " ").trim()).toBe("View the code of Piece (opens in a new tab)");
+      expect(live.textContent?.replace(/\s+/g, " ").trim()).toBe(
+        "Visit the live site of Piece (opens in a new tab)"
+      );
+      expect(code.textContent?.replace(/\s+/g, " ").trim()).toBe(
+        "View the code of Piece (opens in a new tab)"
+      );
       expect(parseFloat(getComputedStyle(code).minHeight)).toBeGreaterThanOrEqual(44);
     });
 
@@ -181,7 +209,11 @@ describe("WallLabelComponent", () => {
       renderOnPage(COMMISSION, { lead: true });
 
       expect(element.querySelector("h3 + .lead")?.textContent).toBe("A thing.");
-      expect(Array.from(element.querySelectorAll("dt")).map((term) => term.textContent)).toEqual(["The problem", "My role", "Outcome"]);
+      expect(Array.from(element.querySelectorAll("dt")).map((term) => term.textContent)).toEqual([
+        "The problem",
+        "My role",
+        "Outcome",
+      ]);
       expect(element.textContent?.split("A thing.").length).toBe(2);
     });
 
@@ -205,7 +237,9 @@ describe("WallLabelComponent", () => {
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [WallLabelComponent],
-  template: `<app-wall-label placement="page" [work]="work"><img alt="A picture" src="data:," /></app-wall-label>`,
+  template: `<app-wall-label placement="page" [work]="work"
+    ><img alt="A picture" src="data:,"
+  /></app-wall-label>`,
 })
 class PictureHostComponent {
   readonly work = COMMISSION;
@@ -217,7 +251,14 @@ describe("WallLabelComponent with a picture projected into it", () => {
     fixture.detectChanges();
     const label: HTMLElement = fixture.nativeElement.querySelector("app-wall-label");
 
-    expect(Array.from(label.children).map((child) => child.tagName)).toEqual(["P", "H3", "IMG", "P", "DL", "P"]);
+    expect(Array.from(label.children).map((child) => child.tagName)).toEqual([
+      "P",
+      "H3",
+      "IMG",
+      "P",
+      "DL",
+      "P",
+    ]);
     expect(label.querySelectorAll("h3").length).toBe(1);
   });
 });

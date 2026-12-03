@@ -22,7 +22,12 @@ export class EmailService {
     };
 
     try {
-      await emailjs.send(this.config.serviceId, this.config.templateId, templateParams, this.config.publicKey);
+      await emailjs.send(
+        this.config.serviceId,
+        this.config.templateId,
+        templateParams,
+        this.config.publicKey
+      );
     } catch (error) {
       console.error("Email send failed:", error);
       throw new Error("Failed to send email. Please try again later.");

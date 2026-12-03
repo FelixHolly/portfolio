@@ -1,4 +1,3 @@
-
 import { inject, Injectable, DOCUMENT } from "@angular/core";
 
 const STORAGE_KEY = "fh.view";
@@ -27,7 +26,10 @@ export class ViewEnvironment {
   }
 
   savesData(): boolean {
-    return (this.window?.navigator as (Navigator & ConnectionHint) | undefined)?.connection?.saveData === true;
+    return (
+      (this.window?.navigator as (Navigator & ConnectionHint) | undefined)?.connection?.saveData ===
+      true
+    );
   }
 
   viewport(): { width: number; height: number } {

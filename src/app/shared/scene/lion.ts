@@ -17,7 +17,7 @@ export function loadLion(
   assets: { dracoPath: string; lionModel: string },
   stand: LionStand,
   onReady: (lion: Group) => void,
-  onFail: () => void,
+  onFail: () => void
 ): () => void {
   const draco = new DRACOLoader();
   draco.setDecoderPath(assets.dracoPath);
@@ -54,7 +54,7 @@ export function loadLion(
     undefined,
     () => {
       if (!cancelled) onFail();
-    },
+    }
   );
 
   return () => {

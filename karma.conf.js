@@ -3,14 +3,14 @@
 // required because the gallery scene specs create a WebGLRenderer.
 module.exports = function (config) {
   config.set({
-    basePath: '',
-    frameworks: ['jasmine', '@angular-devkit/build-angular'],
+    basePath: "",
+    frameworks: ["jasmine", "@angular-devkit/build-angular"],
     plugins: [
-      require('karma-jasmine'),
-      require('karma-chrome-launcher'),
-      require('karma-jasmine-html-reporter'),
-      require('karma-coverage'),
-      require('@angular-devkit/build-angular/plugins/karma'),
+      require("karma-jasmine"),
+      require("karma-chrome-launcher"),
+      require("karma-jasmine-html-reporter"),
+      require("karma-coverage"),
+      require("@angular-devkit/build-angular/plugins/karma"),
     ],
     client: {
       jasmine: {},
@@ -20,20 +20,20 @@ module.exports = function (config) {
       suppressAll: true, // removes the duplicated traces
     },
     coverageReporter: {
-      dir: require('path').join(__dirname, './coverage/treejs-portfolio'),
-      subdir: '.',
-      reporters: [{ type: 'html' }, { type: 'text-summary' }],
+      dir: require("path").join(__dirname, "./coverage/treejs-portfolio"),
+      subdir: ".",
+      reporters: [{ type: "html" }, { type: "text-summary" }],
     },
-    reporters: ['progress', 'kjhtml'],
-    browsers: ['Chrome'],
+    reporters: ["progress", "kjhtml"],
+    browsers: ["Chrome"],
     customLaunchers: {
       ChromeHeadlessWebGL: {
-        base: 'ChromeHeadless',
+        base: "ChromeHeadless",
         flags: [
-          '--use-gl=angle',
-          '--use-angle=swiftshader',
-          '--enable-unsafe-swiftshader',
-          '--no-sandbox',
+          "--use-gl=angle",
+          "--use-angle=swiftshader",
+          "--enable-unsafe-swiftshader",
+          "--no-sandbox",
         ],
       },
     },

@@ -4,7 +4,14 @@ $hairline: rgba(31, 42, 68, 0.2);
 $firm: rgba(42, 33, 26, 0.55);
 $grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='1.4' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .3 0 0 0 0 .24 0 0 0 0 .16 0 0 0 .22 -.06'/></filter><rect width='100%25' height='100%25' filter='url(%23g)'/></svg>");
 /* One writing line: the rule sits a little above the foot of each line of text */
-$rules: linear-gradient(to bottom, transparent calc(var(--line) - 5px), $hairline 0, $hairline calc(var(--line) - 4px), transparent 0) 0 0 / 100% var(--line);
+$rules: linear-gradient(
+    to bottom,
+    transparent calc(var(--line) - 5px),
+    $hairline 0,
+    $hairline calc(var(--line) - 4px),
+    transparent 0
+  )
+  0 0 / 100% var(--line);
 
 /* The sheet is the only paper; everything around it is the page's own type on its dark ground */
 :host {
@@ -25,7 +32,7 @@ $rules: linear-gradient(to bottom, transparent calc(var(--line) - 5px), $hairlin
 
 .title,
 .sent-title {
-  font-family: 'Boska', Georgia, serif;
+  font-family: "Boska", Georgia, serif;
   font-weight: 500;
   color: $bone;
 }
@@ -42,7 +49,10 @@ $rules: linear-gradient(to bottom, transparent calc(var(--line) - 5px), $hairlin
   box-shadow:
     0 1px 2px rgba(0, 0, 0, 0.45),
     0 20px 40px -16px rgba(0, 0, 0, 0.7);
-  font: 400 1.125rem / var(--line) 'Boska', Georgia, serif;
+  font:
+    400 1.125rem / var(--line) "Boska",
+    Georgia,
+    serif;
   font-variant-numeric: lining-nums;
   color: var(--pen);
 }
@@ -85,7 +95,8 @@ textarea {
   field-sizing: content;
   /* The last rule stays put and is firm enough to show where the field ends */
   background:
-    linear-gradient(var(--end, $firm) 0 0) 0 calc(100% - 4px + var(--thick, 0px)) / 100% calc(1px + var(--thick, 0px)) no-repeat,
+    linear-gradient(var(--end, $firm) 0 0) 0 calc(100% - 4px + var(--thick, 0px)) / 100%
+      calc(1px + var(--thick, 0px)) no-repeat,
     $rules local;
 }
 
@@ -111,7 +122,9 @@ input {
 .closing label,
 .error {
   display: block;
-  font: 400 0.75rem / 1.2 'General Sans', sans-serif;
+  font:
+    400 0.75rem / 1.2 "General Sans",
+    sans-serif;
 }
 
 .closing label {

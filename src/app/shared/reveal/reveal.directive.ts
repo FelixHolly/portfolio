@@ -28,7 +28,7 @@ export class RevealDirective implements AfterViewInit, OnDestroy {
           this.observer?.disconnect();
         }
       },
-      { threshold: 0.12, rootMargin: "0px 0px -8% 0px" },
+      { threshold: 0.12, rootMargin: "0px 0px -8% 0px" }
     );
     this.observer.observe(node);
   }

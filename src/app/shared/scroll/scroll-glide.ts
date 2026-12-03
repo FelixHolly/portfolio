@@ -15,13 +15,17 @@ const PACE = [0.4, 0, 0, 1] as const;
 const TAKEOVER = ["wheel", "touchstart", "touchmove", "pointerdown"] as const;
 
 export function glideDuration(pixels: number): number {
-  return Math.min(Math.max(MS_PER_ROOT_PIXEL * Math.sqrt(Math.abs(pixels)), SHORTEST_MS), LONGEST_MS);
+  return Math.min(
+    Math.max(MS_PER_ROOT_PIXEL * Math.sqrt(Math.abs(pixels)), SHORTEST_MS),
+    LONGEST_MS
+  );
 }
 
 /** The share of the way covered after a share of the time, both 0 to 1. */
 export function glideEase(share: number): number {
   const [x1, y1, x2, y2] = PACE;
-  const along = (a: number, b: number, s: number) => 3 * a * s * (1 - s) ** 2 + 3 * b * s * s * (1 - s) + s ** 3;
+  const along = (a: number, b: number, s: number) =>
+    3 * a * s * (1 - s) ** 2 + 3 * b * s * s * (1 - s) + s ** 3;
   // The curve gives time and way for a parameter of its own, found by halving: time only ever grows with it
   let low = 0;
   let high = 1;
@@ -55,7 +59,11 @@ export class ScrollGlide {
    * Glides to wherever `target` points, asked again every frame; replaces a glide under way. `onStep` is told each position as it
    * is set. A key handler below the window that begins a glide must prevent the key's default, or that key ends it as a takeover.
    */
-  to(target: () => number, onStep?: (top: number) => void, spared?: GlideSpare): Promise<GlideOutcome> {
+  to(
+    target: () => number,
+    onStep?: (top: number) => void,
+    spared?: GlideSpare
+  ): Promise<GlideOutcome> {
     const window = this.window;
     const from = window?.scrollY ?? 0;
     this.cancel();
@@ -88,7 +96,8 @@ export class ScrollGlide {
       // A mouse pressed on a link or a button is working that control; any other press, and every touch, may begin a scroll
       const interrupt = (event: Event) => {
         if (spared?.(event)) return;
-        const pressed = event instanceof PointerEvent && event.pointerType === "mouse" ? event.target : null;
+        const pressed =
+          event instanceof PointerEvent && event.pointerType === "mouse" ? event.target : null;
         if (!(pressed instanceof Element && pressed.closest("a, button"))) end("interrupted");
       };
       // A key the page handled itself is no takeover: one held down, or pressed again, would halt the very walk it asks for
@@ -104,7 +113,12 @@ export class ScrollGlide {
           share = Math.min((now - began) / duration, 1);
           const way = from + (to - from) * glideEase(share);
           // A fraction the window rounds off in its report could read as a step back; rounding towards the start never oversteps
-          const top = share === 1 ? to : to > from ? Math.max(Math.floor(way), from) : Math.min(Math.ceil(way), from);
+          const top =
+            share === 1
+              ? to
+              : to > from
+                ? Math.max(Math.floor(way), from)
+                : Math.min(Math.ceil(way), from);
           // Said outright: where a stylesheet makes scrolling smooth, the default would animate every step again
           window.scrollTo({ top, behavior: "instant" });
           onStep?.(top);
@@ -120,7 +134,8 @@ export class ScrollGlide {
 
       this.end = end;
       // In the capture phase: a takeover is seen first, whatever the page then does with the event
-      for (const type of TAKEOVER) window.addEventListener(type, interrupt, { capture: true, passive: true });
+      for (const type of TAKEOVER)
+        window.addEventListener(type, interrupt, { capture: true, passive: true });
       // In the bubble phase, after the page's own listeners: by then it has said whether the key was its own
       window.addEventListener("keydown", onKey);
       frame = window.requestAnimationFrame(step);

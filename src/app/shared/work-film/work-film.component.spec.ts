@@ -2,7 +2,10 @@ import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { WorkFilm } from "../../core/content/work.model";
 import { WorkFilmComponent } from "./work-film.component";
 
-const FILM: WorkFilm = { src: "assets/works/piece-film.webm", description: "A visit to the site, from home page to recipe." };
+const FILM: WorkFilm = {
+  src: "assets/works/piece-film.webm",
+  description: "A visit to the site, from home page to recipe.",
+};
 
 describe("WorkFilmComponent", () => {
   let fixture: ComponentFixture<WorkFilmComponent>;
@@ -48,7 +51,10 @@ describe("WorkFilmComponent", () => {
   });
 
   it("follows a change of film", () => {
-    fixture.componentRef.setInput("film", { src: "assets/works/other.webm", description: "Another film." });
+    fixture.componentRef.setInput("film", {
+      src: "assets/works/other.webm",
+      description: "Another film.",
+    });
     fixture.detectChanges();
 
     expect(video.getAttribute("src")).toBe("assets/works/other.webm");

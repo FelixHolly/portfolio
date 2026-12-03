@@ -26,7 +26,9 @@ describe("LetterComponent", () => {
   });
 
   function errors(): string[] {
-    return Array.from(element.querySelectorAll("[id$='-error']")).map((node) => node.textContent!.trim());
+    return Array.from(element.querySelectorAll("[id$='-error']")).map((node) =>
+      node.textContent!.trim()
+    );
   }
 
   function text(node: Element | null | undefined): string {
@@ -80,7 +82,9 @@ describe("LetterComponent", () => {
 
     it("opens with the salutation as the message's label, and closes with the signing lines", () => {
       const label = element.querySelector('label[for="letter-message"]')!;
-      const order = Array.from(element.querySelectorAll("[formControlName]")).map((field) => field.id);
+      const order = Array.from(element.querySelectorAll("[formControlName]")).map(
+        (field) => field.id
+      );
 
       expect(label.textContent).toContain("Dear Felix,");
       expect(label.textContent).toContain("your message");
@@ -89,7 +93,9 @@ describe("LetterComponent", () => {
     });
 
     it("leaves the invitation where the message will be written", () => {
-      expect(message().placeholder).toBe("Hiring for a role, or want to talk a project through? A few lines are enough.");
+      expect(message().placeholder).toBe(
+        "Hiring for a role, or want to talk a project through? A few lines are enough."
+      );
       expect(message().placeholder).toBe(CORRESPONDENCE.invitation);
     });
 
@@ -124,13 +130,19 @@ describe("LetterComponent", () => {
       const elsewhere = element.querySelector("app-letter-elsewhere")!;
       const [cv, ...links] = Array.from(elsewhere.querySelectorAll("a"));
 
-      expect(text(elsewhere)).toBe("Or download my CV, or find me on LinkedIn (opens in a new tab) or GitHub (opens in a new tab).");
+      expect(text(elsewhere)).toBe(
+        "Or download my CV, or find me on LinkedIn (opens in a new tab) or GitHub (opens in a new tab)."
+      );
       expect(follows(sheet(), elsewhere)).toBeTrue();
       expect(sheet().contains(elsewhere)).toBeFalse();
       expect(cv.getAttribute("href")).toBe("assets/felix-hollndonner-resume.pdf");
       expect(cv.hasAttribute("download")).toBeTrue();
-      expect(links.map((link) => link.getAttribute("href"))).toEqual(CORRESPONDENCE.links.map((link) => link.href));
-      expect(links.every((link) => link.target === "_blank" && link.rel === "noopener noreferrer")).toBeTrue();
+      expect(links.map((link) => link.getAttribute("href"))).toEqual(
+        CORRESPONDENCE.links.map((link) => link.href)
+      );
+      expect(
+        links.every((link) => link.target === "_blank" && link.rel === "noopener noreferrer")
+      ).toBeTrue();
       expect(element.querySelector('a[href^="mailto:"]')).toBeNull();
       expect(element.textContent).not.toMatch(/[\w.]+@[\w-]+\.\w+/);
     });
@@ -145,7 +157,11 @@ describe("LetterComponent", () => {
     it("refuses an empty letter: three errors in reading order, nothing sent, focus on the message", async () => {
       await send();
 
-      expect(errors()).toEqual(["Write a line or two first", "Add your name", "Enter a valid email address"]);
+      expect(errors()).toEqual([
+        "Write a line or two first",
+        "Add your name",
+        "Enter a valid email address",
+      ]);
       expect(email.sendContactEmail).not.toHaveBeenCalled();
       expect(posted).not.toHaveBeenCalled();
       expect(document.activeElement?.id).toBe("letter-message");
@@ -254,9 +270,19 @@ describe("LetterComponent", () => {
     });
 
     it("is the next stop for the Tab key after the signing lines, ahead of the links", () => {
-      const stops = Array.from(element.querySelectorAll<HTMLElement>("textarea, input, button, a")).map((stop) => stop.id || stop.tagName);
+      const stops = Array.from(
+        element.querySelectorAll<HTMLElement>("textarea, input, button, a")
+      ).map((stop) => stop.id || stop.tagName);
 
-      expect(stops).toEqual(["letter-message", "letter-name", "letter-email", "BUTTON", "A", "A", "A"]);
+      expect(stops).toEqual([
+        "letter-message",
+        "letter-name",
+        "letter-email",
+        "BUTTON",
+        "A",
+        "A",
+        "A",
+      ]);
       expect(element.querySelector("[tabindex]")).toBeNull();
     });
 
@@ -282,7 +308,11 @@ describe("LetterComponent", () => {
       await sendValid();
 
       expect(email.sendContactEmail).toHaveBeenCalledOnceWith(VALID);
-      expect(Object.keys(email.sendContactEmail.calls.mostRecent().args[0]).sort()).toEqual(["email", "message", "name"]);
+      expect(Object.keys(email.sendContactEmail.calls.mostRecent().args[0]).sort()).toEqual([
+        "email",
+        "message",
+        "name",
+      ]);
     });
 
     it("emits posted once, then says where the answer will go in place of the sheet", async () => {
@@ -292,7 +322,9 @@ describe("LetterComponent", () => {
       expect(posted).toHaveBeenCalledTimes(1);
       expect(element.querySelector("form")).toBeNull();
       expect(sheet()).toBeNull();
-      expect(text(element.querySelector(`#${status.getAttribute("aria-labelledby")}`))).toBe("Your letter is on its way.");
+      expect(text(element.querySelector(`#${status.getAttribute("aria-labelledby")}`))).toBe(
+        "Your letter is on its way."
+      );
       expect(status.textContent).toContain("I will write back to ada@example.com.");
       expect(document.activeElement).toBe(status);
       expect(component.loading()).toBeFalse();
@@ -311,7 +343,9 @@ describe("LetterComponent", () => {
 
       const envelope = element.querySelector("app-letter-envelope")!;
       const stamp = envelope.querySelector(".stamp")!;
-      expect(text(envelope.querySelector(".address"))).toBe("An envelope addressed to Felix Hollndonner, Room IV, Correspondence");
+      expect(text(envelope.querySelector(".address"))).toBe(
+        "An envelope addressed to Felix Hollndonner, Room IV, Correspondence"
+      );
       expect(stamp.getAttribute("aria-hidden")).toBe("true");
       expect(stamp.querySelector("img")?.getAttribute("alt")).toBe("");
       expect(text(stamp)).toBe("");
@@ -328,7 +362,9 @@ describe("LetterComponent", () => {
 
       expect(element.querySelector("h2")).toBe(heading);
       expect(element.querySelectorAll("h1, h2, h3, h4").length).toBe(1);
-      expect(element.querySelectorAll("app-letter-elsewhere a").length).toBe(CORRESPONDENCE.links.length + 1);
+      expect(element.querySelectorAll("app-letter-elsewhere a").length).toBe(
+        CORRESPONDENCE.links.length + 1
+      );
       expect(element.textContent!.replace("ada@example.com", "")).not.toMatch(/[\w.]+@[\w-]+\.\w+/);
     });
 
@@ -356,7 +392,9 @@ describe("LetterComponent", () => {
       await send();
 
       const alert = element.querySelector('form [role="alert"]')!;
-      expect(text(alert)).toBe("The letter did not go out. What you wrote is still here: try again in a moment, or use the links below.");
+      expect(text(alert)).toBe(
+        "The letter did not go out. What you wrote is still here: try again in a moment, or use the links below."
+      );
       expect(alert.querySelector("svg, img")).toBeNull();
       expect(sheet().contains(alert)).toBeFalse();
       expect(follows(sheet(), alert)).toBeTrue();

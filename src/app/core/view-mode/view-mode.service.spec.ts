@@ -99,7 +99,10 @@ describe("ViewModeService", () => {
       await service.switchTo("catalogue");
 
       expect(environment.stored).toBe("catalogue");
-      expect(navigate).toHaveBeenCalledOnceWith(["/"], { fragment: undefined, onSameUrlNavigation: "reload" });
+      expect(navigate).toHaveBeenCalledOnceWith(["/"], {
+        fragment: undefined,
+        onSameUrlNavigation: "reload",
+      });
       expect(service.resolve(null)).toBe("catalogue");
     });
 

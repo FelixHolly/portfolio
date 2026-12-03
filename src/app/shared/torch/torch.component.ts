@@ -1,4 +1,10 @@
-import { ChangeDetectionStrategy, Component, ElementRef, OnDestroy, viewChild } from "@angular/core";
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  OnDestroy,
+  viewChild,
+} from "@angular/core";
 
 /**
  * The visitor's torch: a faint warm glow that follows the cursor across
@@ -25,7 +31,9 @@ export class TorchComponent implements OnDestroy {
   private lit = false;
   private rafId = 0;
   private readonly ease =
-    typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : 0.1;
+    typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      ? 1
+      : 0.1;
 
   onMouseMove(event: MouseEvent): void {
     this.targetX = event.clientX;

@@ -24,7 +24,10 @@ describe("CaseStudyComponent", () => {
 
     const sections = Array.from(element.querySelectorAll("section"));
 
-    expect(sections.map((section) => section.querySelector("h3")?.textContent)).toEqual(["How it is built", "In numbers"]);
+    expect(sections.map((section) => section.querySelector("h3")?.textContent)).toEqual([
+      "How it is built",
+      "In numbers",
+    ]);
     expect(sections.map((section) => section.querySelector("p")?.textContent)).toEqual([
       "One app serves both sites.",
       "About 2,500 tests.",
@@ -43,10 +46,9 @@ describe("CaseStudyComponent", () => {
     render(SECTIONS, 4);
 
     expect(element.querySelectorAll("h3").length).toBe(0);
-    expect(Array.from(element.querySelectorAll("h4")).map((heading) => heading.textContent)).toEqual([
-      "How it is built",
-      "In numbers",
-    ]);
+    expect(
+      Array.from(element.querySelectorAll("h4")).map((heading) => heading.textContent)
+    ).toEqual(["How it is built", "In numbers"]);
   });
 
   it("follows a change of sections", () => {
@@ -55,7 +57,9 @@ describe("CaseStudyComponent", () => {
     fixture.componentRef.setInput("sections", [SECTIONS[1]]);
     fixture.detectChanges();
 
-    expect(Array.from(element.querySelectorAll("h3")).map((heading) => heading.textContent)).toEqual(["In numbers"]);
+    expect(
+      Array.from(element.querySelectorAll("h3")).map((heading) => heading.textContent)
+    ).toEqual(["In numbers"]);
   });
 
   it("renders nothing for an empty account", () => {

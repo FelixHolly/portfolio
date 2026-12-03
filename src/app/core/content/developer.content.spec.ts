@@ -2,7 +2,12 @@ import { DEVELOPER } from "./developer.content";
 
 describe("DEVELOPER", () => {
   it("groups the skills into four areas, the server's side of the stack first", () => {
-    expect(DEVELOPER.skills.map((group) => group.area)).toEqual(["Backend", "Frontend", "Data and operations", "Quality"]);
+    expect(DEVELOPER.skills.map((group) => group.area)).toEqual([
+      "Backend",
+      "Frontend",
+      "Data and operations",
+      "Quality",
+    ]);
   });
 
   it("lists the tools of each area in the order they are lettered", () => {
@@ -10,7 +15,13 @@ describe("DEVELOPER", () => {
       ["Java", "Spring Boot", "Spring Security", "Keycloak", "JPA and Hibernate", "REST APIs"],
       ["Angular", "TypeScript", "RxJS", "NgRx Signals", "SCSS and Tailwind", "Three.js"],
       ["PostgreSQL", "Flyway", "Docker", "GitHub Actions", "Linux servers", "AWS"],
-      ["Vitest and Jest", "Playwright and Cypress", "JUnit", "Accessibility testing", "Nx monorepos"],
+      [
+        "Vitest and Jest",
+        "Playwright and Cypress",
+        "JUnit",
+        "Accessibility testing",
+        "Nx monorepos",
+      ],
     ]);
   });
 
@@ -30,7 +41,8 @@ describe("DEVELOPER", () => {
   });
 
   it("uses no dash or ampersand to join two tools on one line", () => {
-    for (const tool of DEVELOPER.skills.flatMap((group) => [...group.tools])) expect(tool).not.toMatch(/[\u2013\u2014&/]/);
+    for (const tool of DEVELOPER.skills.flatMap((group) => [...group.tools]))
+      expect(tool).not.toMatch(/[\u2013\u2014&/]/);
   });
 
   it("hangs a portrait: a picture from the site's own assets, described for those who cannot see it", () => {

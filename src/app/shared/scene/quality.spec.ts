@@ -20,7 +20,8 @@ function watch(startAt = 0, ladder: readonly QualityTier[] = PLAIN) {
   /** Lets the scene run for `duration` seconds at `seconds` a frame. */
   const run = (seconds: number, duration: number, displayRatio = 2) =>
     frames(Math.ceil(duration / seconds), seconds, displayRatio);
-  const watchDisplay = (...beats: number[]) => beats.forEach((beat) => controller.displayFrame(beat));
+  const watchDisplay = (...beats: number[]) =>
+    beats.forEach((beat) => controller.displayFrame(beat));
 
   return { controller, steps, tooSlow, frame, frames, run, watchDisplay };
 }
@@ -32,7 +33,14 @@ describe("QUALITY_LADDER", () => {
   });
 
   it("mirrors the room in the floor at the top only, and gives nothing else up with it", () => {
-    expect(QUALITY_LADDER.map((tier) => tier.reflections)).toEqual([true, false, false, false, false, false]);
+    expect(QUALITY_LADDER.map((tier) => tier.reflections)).toEqual([
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+    ]);
     expect({ ...MIRRORING, reflections: false }).toEqual(SHARPEST);
   });
 });

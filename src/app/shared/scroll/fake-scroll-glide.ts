@@ -20,7 +20,11 @@ export class FakeScrollGlide implements Pick<ScrollGlide, "active" | "to" | "can
     return this.run?.target();
   }
 
-  to(target: () => number, onStep?: (top: number) => void, spared?: GlideSpare): Promise<GlideOutcome> {
+  to(
+    target: () => number,
+    onStep?: (top: number) => void,
+    spared?: GlideSpare
+  ): Promise<GlideOutcome> {
     this.cancel();
     return new Promise((end) => (this.run = { target, onStep, spared, end }));
   }
