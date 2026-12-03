@@ -1,5 +1,5 @@
 import { ContributionYear } from "../contributions/contribution-year";
-import { GLASS, levelBounds, levelOf, panes, UNGLAZED } from "./glazing";
+import { levelBounds, levelOf, PANE_COLORS, panes, UNGLAZED } from "./glazing";
 
 function yearOf(weeks: (number | null)[][]): ContributionYear {
   const total = weeks.flat().reduce<number>((sum, day) => sum + (day ?? 0), 0);
@@ -119,11 +119,11 @@ describe("panes", () => {
   });
 });
 
-describe("GLASS", () => {
+describe("PANE_COLORS", () => {
   it("has five colors that get lighter with each level", () => {
-    const light = GLASS.map(luminance);
+    const light = PANE_COLORS.map(luminance);
 
-    expect(GLASS.length).toBe(5);
+    expect(PANE_COLORS.length).toBe(5);
     for (let level = 1; level < light.length; level++)
       expect(light[level])
         .withContext(`level ${level}`)
@@ -131,7 +131,7 @@ describe("GLASS", () => {
   });
 
   it("is grey at level 0 and gets warmer with each level", () => {
-    const warmth = GLASS.map(
+    const warmth = PANE_COLORS.map(
       (hex) => parseInt(hex.slice(1, 3), 16) - parseInt(hex.slice(5, 7), 16)
     );
 
@@ -142,10 +142,10 @@ describe("GLASS", () => {
   });
 
   it("keeps the highest level well below the luminance of the paper color", () => {
-    expect(luminance(GLASS[4])).toBeLessThan(luminance("#e8e5de") * 0.6);
+    expect(luminance(PANE_COLORS[4])).toBeLessThan(luminance("#e8e5de") * 0.6);
   });
 
   it("makes UNGLAZED darker than every level", () => {
-    expect(luminance(UNGLAZED)).toBeLessThan(luminance(GLASS[0]));
+    expect(luminance(UNGLAZED)).toBeLessThan(luminance(PANE_COLORS[0]));
   });
 });

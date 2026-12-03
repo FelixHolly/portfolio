@@ -4,7 +4,7 @@ import { ContributionYear } from "../contributions/contribution-year";
 export type PaneLevel = 0 | 1 | 2 | 3 | 4;
 
 /** Pane color per level, from grey to deep amber; the gallery component reuses it as a legend. */
-export const GLASS = [
+export const PANE_COLORS = [
   "#5f6268",
   "#948c78",
   "#a8986a",

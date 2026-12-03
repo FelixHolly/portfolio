@@ -227,7 +227,7 @@ export class GalleryScene implements GalleryView {
 
     this.slots = pieceSlots(options.works);
     this.exit = exitStop(this.slots.length);
-    this.filmPlacement = filmPlacement(options.works, options.films);
+    this.filmPlacement = filmPlacement(options.works, options.autoplayFilms);
     this.lights = new GalleryLights(this.slots, !!options.catalogue);
     this.portrait = framedPicture(
       portraitSlot(options.portrait),
@@ -303,7 +303,7 @@ export class GalleryScene implements GalleryView {
   click(x: number, y: number): void {
     this.pickNdc.set(x, -y);
     const stop = this.pickStop();
-    if (stop !== null) this.options.onChosen(stop);
+    if (stop !== null) this.options.onSelect(stop);
   }
 
   resize(framing: PageFraming): void {
@@ -320,7 +320,7 @@ export class GalleryScene implements GalleryView {
     this.invalidate();
   }
 
-  post(): void {
+  postLetter(): void {
     this.envelopeFlight.send(performance.now(), this.options.reducedMotion);
     this.invalidate();
   }
@@ -514,7 +514,7 @@ export class GalleryScene implements GalleryView {
       interval,
       calls,
       triangles,
-      wired: isWireframeShown,
+      isWireframeShown,
       textures: memory.textures,
       programs: programs?.length ?? 0,
       tier: QUALITY_LADDER.indexOf(this.quality.tier) + 1,
@@ -548,7 +548,7 @@ export class GalleryScene implements GalleryView {
     if (stop === this.pointedStop) return;
     this.pointedStop = stop;
     this.pointedLight.point(stop);
-    this.options.onPointed(stop);
+    this.options.onHover(stop);
     this.invalidate();
   }
 
@@ -565,7 +565,7 @@ export class GalleryScene implements GalleryView {
     ) {
       const stop = this.pickStop();
       // Scrolling may have moved a text label under the pointer, which only the component knows
-      this.setPointedStop(this.options.mouseOnScene() ? stop : null);
+      this.setPointedStop(this.options.isMouseOverScene() ? stop : null);
     }
     return this.pointedLight.update(seconds);
   }

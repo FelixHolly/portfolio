@@ -83,7 +83,7 @@ describe("GalleryComponent", () => {
       "resize",
       "setPaused",
       "setFilmHeld",
-      "post",
+      "postLetter",
       "dispose",
     ]);
     factory = jasmine
@@ -435,7 +435,7 @@ describe("GalleryComponent", () => {
         undefined,
         undefined,
       ]);
-      expect(options?.films).toBeTrue();
+      expect(options?.autoplayFilms).toBeTrue();
       expect(scene.setFilmHeld.calls.allArgs()).toEqual([[false]]);
       expect(scene.resize).toHaveBeenCalled();
       expect(scene.jumpTo).toHaveBeenCalledTimes(1);
@@ -499,10 +499,10 @@ describe("GalleryComponent", () => {
       const letter = fixture.debugElement.query(By.directive(LetterComponent))
         .componentInstance as LetterComponent;
 
-      expect(scene.post).not.toHaveBeenCalled();
+      expect(scene.postLetter).not.toHaveBeenCalled();
       letter.posted.emit();
 
-      expect(scene.post).toHaveBeenCalledTimes(1);
+      expect(scene.postLetter).toHaveBeenCalledTimes(1);
     });
 
     it("shows a dismissible notice when the scene reports a slow device", async () => {
@@ -1479,7 +1479,7 @@ describe("GalleryComponent", () => {
         "resize",
         "setPaused",
         "setFilmHeld",
-        "post",
+        "postLetter",
         "dispose",
       ]);
       factory.and.returnValue(new Promise<GalleryView>((resolve) => (deliver = resolve)));
@@ -1511,7 +1511,7 @@ describe("GalleryComponent", () => {
         "resize",
         "setPaused",
         "setFilmHeld",
-        "post",
+        "postLetter",
         "dispose",
       ]);
       factory.and.returnValue(new Promise<GalleryView>((resolve) => (deliver = resolve)));
@@ -1557,7 +1557,7 @@ describe("GalleryComponent", () => {
       environment.reducedMotion = true;
       await open();
 
-      expect(options?.films).toBeFalse();
+      expect(options?.autoplayFilms).toBeFalse();
       expect(filmToggle()).toBeNull();
       expect(element.querySelector('[data-stop="4"] .label-foot .view-switch')).not.toBeNull();
     });
@@ -1566,7 +1566,7 @@ describe("GalleryComponent", () => {
       environment.dataSaver = true;
       await open();
 
-      expect(options?.films).toBeFalse();
+      expect(options?.autoplayFilms).toBeFalse();
       expect(options?.reducedMotion).toBeFalse();
       expect(filmToggle()).toBeNull();
     });
@@ -1576,7 +1576,7 @@ describe("GalleryComponent", () => {
       worksOverride = works;
       await open();
 
-      expect(options?.films).toBeTrue();
+      expect(options?.autoplayFilms).toBeTrue();
       expect(options?.works.every((work) => work.film === undefined)).toBeTrue();
       expect(filmToggle()).toBeNull();
     });
@@ -1617,12 +1617,12 @@ describe("GalleryComponent", () => {
     }
 
     function reportHovered(stop: number | null): void {
-      options!.onPointed(stop);
+      options!.onHover(stop);
       fixture.detectChanges();
     }
 
     async function reportChosen(stop: number): Promise<void> {
-      options!.onChosen(stop);
+      options!.onSelect(stop);
       fixture.detectChanges();
       await fixture.whenStable();
     }
@@ -1702,12 +1702,12 @@ describe("GalleryComponent", () => {
       expect(canvas.getAttribute("role")).toBeNull();
     });
 
-    describe("mouseOnScene after a glide", () => {
+    describe("isMouseOverScene after a glide", () => {
       it("returns true when the element under the mouse is scene surface", () => {
         const under = spyOn(document, "elementFromPoint").and.returnValue(main());
         dispatchPointer("pointermove", main(), [200, 150]);
 
-        expect(options!.mouseOnScene()).toBeTrue();
+        expect(options!.isMouseOverScene()).toBeTrue();
         expect(under).toHaveBeenCalledOnceWith(200, 150);
       });
 
@@ -1715,7 +1715,7 @@ describe("GalleryComponent", () => {
         spyOn(document, "elementFromPoint").and.returnValue(labelText(0));
         dispatchPointer("pointermove", main(), [200, 150]);
 
-        expect(options!.mouseOnScene()).toBeFalse();
+        expect(options!.isMouseOverScene()).toBeFalse();
       });
 
       it("returns false within the active stop's label, even while a room title hides it", () => {
@@ -1729,11 +1729,11 @@ describe("GalleryComponent", () => {
           label.left + label.width / 2,
           label.top + label.height / 2,
         ]);
-        expect(options!.mouseOnScene()).toBeFalse();
+        expect(options!.isMouseOverScene()).toBeFalse();
         expect(under).not.toHaveBeenCalled();
 
         dispatchPointer("pointermove", main(), [label.left - 8, label.top + 8]);
-        expect(options!.mouseOnScene()).toBeTrue();
+        expect(options!.isMouseOverScene()).toBeTrue();
       });
 
       it("ignores the entrance label's box, which spans the viewport around the scene", () => {
@@ -1749,20 +1749,20 @@ describe("GalleryComponent", () => {
           label.top + label.height / 2,
         ]);
 
-        expect(options!.mouseOnScene()).toBeTrue();
+        expect(options!.isMouseOverScene()).toBeTrue();
       });
 
       it("returns false before the first mouse move and after the mouse leaves the window", () => {
         spyOn(document, "elementFromPoint").and.returnValue(main());
-        expect(options!.mouseOnScene()).toBeFalse();
+        expect(options!.isMouseOverScene()).toBeFalse();
 
         dispatchPointer("pointermove", main());
-        expect(options!.mouseOnScene()).toBeTrue();
+        expect(options!.isMouseOverScene()).toBeTrue();
 
         document.documentElement.dispatchEvent(
           new PointerEvent("pointerleave", { pointerType: "mouse" })
         );
-        expect(options!.mouseOnScene()).toBeFalse();
+        expect(options!.isMouseOverScene()).toBeFalse();
       });
 
       it("ignores touch pointer moves", () => {
@@ -1770,7 +1770,7 @@ describe("GalleryComponent", () => {
 
         dispatchPointer("pointermove", main(), [200, 150], "touch");
 
-        expect(options!.mouseOnScene()).toBeFalse();
+        expect(options!.isMouseOverScene()).toBeFalse();
       });
     });
 
@@ -1922,7 +1922,7 @@ describe("GalleryComponent", () => {
         spyOn(document, "elementFromPoint").and.returnValue(main());
         dispatchPointer("pointermove", main(), [4, 4]);
 
-        expect(options!.mouseOnScene()).toBeFalse();
+        expect(options!.isMouseOverScene()).toBeFalse();
       });
     });
   });
@@ -2792,7 +2792,7 @@ describe("GalleryComponent", () => {
             '"Write to me" in the header',
             () => element.querySelector<HTMLButtonElement>(".hud .to-letter")!.click(),
           ],
-          ["an exhibit chosen in the scene", () => options!.onChosen(5)],
+          ["an exhibit chosen in the scene", () => options!.onSelect(5)],
           [
             "the wheel over the tour bar",
             () => bar()!.dispatchEvent(new WheelEvent("wheel", { bubbles: true })),
@@ -3327,7 +3327,7 @@ describe("GalleryComponent", () => {
         resetScrollSpies();
         const clicks = countDownloadClicks();
 
-        options!.onChosen(10);
+        options!.onSelect(10);
 
         expect(clicks.count).toBe(1);
         expectNoScroll();
@@ -3336,7 +3336,7 @@ describe("GalleryComponent", () => {
       it("glides to the exit without downloading when the stand is chosen elsewhere", () => {
         const clicks = countDownloadClicks();
 
-        options!.onChosen(10);
+        options!.onSelect(10);
 
         expect(clicks.count).toBe(0);
         expect(glideTo).toHaveBeenCalledTimes(1);
@@ -3350,7 +3350,7 @@ describe("GalleryComponent", () => {
         fixture.detectChanges();
         await fixture.whenStable();
 
-        options!.onChosen(10);
+        options!.onSelect(10);
 
         expect(clicks.count).toBe(0);
         element.querySelector("dialog")!.close();
@@ -3360,7 +3360,7 @@ describe("GalleryComponent", () => {
         scrollToStop(10);
         resetScrollSpies();
 
-        options!.onChosen(0);
+        options!.onSelect(0);
 
         expect(glideTo).toHaveBeenCalledTimes(1);
         expect(glide.target).toBe(0);
@@ -3406,7 +3406,7 @@ describe("GalleryComponent", () => {
         scrollToStop(10);
         resetScrollSpies();
 
-        expect(() => options!.onChosen(10)).not.toThrow();
+        expect(() => options!.onSelect(10)).not.toThrow();
         expectNoScroll();
       });
     });
@@ -3531,7 +3531,7 @@ describe("GalleryComponent", () => {
       interval: 16.7,
       calls: 182,
       triangles: 12214,
-      wired: true,
+      isWireframeShown: true,
       textures: 19,
       programs: 45,
       tier: 1,
@@ -3916,7 +3916,7 @@ describe("GalleryComponent", () => {
           "resize",
           "setPaused",
           "setFilmHeld",
-          "post",
+          "postLetter",
           "showConstruction",
           "dispose",
         ]);
@@ -3950,7 +3950,7 @@ describe("GalleryComponent", () => {
           "resize",
           "setPaused",
           "setFilmHeld",
-          "post",
+          "postLetter",
           "showConstruction",
           "dispose",
         ]);

@@ -21,20 +21,20 @@ export interface GalleryViewOptions {
   catalogue?: string;
   reducedMotion: boolean;
   /** False when autoplay is not allowed: reduced motion or data saver. */
-  films: boolean;
+  autoplayFilms: boolean;
   assets: { dracoPath: string; lionModel: string };
   /** Called once if the film cannot be played, so the page can remove its control. */
   onFilmLost(): void;
   /** Called once if the frame rate stays too low at the lowest quality tier. */
   onSlow(): void;
   /** Asked after a glide whether a resting mouse is still over the scene, not over a label. */
-  mouseOnScene(): boolean;
+  isMouseOverScene(): boolean;
   /** Called with the stop of the exhibit under the mouse, or null when there is none. */
-  onPointed(stop: number | null): void;
+  onHover(stop: number | null): void;
   /** Called with the stop of a clicked exhibit; the page decides what the click does. */
-  onChosen(stop: number): void;
+  onSelect(stop: number): void;
   /** Called when a room's lamps start switching on: their count and the delay between them (s). */
-  onLampsLit?(lamps: number, stagger: number): void;
+  onLampsLit?(lampCount: number, staggerS: number): void;
 }
 
 /** Where the HTML overlays sit, so the camera can frame each exhibit clear of them. */
@@ -59,7 +59,7 @@ export interface SceneReading {
   calls: number;
   triangles: number;
   /** False on a device that has dropped a quality tier, where the wireframe is not drawn. */
-  wired: boolean;
+  isWireframeShown: boolean;
   textures: number;
   programs: number;
   /** Current quality tier, 1 being the best, out of `tiers`. */
@@ -75,9 +75,9 @@ export interface SceneReading {
 export interface GalleryView {
   /**
    * Moves the camera towards a route position in stops (2.5 is halfway between stops 2 and 3).
-   * `bound` is the target stop of a glide in progress, if there is one.
+   * `glideTarget` is the target stop of a glide in progress, if there is one.
    */
-  setProgress(progress: number, bound?: number): void;
+  setProgress(progress: number, glideTarget?: number): void;
   jumpTo(progress: number): void;
   /** Mouse position in -1..1 on both axes, for the look-around offset. */
   setPointer(x: number, y: number): void;
@@ -93,7 +93,7 @@ export interface GalleryView {
   /** Holds or releases the film in its frame; a released film plays when the scene allows it. */
   setFilmHeld(held: boolean): void;
   /** Plays the envelope animation from the writing desk into the letterbox. */
-  post(): void;
+  postLetter(): void;
   /** Turns the wireframe view on and reports every rendered frame; null turns it off. */
   showConstruction(report: ((reading: SceneReading) => void) | null): void;
   dispose(): void;

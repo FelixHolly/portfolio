@@ -9,7 +9,7 @@ const READING: SceneReading = {
   interval: 16.7,
   calls: 182,
   triangles: 12214,
-  wired: true,
+  isWireframeShown: true,
   textures: 19,
   programs: 45,
   tier: 2,
@@ -126,7 +126,7 @@ describe("BehindPanelComponent", () => {
       render({ reading: READING, frames: 0 });
       expect(element.querySelector(".spared")).toBeNull();
 
-      setReadout({ reading: { ...READING, wired: false }, frames: 0 });
+      setReadout({ reading: { ...READING, isWireframeShown: false }, frames: 0 });
 
       expect(text(".spared")).toBe(
         "The wires are left out here. This device has already given up quality to keep its pace, and they would cost it more."

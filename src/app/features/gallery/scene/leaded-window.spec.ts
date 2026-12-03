@@ -10,7 +10,7 @@ import {
 } from "three";
 import { ContributionYear } from "../contributions/contribution-year";
 import { createPalette } from "./building";
-import { GLASS, UNGLAZED } from "./glazing";
+import { PANE_COLORS, UNGLAZED } from "./glazing";
 import { DESK, DOOR, DOOR_XS, END_WALL_X, END_WINDOW, WALL_THICKNESS } from "./layout";
 import {
   glassBounds,
@@ -132,9 +132,9 @@ describe("LeadedWindow", () => {
 
       expect(canvas.width).toBe(7 * LEADED.across);
       expect(canvas.height).toBe(3 * LEADED.down);
-      expectTint(painted(leaded, 0, 3), GLASS[0], "a quiet day");
-      expectTint(painted(leaded, 1, 0), GLASS[1], "a day with one contribution");
-      expectTint(painted(leaded, 1, 3), GLASS[4], "the busiest day");
+      expectTint(painted(leaded, 0, 3), PANE_COLORS[0], "a quiet day");
+      expectTint(painted(leaded, 1, 0), PANE_COLORS[1], "a day with one contribution");
+      expectTint(painted(leaded, 1, 3), PANE_COLORS[4], "the busiest day");
       expectTint(painted(leaded, 2, 6), UNGLAZED, "a day after the year");
     });
 

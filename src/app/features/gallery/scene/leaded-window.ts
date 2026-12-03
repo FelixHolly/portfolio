@@ -14,7 +14,7 @@ import {
 import { ContributionYear } from "../contributions/contribution-year";
 import { Palette } from "./building";
 import { letteredBoard } from "./exhibits";
-import { GLASS, panes, UNGLAZED } from "./glazing";
+import { PANE_COLORS, panes, UNGLAZED } from "./glazing";
 import { DOOR, END_WALL_X, END_WINDOW, WALL_THICKNESS } from "./layout";
 import { APRON } from "./rooms";
 import { leadedGlassTexture, paintLeadedGlass, plaqueTexture } from "./textures";
@@ -164,7 +164,7 @@ export class LeadedWindow {
     // Only once: the texture size is fixed on first upload, and another year may have more weeks
     if (this.isGlazed) return;
     const tints = panes(year).map((week) =>
-      week.map((level) => (level === null ? UNGLAZED : GLASS[level]))
+      week.map((level) => (level === null ? UNGLAZED : PANE_COLORS[level]))
     );
     paintLeadedGlass(this.glassTexture, tints);
     this.isGlazed = true;

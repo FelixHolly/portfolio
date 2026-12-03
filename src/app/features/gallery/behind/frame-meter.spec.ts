@@ -6,7 +6,7 @@ function createReading(interval?: number, calls = 100): SceneReading {
     interval,
     calls,
     triangles: 12000,
-    wired: true,
+    isWireframeShown: true,
     textures: 19,
     programs: 45,
     tier: 1,

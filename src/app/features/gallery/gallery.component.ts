@@ -46,7 +46,7 @@ import { isSameFraming, measureFraming } from "./page-framing";
 import { RoomTitleCue } from "./room-title/room-title-cue";
 import { RoomTitleComponent } from "./room-title/room-title.component";
 import { GalleryView, MID_LINE, OPEN_BAND, PageFraming } from "./scene/gallery-view";
-import { GLASS } from "./scene/glazing";
+import { PANE_COLORS } from "./scene/glazing";
 import {
   AT_STOP_TOLERANCE,
   LabelSpan,
@@ -173,7 +173,7 @@ export class GalleryComponent {
   readonly worksSummary = summariseWorks(this.works);
   readonly kindLabel = KIND_LABEL;
   readonly contributions = inject(ContributionsService);
-  readonly glassTints = GLASS;
+  readonly glassTints = PANE_COLORS;
 
   /** Films autoplay only without reduced motion and data saver. */
   private readonly filmsAllowed = !this.reducedMotion && !this.environment.prefersReducedData();
@@ -262,7 +262,7 @@ export class GalleryComponent {
   }
 
   onLetterSent(): void {
-    this.scene?.post();
+    this.scene?.postLetter();
     this.sound.playLetter(this.reducedMotion ? 0 : ENVELOPE_FLIGHT_S);
   }
 
@@ -453,16 +453,16 @@ export class GalleryComponent {
       contributions: this.contributions.settled,
       catalogue: this.cvHref ? CORRESPONDENCE.addressee : undefined,
       reducedMotion: this.reducedMotion,
-      films: this.filmsAllowed,
+      autoplayFilms: this.filmsAllowed,
       onFilmLost: () => this.isFilmUnavailable.set(true),
       assets: {
         dracoPath: environment.assets.dracoPath,
         lionModel: environment.assets.models.heroModel,
       },
       onSlow: () => this.isSlow.set(true),
-      mouseOnScene: () => this.isMouseOverScene(),
-      onPointed: (stop) => this.hoveredStop.set(stop),
-      onChosen: (stop) => this.selectStop(stop),
+      isMouseOverScene: () => this.isMouseOverScene(),
+      onHover: (stop) => this.hoveredStop.set(stop),
+      onSelect: (stop) => this.selectStop(stop),
       onLampsLit: (lamps, stagger) => this.sound.playLampSwitches(lamps, stagger),
     });
   }
