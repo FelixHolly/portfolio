@@ -5,7 +5,7 @@ import {
   DESK,
   DOOR,
   DOOR_XS,
-  EYE,
+  CAMERA_HEIGHT,
   FIRST_WORK_STOP,
   HANG_Z,
   LECTERN,
@@ -119,18 +119,24 @@ describe("piece picking", () => {
 
   it("hits nothing through a wall", () => {
     const [first] = slots[0].frames;
-    const fromRoomOne: [number, number, number] = [12, EYE, -3];
+    const fromRoomOne: [number, number, number] = [12, CAMERA_HEIGHT, -3];
 
     expect(hit(fromRoomOne, [first.x, first.y, HANG_Z + 0.05])).toBeNull();
-    expect(hit([DOOR_XS[2] + 2, EYE, -3.2], [slots[2].frames[0].x, 1.9, HANG_Z + 0.05])).toBeNull();
-    expect(hit([ROTUNDA.x - 6, EYE, 0], [PORTRAIT.x, PORTRAIT.y, HANG_Z + 0.05])).toBeNull();
+    expect(
+      hit([DOOR_XS[2] + 2, CAMERA_HEIGHT, -3.2], [slots[2].frames[0].x, 1.9, HANG_Z + 0.05])
+    ).toBeNull();
+    expect(
+      hit([ROTUNDA.x - 6, CAMERA_HEIGHT, 0], [PORTRAIT.x, PORTRAIT.y, HANG_Z + 0.05])
+    ).toBeNull();
   });
 
   it("hits a piece seen through an open doorway", () => {
-    expect(hit([14, EYE, 3.4], [slots[0].frames[0].x + 0.9, 1.95, HANG_Z + 0.05])).toBe(
+    expect(hit([14, CAMERA_HEIGHT, 3.4], [slots[0].frames[0].x + 0.9, 1.95, HANG_Z + 0.05])).toBe(
       FIRST_WORK_STOP
     );
-    expect(hit([DOOR_XS[0] + 3, EYE, 0], [ROTUNDA.x, ROTUNDA.plinthHeight + 1.3, 0])).toBe(0);
+    expect(
+      hit([DOOR_XS[0] + 3, CAMERA_HEIGHT, 0], [ROTUNDA.x, ROTUNDA.plinthHeight + 1.3, 0])
+    ).toBe(0);
   });
 
   it("returns the nearest of two pieces along one ray", () => {
@@ -164,8 +170,8 @@ describe("partitionWalls", () => {
     const walls = partitionWalls();
 
     for (const x of DOOR_XS) {
-      const through = ray([x - 2, EYE, 0], [x + 2, EYE, 0]);
-      const beside = ray([x - 2, EYE, 2.5], [x + 2, EYE, 2.5]);
+      const through = ray([x - 2, CAMERA_HEIGHT, 0], [x + 2, CAMERA_HEIGHT, 0]);
+      const beside = ray([x - 2, CAMERA_HEIGHT, 2.5], [x + 2, CAMERA_HEIGHT, 2.5]);
       const above = ray([x - 2, 4, 0], [x + 2, 4, 0]);
       const blocked = (line: Ray) => walls.some((wall) => line.intersectsBox(wall));
 
@@ -307,8 +313,8 @@ describe("catalogue stand picking", () => {
   });
 
   it("is not hit through the wall from Room III or along the axis from the hall", () => {
-    expect(hit([52, EYE, STAND.z], [STAND.x, 0.8, STAND.z])).toBeNull();
-    expect(hit([DOOR_XS[0] - 2, EYE, 0], [STAND.x, 0.8, STAND.z])).toBeNull();
+    expect(hit([52, CAMERA_HEIGHT, STAND.z], [STAND.x, 0.8, STAND.z])).toBeNull();
+    expect(hit([DOOR_XS[0] - 2, CAMERA_HEIGHT, 0], [STAND.x, 0.8, STAND.z])).toBeNull();
   });
 
   it("leaves the statue pickable from the exit through every doorway", () => {

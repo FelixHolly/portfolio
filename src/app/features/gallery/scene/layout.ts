@@ -9,8 +9,7 @@ export function fieldOfView(aspect: number): number {
   const upright = Math.min(Math.max((1 - aspect) / 0.45, 0), 1);
   return FOV.landscape + (FOV.portrait - FOV.landscape) * upright;
 }
-/** Camera height. */
-export const EYE = 1.65;
+export const CAMERA_HEIGHT = 1.65;
 export const HANG_Z = -4;
 /** Half the enfilade's interior depth along z. */
 export const HALF_DEPTH = 4;

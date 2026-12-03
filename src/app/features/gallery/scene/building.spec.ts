@@ -11,7 +11,7 @@ import {
   DOOR_XS,
   END_WALL_X,
   END_WINDOW,
-  EYE,
+  CAMERA_HEIGHT,
   HALF_DEPTH,
   HANG_Z,
   ROTUNDA,
@@ -112,14 +112,18 @@ describe("buildArchitecture", () => {
     });
 
     it("keeps the axis through every doorway clear up to the end window", () => {
-      const from = new Vector3(ROTUNDA.x + 2, EYE, 0);
+      const from = new Vector3(ROTUNDA.x + 2, CAMERA_HEIGHT, 0);
 
       expect(seen(masonry, from, EAST)).toBeUndefined();
       expect(seen(plaster, from, EAST)?.point.x).toBeGreaterThan(END_WALL_X - WALL_THICKNESS / 2);
     });
 
     it("builds the partition walls beside and above every doorway", () => {
-      const beside = seen(masonry, new Vector3(ROTUNDA.x + 2, EYE, DOOR.width / 2 + 0.6), EAST);
+      const beside = seen(
+        masonry,
+        new Vector3(ROTUNDA.x + 2, CAMERA_HEIGHT, DOOR.width / 2 + 0.6),
+        EAST
+      );
       const over = seen(masonry, new Vector3(DOOR_XS[0] + 1, DOOR.height + 0.8, 0), EAST);
 
       expect(beside?.point.x).toBeLessThan(DOOR_XS[0]);
@@ -151,7 +155,7 @@ describe("buildArchitecture", () => {
         );
 
         expect(builtOn).withContext(`room from ${span.from}`).toEqual([]);
-        for (const y of [foot + 0.05, EYE, 3, head - 0.05]) {
+        for (const y of [foot + 0.05, CAMERA_HEIGHT, 3, head - 0.05]) {
           for (const share of [0.1, 0.35, 0.6, 0.9]) {
             const wall = seen(
               masonry,

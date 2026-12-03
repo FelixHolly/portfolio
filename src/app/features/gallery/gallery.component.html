@@ -191,7 +191,7 @@
           }
           @case ("correspondence") {
             <app-letter (posted)="onLetterSent()" />
-            @if (contributions.year(); as glazed) {
+            @if (contributions.year(); as year) {
               <!-- The scene shows behind this text, so it gets the form's dark backing. -->
               <p
                 class="window-note flex items-baseline gap-3 mt-3 pt-2 border-t border-gold/30 bg-graphite/[0.88] shadow-[0_0_2rem_1rem_rgb(20_20_23/0.88)] font-generalsans text-[0.8125rem] leading-normal text-stone-light"
@@ -203,8 +203,8 @@
                 </svg>
                 <span
                   >The window at the end of this room is my last year on GitHub:
-                  {{ glazed.total | number }} contributions, one pane for each day, the busier the
-                  day the deeper the gold.</span
+                  {{ year.total | number }} contributions, one pane for each day, the busier the day
+                  the deeper the gold.</span
                 >
               </p>
             }

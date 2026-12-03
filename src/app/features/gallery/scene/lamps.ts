@@ -63,7 +63,7 @@ function switchOnDuration(lampCount: number): number {
 }
 
 /**
- * Switches each room's lamps on once, nearest the doorway first, as the camera walks in. Rooms
+ * Switches each room's lamps on once, nearest the doorway first, as the camera moves in. Rooms
  * stay lit, so only rooms ahead of the camera are ever dark.
  */
 export class LampCascade {

@@ -11,7 +11,7 @@ import {
   END_WALL_X,
   END_WINDOW,
   ENFILADE,
-  EYE,
+  CAMERA_HEIGHT,
   fieldOfView,
   HALF_DEPTH,
   HALL_DOOR_HALF_ANGLE,
@@ -184,7 +184,7 @@ describe("building layout", () => {
 
     expect(PORTRAIT.width / PORTRAIT.height).toBeCloseTo(4 / 5, 6);
     expect(PORTRAIT.width).toBeCloseTo(1, 1);
-    expect(Math.abs(PORTRAIT.y - EYE)).toBeLessThan(0.2);
+    expect(Math.abs(PORTRAIT.y - CAMERA_HEIGHT)).toBeLessThan(0.2);
     expect(PORTRAIT.x - outerHalf).toBeGreaterThan(DOOR_XS[0] + WALL_THICKNESS / 2 + 1);
     expect(PORTRAIT.x).toBeLessThan(ROOM_ONE_MIDDLE);
     expect(PORTRAIT.y + PORTRAIT.height / 2 + 0.15).toBeLessThan(WALL_HEIGHT - 2);
@@ -260,7 +260,7 @@ describe("building layout", () => {
     );
     expect(SKILL_PLAQUES.y - SKILL_WALL.height / 2).toBeGreaterThan(0.6);
     expect(SKILL_PLAQUES.y + SKILL_WALL.height / 2).toBeLessThan(WALL_HEIGHT - 2);
-    expect(Math.abs(SKILL_PLAQUES.y - EYE)).toBeLessThan(0.35);
+    expect(Math.abs(SKILL_PLAQUES.y - CAMERA_HEIGHT)).toBeLessThan(0.35);
   });
 
   it("centres the lectern and the desk in their rooms", () => {
@@ -347,7 +347,7 @@ describe("room spans and architectural details", () => {
     expect(dadoHeight(third)).toBe(DADO.tall);
     for (const span of [first, second, fourth]) expect(dadoHeight(span)).toBe(DADO.height);
     expect(DADO.tall).toBeGreaterThan(DADO.height * 2);
-    expect(DADO.tall).toBeLessThan(EYE - 0.4);
+    expect(DADO.tall).toBeLessThan(CAMERA_HEIGHT - 0.4);
   });
 
   it("springs the dome well above the statue with an oculus wider than the drum", () => {
@@ -368,6 +368,6 @@ describe("room spans and architectural details", () => {
   it("ends the enfilade in a window narrower than a door, sill between dado and eye height", () => {
     expect(END_WINDOW.width).toBeLessThan(DOOR.width);
     expect(END_WINDOW.sill).toBeGreaterThan(DADO.height + 0.3);
-    expect(END_WINDOW.sill).toBeLessThan(EYE);
+    expect(END_WINDOW.sill).toBeLessThan(CAMERA_HEIGHT);
   });
 });

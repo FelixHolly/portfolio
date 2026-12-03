@@ -7,7 +7,7 @@ import {
   DOOR_XS,
   END_WALL_X,
   EXIT_X,
-  EYE,
+  CAMERA_HEIGHT,
   fieldOfView,
   HALF_DEPTH,
   HANG_Z,
@@ -411,7 +411,7 @@ describe("entrance pose", () => {
     expect(pose.target.z).toBe(0);
     expect(pose.target.x).toBe(ROTUNDA.x);
     expect(pose.position.x).toBeLessThan(ROTUNDA.x - 3.9);
-    expect(pose.position.y).toBe(EYE);
+    expect(pose.position.y).toBe(CAMERA_HEIGHT);
   });
 
   for (const [name, framing] of FRAMINGS) {
@@ -665,7 +665,7 @@ describe("closing pose", () => {
       const { position } = exitPose(framing);
 
       expect(position.z).toBe(0);
-      expect(position.y).toBe(EYE);
+      expect(position.y).toBe(CAMERA_HEIGHT);
       expect(position.x).toBe(EXIT_X);
       expect(position.x).toBeGreaterThan((roomFour.from + roomFour.to) / 2);
       expect(position.x).toBeGreaterThan(DESK.x);
@@ -706,12 +706,12 @@ describe("closing pose", () => {
   });
 
   it("uses an eye height at the doors' mid-height, so the doorways nest evenly", () => {
-    expect(EYE).toBeCloseTo(DOOR.height / 2, 6);
+    expect(CAMERA_HEIGHT).toBeCloseTo(DOOR.height / 2, 6);
   });
 
   for (const [name, framing] of EXIT_WINDOWS) {
     it(`centres the far end of the view in the free space at ${name}`, () => {
-      const farEnd = seen(cameraAtExit(framing), ROTUNDA.x, EYE, 0);
+      const farEnd = seen(cameraAtExit(framing), ROTUNDA.x, CAMERA_HEIGHT, 0);
 
       expect(farEnd.x).toBeCloseTo(-framing.labelShare, 6);
       expect((1 - farEnd.y) / 2).toBeCloseTo(framing.vistaLine, 6);
@@ -722,7 +722,7 @@ describe("closing pose", () => {
 
     it(`keeps every doorway square and nests each in the one before it at ${name}`, () => {
       const camera = cameraAtExit(framing);
-      const farEnd = seen(camera, ROTUNDA.x, EYE, 0);
+      const farEnd = seen(camera, ROTUNDA.x, CAMERA_HEIGHT, 0);
       const doors = DOOR_XS.map((door) => {
         const face = door + WALL_THICKNESS / 2;
         const [left, right] = [

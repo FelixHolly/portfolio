@@ -22,7 +22,7 @@ import {
   DOOR,
   DOOR_XS,
   END_WALL_X,
-  EYE,
+  CAMERA_HEIGHT,
   HALF_DEPTH,
   LAYLIGHT,
   PEDESTAL_RADIUS,
@@ -297,7 +297,7 @@ describe("Daylight", () => {
 
   it("is wider than the pedestal and narrower than the camera path around it", () => {
     const atEye =
-      SHAFT.foot - ((SHAFT.foot - DOME.oculus) * EYE) / shaft.geometry.parameters.height;
+      SHAFT.foot - ((SHAFT.foot - DOME.oculus) * CAMERA_HEIGHT) / shaft.geometry.parameters.height;
     const nearest = Math.min(
       ...buildWaypoints(4)[0].map((point) => Math.hypot(point.x - ROTUNDA.x, point.z))
     );
@@ -444,7 +444,10 @@ describe("Daylight", () => {
       renderer.debug.onShaderError = failed;
       scene.add(...daylight.objects);
 
-      renderer.render(scene, lookingFrom(ROTUNDA.x - 6, EYE, new Vector3(ROTUNDA.x, 3, 0)));
+      renderer.render(
+        scene,
+        lookingFrom(ROTUNDA.x - 6, CAMERA_HEIGHT, new Vector3(ROTUNDA.x, 3, 0))
+      );
 
       expect(failed).not.toHaveBeenCalled();
       expect(renderer.info.render.calls).toBe(3);

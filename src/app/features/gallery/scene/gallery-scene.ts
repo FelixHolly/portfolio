@@ -83,7 +83,7 @@ const BACKGROUND_COLOR = 0x141417;
  * Fog near and far distances: about a room and a half along the route, and the whole building in
  * the closing view.
  */
-const FOG_RANGE = { walk: [9, 36], vista: [24, 170] } as const;
+const FOG_RANGE = { route: [9, 36], vista: [24, 170] } as const;
 const MAX_PIXEL_RATIO = 2;
 /** Full HD at the maximum ratio; above this the cost keeps growing with no visible gain. */
 const MAX_DRAWING_BUFFER_PIXELS = 1920 * 1080 * MAX_PIXEL_RATIO ** 2;
@@ -154,7 +154,7 @@ export class GalleryScene implements GalleryView {
   private readonly daylight = new Daylight();
   private readonly endWindow = new LeadedWindow();
   private readonly mirror = new FloorMirror(this.palette.floor);
-  private readonly fog = new Fog(BACKGROUND_COLOR, FOG_RANGE.walk[0], FOG_RANGE.walk[1]);
+  private readonly fog = new Fog(BACKGROUND_COLOR, FOG_RANGE.route[0], FOG_RANGE.route[1]);
   private readonly pose: Pose & { lens: Lens } = {
     position: new Vector3(),
     target: new Vector3(),
@@ -468,8 +468,8 @@ export class GalleryScene implements GalleryView {
 
   private updateLighting(seconds: number): boolean {
     const vista = vistaLevel(this.progress, this.exit);
-    this.fog.near = MathUtils.lerp(FOG_RANGE.walk[0], FOG_RANGE.vista[0], vista);
-    this.fog.far = MathUtils.lerp(FOG_RANGE.walk[1], FOG_RANGE.vista[1], vista);
+    this.fog.near = MathUtils.lerp(FOG_RANGE.route[0], FOG_RANGE.vista[0], vista);
+    this.fog.far = MathUtils.lerp(FOG_RANGE.route[1], FOG_RANGE.vista[1], vista);
     const hall = hallProgress(this.progress, this.exit);
     this.lights.update(this.progress, this.lionLevel);
     const isLampFading = this.lamps.update(

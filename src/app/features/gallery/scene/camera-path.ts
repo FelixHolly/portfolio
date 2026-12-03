@@ -4,7 +4,7 @@ import {
   DESK,
   DOOR,
   DOOR_XS,
-  EYE,
+  CAMERA_HEIGHT,
   fieldOfView,
   FIRST_WORK_STOP,
   HANG_Z,
@@ -122,7 +122,7 @@ function wallPose(
   const distance = MathUtils.clamp(fitDistance, nearest, MAX_WALL_DISTANCE);
   const shift = framing.labelShare * halfViewWidth(distance, framing.aspect);
   return {
-    position: new Vector3(x + shift, EYE, HANG_Z + distance),
+    position: new Vector3(x + shift, CAMERA_HEIGHT, HANG_Z + distance),
     target: new Vector3(x + shift, y, HANG_Z),
   };
 }
@@ -131,8 +131,8 @@ function wallPose(
 function statuePose(framing: Framing): Pose {
   const [top, bottom] = framing.statueBand;
   const tan = tanHalfFov(framing.aspect);
-  const crown = ROTUNDA.plinthHeight + ROTUNDA.lionHeight - EYE;
-  const feet = ROTUNDA.plinthHeight - EYE;
+  const crown = ROTUNDA.plinthHeight + ROTUNDA.lionHeight - CAMERA_HEIGHT;
+  const feet = ROTUNDA.plinthHeight - CAMERA_HEIGHT;
 
   // At distance `back`: the pitch that puts the crown at the band's top, and where the feet then
   // appear, as a share of the height from the top
@@ -158,8 +158,8 @@ function statuePose(framing: Framing): Pose {
   }
 
   return {
-    position: new Vector3(ROTUNDA.x - back, EYE, 0),
-    target: new Vector3(ROTUNDA.x, EYE + back * Math.tan(pitchAt(back)), 0),
+    position: new Vector3(ROTUNDA.x - back, CAMERA_HEIGHT, 0),
+    target: new Vector3(ROTUNDA.x, CAMERA_HEIGHT + back * Math.tan(pitchAt(back)), 0),
   };
 }
 
@@ -181,7 +181,7 @@ function overviewPose(slots: readonly PieceSlot[], framing: Framing): Pose {
     bearing(leftEdge) + offCentre(0.92)
   );
   return {
-    position: new Vector3(OVERVIEW.x, EYE, OVERVIEW.z),
+    position: new Vector3(OVERVIEW.x, CAMERA_HEIGHT, OVERVIEW.z),
     target: new Vector3(OVERVIEW.x + depth * Math.tan(heading), 1.8, HANG_Z),
   };
 }
@@ -196,8 +196,8 @@ function vistaPose(framing: Framing): Pose {
   const zoomForStand =
     (freeHalfWidthPerMetre * (EXIT_X - STAND.x)) / (STAND.z + STAND.half + VISTA.aside);
   return {
-    position: new Vector3(EXIT_X, EYE, 0),
-    target: new Vector3(EXIT_X - VISTA.ahead, EYE, 0),
+    position: new Vector3(EXIT_X, CAMERA_HEIGHT, 0),
+    target: new Vector3(EXIT_X - VISTA.ahead, CAMERA_HEIGHT, 0),
     lens: {
       zoom: MathUtils.clamp(Math.min(zoomForDoor, zoomForStand), VISTA.shortest, VISTA.longest),
       // `0 - x` rather than `-x`, which would give -0 when the share is 0
@@ -241,21 +241,21 @@ export function buildPoses(slots: readonly PieceSlot[], framing: Framing): Pose[
 }
 
 /**
- * Extra route points after each stop, indexed by stop, so the camera walks around the statue and
+ * Extra route points after each stop, indexed by stop, so the camera moves around the statue and
  * through each door.
  */
 export function buildWaypoints(workCount: number): Vector3[][] {
-  const door = (index: number) => new Vector3(DOOR_XS[index], EYE, 0);
+  const door = (index: number) => new Vector3(DOOR_XS[index], CAMERA_HEIGHT, 0);
   const visitorsBook = FIRST_WORK_STOP + workCount;
   const waypoints: Vector3[][] = Array.from({ length: exitStop(workCount) + 1 }, () => []);
 
   // Around the statue on the side it faces, then square to the doorway before passing through
   waypoints[0] = [
-    new Vector3(ROTUNDA.x - 3.4, EYE, -1.9),
-    new Vector3(ROTUNDA.x + 0.1, EYE, -3.1),
-    new Vector3(ROTUNDA.x + 3.2, EYE, -1.7),
-    new Vector3(DOOR_XS[0] - 2.7, EYE, -0.3),
-    new Vector3(DOOR_XS[0] - 1.2, EYE, 0),
+    new Vector3(ROTUNDA.x - 3.4, CAMERA_HEIGHT, -1.9),
+    new Vector3(ROTUNDA.x + 0.1, CAMERA_HEIGHT, -3.1),
+    new Vector3(ROTUNDA.x + 3.2, CAMERA_HEIGHT, -1.7),
+    new Vector3(DOOR_XS[0] - 2.7, CAMERA_HEIGHT, -0.3),
+    new Vector3(DOOR_XS[0] - 1.2, CAMERA_HEIGHT, 0),
     door(0),
   ];
   waypoints[2] = [door(1)];
