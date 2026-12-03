@@ -1,4 +1,3 @@
-/** Rendering settings for one quality level. */
 export interface QualityTier {
   /** Maximum device pixels rendered per CSS pixel. */
   readonly pixelRatio: number;
@@ -21,7 +20,7 @@ export const QUALITY_LADDER: readonly QualityTier[] = [
 const STEP_DOWN_MS = 22;
 /** Average frame time at the lowest tier above which `onTooSlow` is called. */
 const TOO_SLOW_MS = 35;
-/** On displays slower than 60 Hz both limits scale to the display's frame time by this factor. */
+/** Each limit rises to this multiple of the display's frame time when larger, e.g. at 30 Hz. */
 const LATE_FACTOR = 1.3;
 /** Minimum sample for a decision: this much scene time and at least this many frames. */
 const SAMPLE = { seconds: 1, frames: 8 } as const;

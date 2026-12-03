@@ -227,14 +227,12 @@ select:focus-visible,
   }
 }
 
-/* ViewSwitchComponent button. */
 .view-switch {
   @apply inline-flex items-center min-h-8 px-3 font-mono text-xs uppercase tracking-[0.15em]
     whitespace-nowrap text-gold border border-gold/50 rounded-sm transition-colors
     hover:bg-gold/10 hover:text-bone max-sm:px-2 max-sm:text-[0.65rem] max-sm:tracking-[0.08em];
 }
 
-/* Solid gold button. */
 .plaque {
   @apply inline-flex items-center gap-2.5 min-h-11 px-6 bg-gold rounded-sm text-graphite font-mono
     text-[0.8rem] font-medium uppercase tracking-[0.15em] transition-colors hover:bg-bone;

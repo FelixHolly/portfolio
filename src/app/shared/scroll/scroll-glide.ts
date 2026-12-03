@@ -86,7 +86,7 @@ export class ScrollGlide {
 
   /**
    * Glides to `target()`, re-read every frame, and replaces any running glide. A keydown handler
-   * that starts a glide must call preventDefault(), or the same keydown interrupts it.
+   * below the window that starts a glide must call preventDefault(), or that keydown interrupts it.
    */
   to(
     target: () => number,

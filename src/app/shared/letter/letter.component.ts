@@ -46,7 +46,6 @@ export class LetterComponent {
   readonly posted = output<void>();
 
   readonly content = CORRESPONDENCE;
-  /** Today's date in the user's locale, long format. */
   readonly date = new Intl.DateTimeFormat(undefined, { dateStyle: "long" }).format(new Date());
   readonly loading = signal(false);
   readonly submitted = signal(false);

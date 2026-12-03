@@ -57,7 +57,7 @@ export class FakeScrollGlide implements Pick<ScrollGlide, "active" | "to" | "can
     await Promise.resolve();
   }
 
-  /** Returns what the running glide's GlideSpare callback answers for `event`. */
+  /** Returns the running glide's GlideSpare result for `event`, or false without a callback. */
   spares(event: Event): boolean {
     return this.runningGlide().isSpared?.(event) ?? false;
   }

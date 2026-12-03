@@ -5,7 +5,7 @@ const LOGIN_PATTERN = /^[A-Za-z\d](?:[A-Za-z\d]|-(?=[A-Za-z\d])){0,38}$/;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const DAY_MS = 86_400_000;
 const DAYS_PER_WEEK = 7;
-/** A year spans 53 calendar weeks, or 54 when it starts and ends mid-week; fewer is truncated. */
+/** A year spans 53 or 54 calendar weeks; fewer than 52 means a truncated response. */
 const MIN_WEEKS = 52;
 const MAX_WEEKS = 54;
 const MAX_REASON_LENGTH = 200;

@@ -30,7 +30,7 @@ describe("appConfig anchor scrolling", () => {
   const sectionScrollTop = (id: string) =>
     document.getElementById(id)!.getBoundingClientRect().top + window.scrollY - SCROLL_MARGIN_PX;
 
-  /** Bootstraps the app at `url` on a touch device, so the catalogue view is shown. */
+  /** Bootstraps the app at `url` and waits for the router's first Scroll event. */
   async function bootstrapAt(url: string): Promise<void> {
     (TestBed.inject(Location) as SpyLocation).setInitialPath(url);
     router = TestBed.inject(Router);

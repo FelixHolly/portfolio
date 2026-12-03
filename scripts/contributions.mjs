@@ -1,6 +1,5 @@
-// Refreshes the GitHub contribution snapshot shown in Room IV:
-// GITHUB_TOKEN=... node scripts/contributions.mjs [login]
-// On any failure the snapshot is left unchanged and the exit code is 0, so a deploy never fails.
+// Usage: GITHUB_TOKEN=... node scripts/contributions.mjs [login]. Refreshes the Room IV snapshot;
+// on failure it stays unchanged and the exit code is 0, so a deploy never fails.
 import { readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
