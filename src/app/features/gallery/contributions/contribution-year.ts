@@ -1,27 +1,33 @@
-/** A year of days as GitHub counts them. A week is seven counts from Sunday; null is a day outside the year. */
+/**
+ * One year of GitHub contribution counts. Each week holds seven daily counts starting on Sunday;
+ * null marks a day outside the year.
+ */
 export interface ContributionYear {
-  /** The first day and the last, as YYYY-MM-DD. */
+  /** First day of the year, as YYYY-MM-DD. */
   from: string;
+  /** Last day of the year, as YYYY-MM-DD. */
   to: string;
   total: number;
   weeks: readonly (readonly (number | null)[])[];
 }
 
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const DAY_MS = 86_400_000;
 const WEEKDAYS = 7;
-/** A year is 53 weeks, or 54 when it begins and ends in the middle of one. */
-const MOST_WEEKS = 54;
+/** A year spans 53 calendar weeks, or 54 when both its first and last week are partial. */
+const MAX_WEEKS = 54;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function dayOf(date: string): number | null {
-  if (!DATE.test(date)) return null;
+/** Parses a YYYY-MM-DD date to a UTC timestamp; null for anything else. */
+function parseDate(date: string): number | null {
+  if (!ISO_DATE_PATTERN.test(date)) return null;
   const time = Date.parse(`${date}T00:00:00Z`);
-  // A date the calendar does not have, such as the 30th of February, is read as some other day
-  return !Number.isNaN(time) && new Date(time).toISOString().slice(0, 10) === date ? time : null;
+  if (Number.isNaN(time)) return null;
+  // Date.parse rolls an invalid date such as 2026-02-30 over to another day.
+  return new Date(time).toISOString().slice(0, 10) === date ? time : null;
 }
 
 function isCount(value: unknown): value is number {
@@ -29,28 +35,46 @@ function isCount(value: unknown): value is number {
 }
 
 function isWeek(value: unknown): value is (number | null)[] {
-  return Array.isArray(value) && value.length === WEEKDAYS && value.every((day) => day === null || isCount(day));
+  return (
+    Array.isArray(value) &&
+    value.length === WEEKDAYS &&
+    value.every((day) => day === null || isCount(day))
+  );
 }
 
 /**
- * Reads the snapshot that scripts/contributions.mjs writes. Null for anything but a whole year with something in it:
- * the window then stays in plain glass and nothing is said about it.
+ * Validates the snapshot written by scripts/contributions.mjs. Returns null unless it is a
+ * complete, consistent year with at least one contribution.
  */
 export function readContributionYear(raw: unknown): ContributionYear | null {
   if (!isRecord(raw)) return null;
   const { from, to, total, weeks } = raw;
-  if (typeof from !== "string" || typeof to !== "string" || !isCount(total) || total === 0) return null;
-  if (!Array.isArray(weeks) || weeks.length < 1 || weeks.length > MOST_WEEKS || !weeks.every(isWeek)) return null;
+  if (typeof from !== "string" || typeof to !== "string") return null;
+  if (!isCount(total) || total === 0) return null;
+  if (!Array.isArray(weeks) || weeks.length < 1 || weeks.length > MAX_WEEKS) return null;
+  if (!weeks.every(isWeek)) return null;
 
-  const [first, last] = [dayOf(from), dayOf(to)];
+  const firstDay = parseDate(from);
+  const lastDay = parseDate(to);
   const days = weeks.flat();
-  const begins = days.findIndex((day) => day !== null);
-  const ends = days.length - 1 - [...days].reverse().findIndex((day) => day !== null);
-  if (first === null || last === null || begins < 0) return null;
-  // Only the first week may begin late and only the last may end early, with every day between them counted
-  if (begins >= WEEKDAYS || ends < days.length - WEEKDAYS || days.slice(begins, ends + 1).includes(null)) return null;
-  if (begins !== new Date(first).getUTCDay() || ends - begins !== Math.round((last - first) / DAY_MS)) return null;
-  if (days.reduce<number>((sum, day) => sum + (day ?? 0), 0) !== total) return null;
+  const firstIndex = days.findIndex((day) => day !== null);
+  const lastIndex = days.length - 1 - [...days].reverse().findIndex((day) => day !== null);
+  if (firstDay === null || lastDay === null || firstIndex < 0) return null;
+
+  // Only the first week may start late and only the last may end early; no day between is missing.
+  const isContiguous =
+    firstIndex < WEEKDAYS &&
+    lastIndex >= days.length - WEEKDAYS &&
+    !days.slice(firstIndex, lastIndex + 1).includes(null);
+  if (!isContiguous) return null;
+
+  const daySpan = Math.round((lastDay - firstDay) / DAY_MS);
+  const matchesDates =
+    firstIndex === new Date(firstDay).getUTCDay() && lastIndex - firstIndex === daySpan;
+  if (!matchesDates) return null;
+
+  const sum = days.reduce<number>((subtotal, day) => subtotal + (day ?? 0), 0);
+  if (sum !== total) return null;
 
   return { from, to, total, weeks };
 }
