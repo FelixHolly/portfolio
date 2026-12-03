@@ -21,7 +21,7 @@ import { SectionLinkDirective } from "../section-link.directive";
 export class NavItemsComponent {
   private readonly place = inject(PlaceService);
 
-  /** Renders the rows of the mobile menu, which add a Home link (the header has the wordmark). */
+  /** True for the mobile menu's rows, which add a Home link (the header has the wordmark). */
   readonly sheet = input(false, { transform: booleanAttribute });
   readonly linkClick = output<void>();
 

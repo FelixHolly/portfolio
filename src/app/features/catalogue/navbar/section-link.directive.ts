@@ -3,7 +3,7 @@ import { RouterLink } from "@angular/router";
 
 /**
  * Moves focus to the heading of the section a router link points to, so keyboard and screen reader
- * users continue from there. Scrolling is left to the router.
+ * users continue from there. The scrolling itself is done by CatalogueComponent.
  */
 @Directive({
   selector: "a[routerLink][appSectionLink]",

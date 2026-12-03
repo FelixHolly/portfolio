@@ -34,8 +34,8 @@ function whenIdle(window: Window, callback: () => void, signal: AbortSignal): vo
 }
 
 /**
- * Shows a still image of the statue. Where WebGL, motion and data settings allow, the live scene
- * replaces it once the document has loaded and the browser is idle.
+ * Shows a still image of the statue. Where WebGL, a fine pointer, motion and data settings allow,
+ * the live scene replaces it once the document has loaded, the browser is idle and it is on screen.
  */
 @Component({
   selector: "app-entrance-statue",
