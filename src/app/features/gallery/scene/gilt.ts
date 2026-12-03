@@ -33,7 +33,6 @@ export class Gilt extends MeshStandardMaterial {
     super({ color: 0xc7a44a, roughness: 0.38, metalness: 0.65 });
   }
 
-  /** Enables the sheen; turned off on lower quality tiers. */
   set sheenEnabled(enabled: boolean) {
     this.sheen.value = enabled ? SHEEN : 0;
   }

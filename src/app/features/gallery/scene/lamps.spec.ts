@@ -60,19 +60,18 @@ const FRAME = 1 / 60;
 
 /** Four rooms in a row with the gallery's lamp counts: two, five, one and two. */
 const ROOMS: LampRoom[] = [
-  { door: 5, first: 1, last: 2, lampCount: 2 },
-  { door: 18, first: 3, last: 7, lampCount: 5 },
-  { door: 48, first: 8, last: 8, lampCount: 1 },
-  { door: 56, first: 9, last: 9, lampCount: 2 },
+  { doorX: 5, firstStop: 1, lastStop: 2, lampCount: 2 },
+  { doorX: 18, firstStop: 3, lastStop: 7, lampCount: 5 },
+  { doorX: 48, firstStop: 8, lastStop: 8, lampCount: 1 },
+  { doorX: 56, firstStop: 9, lastStop: 9, lampCount: 2 },
 ];
 const ENTRANCE = { progress: 0, x: -7 };
 /** Just inside each room's switch-on distance, on the way into it. */
 const INTO = ROOMS.map((room) => ({
-  progress: room.first - 0.5,
-  x: room.door - LAMP_REACH + 0.01,
+  progress: room.firstStop - 0.5,
+  x: room.doorX - LAMP_REACH + 0.01,
 }));
-/** At each room's first stop. */
-const INSIDE = ROOMS.map((room) => ({ progress: room.first, x: room.door + 3 }));
+const INSIDE = ROOMS.map((room) => ({ progress: room.firstStop, x: room.doorX + 3 }));
 
 function levels(cascade: LampCascade, room: number): number[] {
   return Array.from({ length: ROOMS[room].lampCount }, (_, lamp) => cascade.level(room, lamp));
@@ -99,7 +98,7 @@ describe("LampCascade", () => {
   });
 
   it("starts a room's lamps once the camera is within reach of its doorway", () => {
-    const short = { progress: 0.6, x: ROOMS[0].door - LAMP_REACH - 0.01 };
+    const short = { progress: 0.6, x: ROOMS[0].doorX - LAMP_REACH - 0.01 };
 
     expect(updateAt(1, short)).toBeFalse();
     expect(levels(cascade, 0)).toEqual([0, 0]);
@@ -122,16 +121,16 @@ describe("LampCascade", () => {
     expect(onShow.calls.allArgs()).toEqual([[2]]);
 
     // Heading for the last room: the two rooms on the way are lit before they are visible
-    updateAt(FRAME, INSIDE[0], ROOMS[3].first);
+    updateAt(FRAME, INSIDE[0], ROOMS[3].firstStop);
     cascade.arrive(INSIDE[2]);
     expect(onShow).toHaveBeenCalledTimes(1);
 
-    updateAt(FRAME, INTO[3], ROOMS[3].first);
+    updateAt(FRAME, INTO[3], ROOMS[3].firstStop);
     expect(onShow.calls.allArgs()).toEqual([[2], [2]]);
   });
 
   it("lights nothing at the stop before a doorway, however near, until the camera moves on", () => {
-    const beside = { progress: ROOMS[2].first - 1, x: ROOMS[2].door - 0.5 };
+    const beside = { progress: ROOMS[2].firstStop - 1, x: ROOMS[2].doorX - 0.5 };
     cascade.arrive(beside);
 
     expect(updateAt(1, beside)).toBeFalse();
@@ -228,7 +227,7 @@ describe("LampCascade", () => {
   });
 
   it("stays dark when the camera turns back short of the doorway, and animates next time", () => {
-    const short = { progress: 2.2, x: ROOMS[1].door - LAMP_REACH - 1 };
+    const short = { progress: 2.2, x: ROOMS[1].doorX - LAMP_REACH - 1 };
     updateAt(0.5, short);
     updateAt(1, INSIDE[0]);
     expect(levels(cascade, 1)).toEqual([0, 0, 0, 0, 0]);
@@ -239,7 +238,7 @@ describe("LampCascade", () => {
   });
 
   it("lights passed rooms at once and animates the room the glide ends in", () => {
-    const bound = ROOMS[3].first;
+    const bound = ROOMS[3].firstStop;
 
     expect(updateAt(FRAME, ENTRANCE, bound)).toBeFalse();
     expect([0, 1, 2].flatMap((room) => levels(cascade, room))).toEqual(new Array(8).fill(1));
@@ -291,10 +290,10 @@ describe("LampCascade", () => {
   });
 
   it("keeps the next room dark after arriving at the stop before it, then animates it", () => {
-    cascade.arrive({ progress: 7, x: ROOMS[2].door - 0.5 });
+    cascade.arrive({ progress: 7, x: ROOMS[2].doorX - 0.5 });
     expect(levels(cascade, 2)).toEqual([0]);
 
-    expect(updateAt(0, { progress: 7.2, x: ROOMS[2].door - 0.4 })).toBeTrue();
+    expect(updateAt(0, { progress: 7.2, x: ROOMS[2].doorX - 0.4 })).toBeTrue();
   });
 
   it("leaves no room dark behind a camera that passes several doorways in one frame", () => {
@@ -329,8 +328,8 @@ describe("lampPlan", () => {
   const [developer, works, visitorsBook, correspondence] = plan;
 
   it("gives the four rooms their doorways and stops in route order", () => {
-    expect(plan.map((room) => room.door)).toEqual([...DOOR_XS]);
-    expect(plan.map((room) => [room.first, room.last])).toEqual([
+    expect(plan.map((room) => room.doorX)).toEqual([...DOOR_XS]);
+    expect(plan.map((room) => [room.firstStop, room.lastStop])).toEqual([
       [1, 2],
       [3, VISITORS_BOOK - 1],
       [VISITORS_BOOK, VISITORS_BOOK],
@@ -339,7 +338,7 @@ describe("lampPlan", () => {
   });
 
   it("excludes the entrance hall, which is always lit", () => {
-    expect(Math.min(...plan.map((room) => room.door))).toBeGreaterThan(
+    expect(Math.min(...plan.map((room) => room.doorX))).toBeGreaterThan(
       ROTUNDA.x + ROTUNDA.radius - 1
     );
   });
@@ -347,10 +346,10 @@ describe("lampPlan", () => {
   it("orders each room's lamps from its doorway, all inside the room", () => {
     plan.forEach((room, index) => {
       const xs = room.sites.map((site) => site.x);
-      const end = plan[index + 1]?.door ?? END_WALL_X;
+      const end = plan[index + 1]?.doorX ?? END_WALL_X;
 
       expect(xs).toEqual([...xs].sort((a, b) => a - b));
-      expect(xs[0]).toBeGreaterThan(room.door);
+      expect(xs[0]).toBeGreaterThan(room.doorX);
       expect(xs[xs.length - 1]).toBeLessThan(end);
     });
   });
@@ -391,10 +390,10 @@ describe("lampPlan", () => {
 
 describe("lamps along the camera path", () => {
   const plan = lampPlan(SLOTS, BOARD);
-  const rooms = plan.map(({ door, first, last, sites }) => ({
-    door,
-    first,
-    last,
+  const rooms = plan.map(({ doorX, firstStop, lastStop, sites }) => ({
+    doorX,
+    firstStop,
+    lastStop,
     lampCount: sites.length,
   }));
   const framings = [
@@ -419,7 +418,7 @@ describe("lamps along the camera path", () => {
       const at = route(framing);
       rooms.forEach((room, index) => {
         const cascade = new LampCascade(rooms);
-        cascade.arrive(at(room.first - 1));
+        cascade.arrive(at(room.firstStop - 1));
 
         expect(cascade.litRooms)
           .withContext(`room ${index + 1} at aspect ${framing.aspect.toFixed(2)}`)
@@ -433,28 +432,28 @@ describe("lamps along the camera path", () => {
       const at = route(framing);
       rooms.forEach((room, index) => {
         const cascade = new LampCascade(rooms, index);
-        let progress = room.first - 1;
-        while (cascade.litRooms === index && progress < room.first) {
+        let progress = room.firstStop - 1;
+        while (cascade.litRooms === index && progress < room.firstStop) {
           progress += 0.005;
-          cascade.update(0, at(progress), room.first);
+          cascade.update(0, at(progress), room.firstStop);
         }
 
         expect(progress)
           .withContext(`room ${index + 1}`)
-          .toBeLessThan(room.first - 0.1);
+          .toBeLessThan(room.firstStop - 0.1);
         expect(progress)
           .withContext(`room ${index + 1}`)
-          .toBeGreaterThanOrEqual(room.first - 1 + LAMP_START_OFFSET);
+          .toBeGreaterThanOrEqual(room.firstStop - 1 + LAMP_START_OFFSET);
         expect(at(progress).x)
           .withContext(`room ${index + 1}`)
-          .toBeLessThan(room.door);
+          .toBeLessThan(room.doorX);
       });
     }
   });
 
   it("are all on after scrolling through every room at any pace, and never dim", () => {
     const at = route(framings[0]);
-    const last = rooms[rooms.length - 1].last;
+    const last = rooms[rooms.length - 1].lastStop;
 
     for (const pace of [0.5, 3, 12, 60]) {
       const cascade = new LampCascade(rooms);
@@ -500,8 +499,8 @@ describe("Lamps", () => {
   const aimedInto = (room: number) =>
     spots().filter(
       (spot) =>
-        spot.target.position.x >= plan[room].door &&
-        spot.target.position.x < (plan[room + 1]?.door ?? END_WALL_X)
+        spot.target.position.x >= plan[room].doorX &&
+        spot.target.position.x < (plan[room + 1]?.doorX ?? END_WALL_X)
     );
   const veils = () => lamps.objects as Mesh<PlaneGeometry, MeshBasicMaterial>[];
   const wash = (fitting: Object3D) =>
@@ -559,8 +558,8 @@ describe("Lamps", () => {
 
   const hall = { progress: 0, x: ROTUNDA.x - 5 };
   const into = (room: number) => ({
-    progress: plan[room].first - 0.5,
-    x: plan[room].door - LAMP_REACH + 0.01,
+    progress: plan[room].firstStop - 0.5,
+    x: plan[room].doorX - LAMP_REACH + 0.01,
   });
 
   beforeEach(() => {
@@ -764,18 +763,18 @@ describe("Lamps", () => {
 
 describe("Room IV lamps and the exit", () => {
   const plan = lampPlan(SLOTS, BOARD);
-  const rooms = plan.map(({ door, first, last, sites }) => ({
-    door,
-    first,
-    last,
+  const rooms = plan.map(({ doorX, firstStop, lastStop, sites }) => ({
+    doorX,
+    firstStop,
+    lastStop,
     lampCount: sites.length,
   }));
   const exit = VISITORS_BOOK + 2;
   const inRoomFour = (progress: number) => ({ progress, x: DOOR_XS[3] + 4 });
 
   it("counts the exit as the last stop of Room IV", () => {
-    expect(rooms[3].last).toBe(exit);
-    expect(rooms.every((room, index) => index === 3 || room.last < exit)).toBeTrue();
+    expect(rooms[3].lastStop).toBe(exit);
+    expect(rooms.every((room, index) => index === 3 || room.lastStop < exit)).toBeTrue();
   });
 
   it("lights the rooms passed on a glide to the exit at once and animates Room IV", () => {

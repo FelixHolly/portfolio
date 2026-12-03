@@ -42,13 +42,9 @@ const VEIL_OFFSET = { picture: 0.027, board: 0.036 } as const;
 const READING_LAMP_OFFSET = 0.55;
 
 export interface LampRoom {
-  /** X position of the room's doorway. */
-  door: number;
-  /** First stop in the room. */
-  first: number;
-  /** Last stop in the room. */
-  last: number;
-  /** Number of lamps, counted from the doorway. */
+  doorX: number;
+  firstStop: number;
+  lastStop: number;
   lampCount: number;
 }
 
@@ -108,7 +104,7 @@ export class LampCascade {
       const secondsOn = this.secondsOn[index];
       if (secondsOn !== undefined) {
         this.secondsOn[index] = secondsOn + seconds;
-      } else if (destination > room.last) {
+      } else if (destination > room.lastStop) {
         this.secondsOn[index] = Infinity;
       } else if (this.hasReached(room, location)) {
         this.secondsOn[index] = 0;
@@ -127,8 +123,8 @@ export class LampCascade {
 
   private hasReached(room: LampRoom, location: CameraLocation): boolean {
     return (
-      location.progress >= room.first - 1 + LAMP_START_OFFSET &&
-      location.x >= room.door - LAMP_REACH
+      location.progress >= room.firstStop - 1 + LAMP_START_OFFSET &&
+      location.x >= room.doorX - LAMP_REACH
     );
   }
 }
@@ -180,25 +176,25 @@ export function lampPlan(
 
   return [
     {
-      door: DOOR_XS[0],
-      first: 1,
-      last: 2,
+      doorX: DOOR_XS[0],
+      firstStop: 1,
+      lastStop: 2,
       sites: [
         lampSite(PORTRAIT.x, [PORTRAIT]),
         lampSite(SKILL_PLAQUES.x, plaques, VEIL_OFFSET.board),
       ],
     },
-    { door: DOOR_XS[1], first: FIRST_WORK_STOP - 1, last: visitorsBook - 1, sites: works },
+    { doorX: DOOR_XS[1], firstStop: FIRST_WORK_STOP - 1, lastStop: visitorsBook - 1, sites: works },
     {
-      door: DOOR_XS[2],
-      first: visitorsBook,
-      last: visitorsBook,
+      doorX: DOOR_XS[2],
+      firstStop: visitorsBook,
+      lastStop: visitorsBook,
       sites: [lampSite(LECTERN.x, nameBoard ? [nameBoard] : [], VEIL_OFFSET.board)],
     },
     {
-      door: DOOR_XS[3],
-      first: visitorsBook + 1,
-      last: visitorsBook + 2,
+      doorX: DOOR_XS[3],
+      firstStop: visitorsBook + 1,
+      lastStop: visitorsBook + 2,
       sites: [lampSite(DESK.x - READING_LAMP_OFFSET), lampSite(DESK.x)],
     },
   ];
@@ -225,7 +221,7 @@ export class Lamps {
   /** Veil meshes to add to the scene. */
   readonly objects: Object3D[] = [];
   private readonly cascade: LampCascade;
-  private readonly rooms: { door: number; lamps: Lamp[] }[];
+  private readonly rooms: { doorX: number; lamps: Lamp[] }[];
 
   constructor(
     plan: readonly LampRoomPlan[],
@@ -233,12 +229,17 @@ export class Lamps {
     onRoomSwitchOn?: (lampCount: number) => void
   ) {
     this.cascade = new LampCascade(
-      plan.map(({ door, first, last, sites }) => ({ door, first, last, lampCount: sites.length })),
+      plan.map(({ doorX, firstStop, lastStop, sites }) => ({
+        doorX,
+        firstStop,
+        lastStop,
+        lampCount: sites.length,
+      })),
       litRooms,
       onRoomSwitchOn
     );
-    this.rooms = plan.map(({ door, sites }) => ({
-      door,
+    this.rooms = plan.map(({ doorX, sites }) => ({
+      doorX,
       lamps: sites.map((site) => this.createLamp(site)),
     }));
     this.applyLevels();
@@ -338,7 +339,7 @@ export class Lamps {
 
   /** Nearest lamp to `x` in the room that contains it; none in the hall, which is always lit. */
   private nearestLamp(x: number): Lamp | undefined {
-    const room = this.rooms.filter(({ door }) => door <= x).pop();
+    const room = this.rooms.filter(({ doorX }) => doorX <= x).pop();
     if (!room) return undefined;
     let nearest: Lamp | undefined;
     for (const lamp of room.lamps) {

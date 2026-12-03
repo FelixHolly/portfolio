@@ -1,7 +1,6 @@
 // Building layout in metres. The route runs along +X; works hang on the wall at z = HANG_Z.
 import { SceneWork } from "./gallery-view";
 
-/** Vertical field of view in degrees for landscape and for portrait viewports. */
 const FOV = { landscape: 50, portrait: 66 } as const;
 
 /** Vertical field of view in degrees; wider on portrait viewports, which are narrow. */
@@ -12,7 +11,6 @@ export function fieldOfView(aspect: number): number {
 }
 /** Camera height. */
 export const EYE = 1.65;
-/** Z of the wall the works hang on. */
 export const HANG_Z = -4;
 /** Half the enfilade's interior depth along z. */
 export const HALF_DEPTH = 4;
@@ -153,7 +151,6 @@ export interface FrameSlot {
   src: string;
 }
 
-/** The portrait's frame slot, gilded like the commission's. */
 export function portraitSlot(src: string): FrameSlot {
   return { ...PORTRAIT, gilded: true, src };
 }
@@ -193,12 +190,10 @@ const PLAIN = {
   wideStep: 5.8,
   portraitSize: [0.72, 1.52],
   landscapeSize: [1.5, 0.94],
-  /** Width that the frame adds to the picture. */
   frameMargin: 0.3,
   distance: 3.3,
 } as const;
 
-/** A single companion hangs level with the main picture; two are stacked above and below it. */
 function companionY(index: number, count: number): number {
   if (count === 1) return COMMISSION.y;
   return index === 0 ? COMMISSION.y + COMPANION.rise : COMMISSION.y - COMPANION.rise;

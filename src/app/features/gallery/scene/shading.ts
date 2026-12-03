@@ -54,16 +54,13 @@ const FRAGMENT = /* glsl */ `
 
 /** Heights of floor shade, below the hall's gilt inlay and the furniture's contact shadows. */
 const SHADE_HEIGHT = { corners: 0.002, contact: 0.003 } as const;
-/** Distance of wall shade in front of the wall surface. */
-const WALL_OFFSET = 0.004;
+const WALL_SHADE_OFFSET = 0.004;
 
 /** A soft floor shadow around an object: full strength at its `foot`, zero `spread` beyond. */
 export interface GroundShadow {
   x: number;
   z: number;
-  /** Half width and half depth of the footprint, or `radius` for a round one. */
   foot: { halfWidth: number; halfDepth: number } | { radius: number };
-  /** Distance past the footprint over which the shadow fades out. */
   spread: number;
   strength: number;
 }
@@ -207,7 +204,7 @@ function addHallCornerShade(shade: Shade): void {
     Math.cos(hallWallAngle(face)) * r,
   ];
   const { floor, foot } = CORNER_SHADE;
-  const wall = radius - WALL_OFFSET;
+  const wall = radius - WALL_SHADE_OFFSET;
   const floorY = SHADE_HEIGHT.corners;
 
   for (let face = 0; face < HALL_FACES; face++) {
@@ -252,11 +249,11 @@ function addWallCornerShade(
     along === "x" ? [run, y, wallAt + faces * off] : [wallAt + faces * off, y, run];
   const onFloor = corner === "floor";
   const darkEdge = (run: number) =>
-    onFloor ? point(run, SHADE_HEIGHT.corners, 0) : point(run, WALL_HEIGHT, WALL_OFFSET);
+    onFloor ? point(run, SHADE_HEIGHT.corners, 0) : point(run, WALL_HEIGHT, WALL_SHADE_OFFSET);
   const fadedEdge = (run: number) =>
     onFloor
       ? point(run, SHADE_HEIGHT.corners, reach)
-      : point(run, WALL_HEIGHT - reach, WALL_OFFSET);
+      : point(run, WALL_HEIGHT - reach, WALL_SHADE_OFFSET);
 
   shade.quad(
     darkEdge(from),

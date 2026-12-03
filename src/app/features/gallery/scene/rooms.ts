@@ -22,7 +22,6 @@ import {
 } from "./layout";
 import { corniceTone, PanelRecess, ProfilePoint, scaled, Tone, WallFace } from "./stonework";
 
-/** Interior depth of the enfilade along z. */
 const ROOM_DEPTH = HALF_DEPTH * 2;
 /**
  * Wainscot: projection of panels, skirting and cap rail, the rail's height, stile width, panel
@@ -85,7 +84,6 @@ function wainscot(face: WallFace, from: number, to: number, wall: Tone, height: 
 
   const panelBottom = skirtingHeight + margin;
   const panelTop = capFoot - margin * 0.8;
-  // Low dados get long panels, tall ones nearly square panels
   const maxRatio = height > DADO.height ? WAINSCOT.maxTallPanelRatio : WAINSCOT.maxPanelRatio;
   const maxPanelWidth = (panelTop - panelBottom) * maxRatio;
   const panels = Math.max(Math.round((to - from - stile) / maxPanelWidth), 1);
@@ -203,7 +201,6 @@ function endWindow(face: WallFace, glass: WallFace, opening: Opening): void {
     for (let row = 0; row < rows; row++) {
       const x = left + barWidth + column * (paneWidth + barWidth);
       const y = END_WINDOW.sill + barWidth + row * (paneHeight + barWidth);
-      // Panes get paler towards the top
       const bottomTone = scaled(STONE.glass, 0.6 + (0.4 * row) / rows);
       const topTone = scaled(STONE.glass, 0.6 + (0.4 * (row + 1)) / rows);
       glass.rect(x, x + paneWidth, y, y + paneHeight, -recess + 0.008, [

@@ -87,7 +87,6 @@ const FOG_RANGE = { walk: [9, 36], vista: [24, 170] } as const;
 const MAX_PIXEL_RATIO = 2;
 /** Full HD at the maximum ratio; above this the cost keeps growing with no visible gain. */
 const MAX_DRAWING_BUFFER_PIXELS = 1920 * 1080 * MAX_PIXEL_RATIO ** 2;
-/** Empty frames timed at startup to measure the display's refresh interval. */
 const DISPLAY_SAMPLE_FRAMES = 20;
 /** Longest time step applied in one frame, so a stall does not make animations jump. */
 const MAX_FRAME_STEP_S = 0.25;
@@ -97,13 +96,11 @@ const PROGRESS_EASE_RATE = 4.5;
 const PROGRESS_SNAP = 0.0004;
 /** Look-around rotation in radians at the edge of the canvas, and its easing rate per second. */
 const LOOK_AROUND = { yaw: 0.06, pitch: 0.035, ease: 6 } as const;
-/** Squared offset below which the look-around counts as settled. */
 const LOOK_SNAP_SQ = 0.000004;
 /** Distance in stops from the target above which the camera counts as moving; picking pauses. */
 const MOVING_THRESHOLD = 0.004;
 /** Duration of the statue lights' fade-in, which starts once the model loads or fails to. */
 const INTRO_MS = 2200;
-/** Statue light level before the model has loaded. */
 const EMPTY_PLINTH_LEVEL = 0.3;
 /** Progress, in stops, after which the picture textures start loading. */
 const PICTURE_LOAD_PROGRESS = 0.3;
@@ -111,7 +108,6 @@ const MAX_ANISOTROPY = 8;
 /** Name board above the visitors' book: width, height per name, margin, and bottom edge height. */
 const NAME_BOARD = { width: 2.3, line: 0.31, margin: 0.17, bottom: 1.6 } as const;
 
-/** Device pixel ratio, capped at MAX_PIXEL_RATIO and at the pixel budget for this canvas size. */
 function maxPixelRatio(width: number, height: number): number {
   return Math.min(
     window.devicePixelRatio,
@@ -168,9 +164,7 @@ export class GalleryScene implements GalleryView {
   private readonly exit: number;
   /** Pointer position for the look-around, -1 to 1 on both axes. */
   private readonly lookTarget = new Vector2();
-  /** Look-around offset, eased towards `lookTarget`. */
   private readonly lookOffset = new Vector2();
-  /** Pointer position for picking, in normalized device coordinates. */
   private readonly pickNdc = new Vector2();
   private readonly raycaster = new Raycaster();
   private readonly walls = partitionWalls();
@@ -204,10 +198,8 @@ export class GalleryScene implements GalleryView {
   private isCompiled = false;
   /** GPU texture, geometry and program counts after the last frame; a change means an upload. */
   private gpuResourceCounts: number[] = [];
-  /** Shaders for the scene without the statue's shadow, compiling in the background. */
   private shadowlessWarmup?: ShaderWarmup;
   private wireframe?: WireframeOverlay;
-  /** Receives a reading of every frame while the construction view is on. */
   private reportReading?: (reading: SceneReading) => void;
   private readonly drawingBufferSize = new Vector2();
 
@@ -448,7 +440,6 @@ export class GalleryScene implements GalleryView {
     this.measureFrame(elapsed, isWarmingUp);
   }
 
-  /** Moves progress towards the target. Returns true while it is still moving. */
   private easeProgress(seconds: number): boolean {
     const gap = this.target - this.progress;
     const isEasing = Math.abs(gap) > PROGRESS_SNAP;
@@ -458,7 +449,6 @@ export class GalleryScene implements GalleryView {
     return isEasing;
   }
 
-  /** Eases the look-around offset towards the pointer. Returns true while it is still moving. */
   private easeLookAround(seconds: number): boolean {
     const isLooking = this.lookOffset.distanceToSquared(this.lookTarget) > LOOK_SNAP_SQ;
     if (isLooking) {
@@ -467,7 +457,6 @@ export class GalleryScene implements GalleryView {
     return isLooking;
   }
 
-  /** Places the camera at the current progress, turned by a look-around `offset`. */
   private placeCamera(offset: Vector2): void {
     this.path.sample(this.progress, this.pose);
     this.applyLens(this.pose.lens);
@@ -477,7 +466,6 @@ export class GalleryScene implements GalleryView {
     this.camera.rotateX(-offset.y * LOOK_AROUND.pitch);
   }
 
-  /** Updates the fog and every light for the current progress. True while a lamp is fading in. */
   private updateLighting(seconds: number): boolean {
     const vista = vistaLevel(this.progress, this.exit);
     this.fog.near = MathUtils.lerp(FOG_RANGE.walk[0], FOG_RANGE.vista[0], vista);
@@ -499,7 +487,6 @@ export class GalleryScene implements GalleryView {
     return { progress: this.progress, x: this.pose.position.x };
   }
 
-  /** True when the construction view is on and the device still runs at full quality. */
   private get isWireframeShown(): boolean {
     return this.reportReading !== undefined && this.quality.allowsCostlyEffects;
   }
@@ -628,7 +615,6 @@ export class GalleryScene implements GalleryView {
     this.lights.setStatueShadow(true);
   }
 
-  /** Plays or pauses the film for the current progress. Returns true while it plays. */
   private updateFilm(): boolean {
     if (!this.film || !this.filmPlacement) return false;
     if (filmShouldPlay(this.progress, this.filmPlacement.stop, this.isFilmHeld)) {
@@ -661,7 +647,6 @@ export class GalleryScene implements GalleryView {
     this.invalidate();
   }
 
-  /** Fades the statue lights in with an ease-out curve. Returns true while the fade runs. */
   private advanceIntro(now: number): boolean {
     if (this.introStart === null) return false;
     const t = Math.min((now - this.introStart) / INTRO_MS, 1);
@@ -728,7 +713,6 @@ export class GalleryScene implements GalleryView {
     this.slots.forEach((slot, work) => {
       slot.frames.forEach((frame, index) => {
         const picture = framedPicture(frame, this.palette, this.plainFrame);
-        // One picture light per column of frames, on the topmost
         const isTopOfColumn = !slot.frames.some(
           (other) => other.x === frame.x && other.y > frame.y
         );
@@ -758,7 +742,6 @@ export class GalleryScene implements GalleryView {
     this.lamps.attachFixtures(this.scene);
   }
 
-  /** The name board above the visitors' book, sized to the names; undefined when there are none. */
   private nameBoardRect(): WallRect | undefined {
     const count = this.options.visitors.length;
     if (!count) return undefined;
@@ -771,7 +754,6 @@ export class GalleryScene implements GalleryView {
     };
   }
 
-  /** Starts loading the picture textures once the camera leaves the entrance, and only once. */
   private loadPictures(): void {
     if (this.hasRequestedPictures) return;
     if (Math.max(this.progress, this.target) < PICTURE_LOAD_PROGRESS) return;
@@ -805,7 +787,6 @@ export class GalleryScene implements GalleryView {
     );
   }
 
-  /** Adds the wall lettering once the web fonts it uses have loaded. */
   private async addLettering(): Promise<void> {
     try {
       await Promise.all([
@@ -867,14 +848,12 @@ export class GalleryScene implements GalleryView {
     );
   }
 
-  /** Glazes the end window once the year is known, and adds its plaque once lettering is ready. */
   private async glazeEndWindow(lettering: Promise<void>): Promise<void> {
     const year = await this.options.contributions;
     if (this.isDisposed || !year) return;
     this.endWindow.setYear(year);
     this.invalidate();
 
-    // If lettering failed, the window is left without its plaque
     const hasLettering = await lettering.then(
       () => true,
       () => false

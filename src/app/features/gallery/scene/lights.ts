@@ -35,7 +35,6 @@ const AMBER = 0xffd9a0;
 
 const COMMISSION_BEAM: Beam = { maxIntensity: 110, wideAngle: 0.66, narrowAngle: 0.56 };
 const PLAIN_FRAME_BEAM: Beam = { maxIntensity: 75, wideAngle: 0.44, narrowAngle: 0.32 };
-/** Statue light intensities at full level. */
 const STATUE_INTENSITY = { key: 560, rim: 330 } as const;
 /** Share of full intensity a light keeps while the camera is out of its reach. */
 const MIN_LEVEL = { statue: 0.35, piece: 0.3 } as const;
@@ -49,12 +48,10 @@ function createSpot(from: Point, to: Point, angle: number, color = WARM): SpotLi
   return light;
 }
 
-/** Spotlight on the hanging wall, high in front of the point it lights. */
 function createWallSpot(x: number, y: number, angle: number): SpotLight {
   return createSpot([x, 4.9, HANG_Z + 3.2], [x, y, HANG_Z], angle);
 }
 
-/** 1 at `stop`, falling linearly to 0 at `reach` stops away. */
 function nearness(progress: number, stop: number, reach: number): number {
   return MathUtils.clamp(1 - Math.abs(progress - stop) / reach, 0, 1);
 }

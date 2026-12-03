@@ -3,7 +3,6 @@ import { BufferGeometry, Color, Float32BufferAttribute } from "three";
 export type Point = readonly [x: number, y: number, z: number];
 /** Linear RGB color, as the renderer uses it. */
 export type Tone = readonly [r: number, g: number, b: number];
-/** One tone for a whole quad, or one per vertex. */
 export type Tones = Tone | readonly [Tone, Tone, Tone, Tone];
 /** A vertex of a moulding profile: distance out from the wall, and height. */
 export type ProfilePoint = readonly [off: number, y: number];

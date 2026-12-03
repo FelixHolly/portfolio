@@ -166,7 +166,6 @@ describe("fieldOfView", () => {
 });
 
 describe("building layout", () => {
-  /** Midpoint of Room I, between the first and second doors. */
   const ROOM_ONE_MIDDLE = (DOOR_XS[0] + DOOR_XS[1]) / 2;
 
   it("joins the hall's east wall to Room I", () => {
