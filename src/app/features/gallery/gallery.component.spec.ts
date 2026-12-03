@@ -2636,7 +2636,7 @@ describe("GalleryComponent", () => {
           expect(bar()).not.toBeNull();
 
           element.querySelector("dialog")!.close();
-          lightbox.forget();
+          lightbox.onClose();
           fixture.detectChanges();
           wait(TOUR_REST_MS - 1);
           expect(walk).toHaveBeenCalledTimes(2);
@@ -2999,13 +2999,13 @@ describe("GalleryComponent", () => {
       const button = element.querySelector<HTMLButtonElement>("header app-sound-switch button")!;
 
       expect(button.getAttribute("aria-pressed")).toBe("false");
-      expect(sound.on()).toBeFalse();
+      expect(sound.isOn()).toBeFalse();
       expect(TestBed.inject(GallerySound, null)).withContext("the catalogue shares none of it").toBeNull();
     });
 
     it("switches on and off from the header", async () => {
       await openWithSound();
-      const toggle = spyOn(sound, "toggle").and.callFake(() => sound.on.update((on) => !on));
+      const toggle = spyOn(sound, "toggle").and.callFake(() => sound.isOn.update((on) => !on));
       const button = element.querySelector<HTMLButtonElement>("header app-sound-switch button")!;
 
       button.click();
@@ -3017,42 +3017,42 @@ describe("GalleryComponent", () => {
 
     it("hears the walk as it moves, and the room the visitor comes to", async () => {
       await openWithSound();
-      const walked = spyOn(sound, "walked");
-      const enter = spyOn(sound, "enter");
+      const updateProgress = spyOn(sound, "updateProgress");
+      const setRoom = spyOn(sound, "setRoom");
 
       standAt(centreOf(1) / 2);
       arriveAt(1);
 
-      expect(walked.calls.count()).toBe(2);
-      expect(walked.calls.mostRecent().args[0]).toBeCloseTo(1, 1);
-      expect(enter.calls.allArgs()).toEqual([["developer"]]);
+      expect(updateProgress.calls.count()).toBe(2);
+      expect(updateProgress.calls.mostRecent().args[0]).toBeCloseTo(1, 1);
+      expect(setRoom.calls.allArgs()).toEqual([["developer"]]);
     });
 
     it("hears no walk where the scene cuts from stop to stop for a visitor who asked for less motion", async () => {
       environment.reducedMotion = true;
       await openWithSound();
-      const walked = spyOn(sound, "walked");
+      const updateProgress = spyOn(sound, "updateProgress");
 
       arriveAt(1);
 
-      expect(walked).not.toHaveBeenCalled();
+      expect(updateProgress).not.toHaveBeenCalled();
     });
 
     it("passes on the lamps the scene lights, the letter posted, and makes way for the closer look", async () => {
       await openWithSound();
-      const lampsLit = spyOn(sound, "lampsLit");
-      const posted = spyOn(sound, "posted");
-      const hush = spyOn(sound, "hush");
+      const playLampSwitches = spyOn(sound, "playLampSwitches");
+      const playLetter = spyOn(sound, "playLetter");
+      const setMuted = spyOn(sound, "setMuted");
 
       options?.onLampsLit?.(5, 0.22);
       (fixture.debugElement.query(By.directive(LetterComponent)).componentInstance as LetterComponent).posted.emit();
       fixture.componentInstance.openLightbox(WORKS[0]);
       fixture.componentInstance.onLightboxClosed();
 
-      expect(lampsLit.calls.allArgs()).toEqual([[5, 0.22]]);
-      expect(posted).toHaveBeenCalledTimes(1);
-      expect(posted.calls.mostRecent().args[0]).toBeGreaterThan(0);
-      expect(hush.calls.allArgs()).toEqual([[true], [false]]);
+      expect(playLampSwitches.calls.allArgs()).toEqual([[5, 0.22]]);
+      expect(playLetter).toHaveBeenCalledTimes(1);
+      expect(playLetter.calls.mostRecent().args[0]).toBeGreaterThan(0);
+      expect(setMuted.calls.allArgs()).toEqual([[true], [false]]);
     });
   });
 
@@ -3231,11 +3231,11 @@ describe("GalleryComponent", () => {
 
           report({ ...READING, calls: 76 });
           fixture.detectChanges();
-          expect(fixture.componentInstance.meter.shown()?.reading.calls).toBe(182);
+          expect(fixture.componentInstance.meter.readout()?.reading.calls).toBe(182);
 
           jasmine.clock().tick(500);
           fixture.detectChanges();
-          expect(fixture.componentInstance.meter.shown()?.reading.calls).toBe(76);
+          expect(fixture.componentInstance.meter.readout()?.reading.calls).toBe(76);
         } finally {
           jasmine.clock().uninstall();
         }
@@ -3246,7 +3246,7 @@ describe("GalleryComponent", () => {
         told()!(READING);
         toggle();
 
-        expect(fixture.componentInstance.meter.shown()).toBeNull();
+        expect(fixture.componentInstance.meter.readout()).toBeNull();
         expect(fixture.componentInstance.meter.running).toBeFalse();
 
         toggle();
@@ -3261,7 +3261,7 @@ describe("GalleryComponent", () => {
 
         report(READING);
 
-        expect(fixture.componentInstance.meter.shown()).toBeNull();
+        expect(fixture.componentInstance.meter.readout()).toBeNull();
       });
 
       it("is for the room the visitor stands in, and follows the walk", () => {

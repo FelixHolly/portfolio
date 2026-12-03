@@ -24,22 +24,24 @@ describe("RoomTitleComponent", () => {
     element.remove();
   });
 
-  it("is empty and unseen until a room is titled", () => {
+  it("is empty and transparent until a room is set", () => {
     expect(element.textContent?.trim()).toBe("");
     expect(element.classList.contains("shown")).toBeFalse();
     expect(getComputedStyle(element).opacity).toBe("0");
   });
 
-  it("letters the numeral over a rule over the name", () => {
+  it("renders the numeral, a rule and the name, in that order", () => {
     show(ROOMS[2], true);
 
     expect(element.querySelector(".numeral")?.textContent).toBe("II");
     expect(element.querySelector(".name")?.textContent).toBe("The Works");
-    expect(Array.from(element.querySelector(".card")!.children).map((child) => child.className)).toEqual(["numeral", "rule", "name"]);
+    expect(
+      Array.from(element.querySelector(".card")!.children).map((child) => child.className)
+    ).toEqual(["numeral", "rule", "name"]);
     expect(element.classList.contains("shown")).toBeTrue();
   });
 
-  it("keeps its lettering while it fades", () => {
+  it("keeps its text while fading out", () => {
     show(ROOMS[3], true);
     show(ROOMS[3], false);
 
@@ -47,22 +49,24 @@ describe("RoomTitleComponent", () => {
     expect(element.querySelector(".name")?.textContent).toBe("Visitors' Book");
   });
 
-  it("letters the next room alone when one title gives way to another", () => {
+  it("renders only the new room when the room changes", () => {
     show(ROOMS[3], true);
     show(ROOMS[4], true);
 
-    expect(Array.from(element.querySelectorAll(".name")).map((name) => name.textContent)).toEqual(["Correspondence"]);
+    expect(Array.from(element.querySelectorAll(".name")).map((name) => name.textContent)).toEqual([
+      "Correspondence",
+    ]);
     expect(element.classList.contains("shown")).toBeTrue();
   });
 
-  it("is empty again once the room is taken away", () => {
+  it("removes the card when the room is cleared", () => {
     show(ROOMS[3], true);
     show(null, false);
 
     expect(element.querySelector(".card")).toBeNull();
   });
 
-  it("is kept from assistive technology, the Tab key and the mouse: the header and the label already say it", () => {
+  it("is aria-hidden, has no focusable content and ignores pointer events", () => {
     show(ROOMS[4], true);
 
     expect(element.getAttribute("aria-hidden")).toBe("true");
@@ -71,10 +75,14 @@ describe("RoomTitleComponent", () => {
     expect(getComputedStyle(element.querySelector(".name")!).pointerEvents).toBe("none");
   });
 
-  it("lets a click through to whatever lies under it", () => {
+  it("lets clicks through to the element below", () => {
     show(ROOMS[1], true);
     const box = element.querySelector(".name")!.getBoundingClientRect();
 
-    expect(element.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2))).toBeFalse();
+    expect(
+      element.contains(
+        document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)
+      )
+    ).toBeFalse();
   });
 });

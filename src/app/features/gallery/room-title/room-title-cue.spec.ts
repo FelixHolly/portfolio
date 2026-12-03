@@ -1,41 +1,47 @@
 import { buildStops } from "../stops";
-import { RoomTitleCue, TITLE_FADE_IN_MS, TITLE_FADE_OUT_MS, TITLE_HOLD_MS, WALK_IDLE_MS } from "./room-title-cue";
+import {
+  RoomTitleCue,
+  TITLE_FADE_IN_MS,
+  TITLE_FADE_OUT_MS,
+  TITLE_HOLD_MS,
+  GLIDE_IDLE_MS,
+} from "./room-title-cue";
 
 const work = (slug: string) => ({ slug }) as Parameters<typeof buildStops>[0][number];
-/** Entrance 0; Room I 1 and 2; Room II 3, 4 and 5; Room III 6; Room IV 7. */
+/** Stops per room: entrance 0; Room I 1-2; Room II 3-5; Room III 6; Room IV 7. */
 const ROOMS = buildStops([work("one"), work("two")]).map((stop) => stop.room);
 const STEP = 0.02;
 
 describe("RoomTitleCue", () => {
   let cue: RoomTitleCue;
-  /** Every title that came up, in order, as its numeral. */
-  let titled: string[];
+  /** Numerals of the titles shown, in order, with "" whenever no title was shown. */
+  let titleHistory: string[];
 
-  function note(): void {
+  function recordTitle(): void {
     const numeral = cue.shown() ? cue.room()!.numeral : "";
-    if (numeral && titled[titled.length - 1] !== numeral) titled.push(numeral);
-    if (!numeral && titled[titled.length - 1] !== "") titled.push("");
+    if (numeral && titleHistory[titleHistory.length - 1] !== numeral) titleHistory.push(numeral);
+    if (!numeral && titleHistory[titleHistory.length - 1] !== "") titleHistory.push("");
   }
 
-  /** Scrolls from where the visitor is to `to` in even steps, `ms` apart. */
+  /** Moves progress from `from` to `to` in steps of STEP, `ms` apart. */
   function scroll(from: number, to: number, ms = 16): void {
     const steps = Math.round(Math.abs(to - from) / STEP);
     for (let step = 1; step <= steps; step++) {
       jasmine.clock().tick(ms);
-      cue.follow(from + ((to - from) * step) / steps);
-      note();
+      cue.setProgress(from + ((to - from) * step) / steps);
+      recordTitle();
     }
   }
 
-  function standAt(stop: number): void {
+  function startAt(stop: number): void {
     cue = new RoomTitleCue(ROOMS);
-    cue.follow(stop);
-    titled = [""];
+    cue.setProgress(stop);
+    titleHistory = [""];
   }
 
-  function rest(ms = TITLE_HOLD_MS + WALK_IDLE_MS): void {
+  function wait(ms = TITLE_HOLD_MS + GLIDE_IDLE_MS): void {
     jasmine.clock().tick(ms);
-    note();
+    recordTitle();
   }
 
   beforeEach(() => {
@@ -48,33 +54,33 @@ describe("RoomTitleCue", () => {
     jasmine.clock().uninstall();
   });
 
-  describe("how long it still keeps the labels back", () => {
-    it("is no time at all while no title is up", () => {
-      standAt(1);
-      expect(cue.holdsFor).toBe(0);
+  describe("remainingHoldMs", () => {
+    it("is 0 while no title is shown", () => {
+      startAt(1);
+      expect(cue.remainingHoldMs).toBe(0);
 
       scroll(1, 2);
       expect(cue.shown()).withContext("between the stops of one room").toBeFalse();
-      expect(cue.holdsFor).toBe(0);
+      expect(cue.remainingHoldMs).toBe(0);
     });
 
-    it("is the whole of the title's hold the moment it comes up, and counts down from there", () => {
-      standAt(2);
+    it("starts at TITLE_HOLD_MS when the title appears and counts down", () => {
+      startAt(2);
       scroll(2, 2.6, 0);
       expect(cue.shown()).toBeTrue();
-      expect(cue.holdsFor).toBe(TITLE_HOLD_MS);
+      expect(cue.remainingHoldMs).toBe(TITLE_HOLD_MS);
 
       jasmine.clock().tick(700);
-      expect(cue.holdsFor).toBe(TITLE_HOLD_MS - 700);
+      expect(cue.remainingHoldMs).toBe(TITLE_HOLD_MS - 700);
     });
 
-    it("is what is left of the hold when a walk the page began arrives under a title that came up on the way", () => {
-      standAt(2);
-      cue.walkTo(3);
+    it("is the rest of the hold when a glide arrives with its title shown", () => {
+      startAt(2);
+      cue.setGlideTarget(3);
       scroll(2, 3);
-      cue.settle();
+      cue.onScrollEnd();
 
-      const left = cue.holdsFor;
+      const left = cue.remainingHoldMs;
       expect(cue.shown()).toBeTrue();
       expect(left).toBeGreaterThan(0);
       expect(left).toBeLessThan(TITLE_HOLD_MS);
@@ -83,32 +89,32 @@ describe("RoomTitleCue", () => {
       expect(cue.shown()).toBeTrue();
       jasmine.clock().tick(1);
       expect(cue.shown()).withContext("the title goes when the time it gave is up").toBeFalse();
-      expect(cue.holdsFor).toBe(0);
+      expect(cue.remainingHoldMs).toBe(0);
     });
 
-    it("never runs below nothing under a title the visitor lingers under", () => {
-      standAt(2);
+    it("never drops below 0 while the title stays shown", () => {
+      startAt(2);
       scroll(2, 2.6, 0);
 
       jasmine.clock().tick(TITLE_HOLD_MS * 3);
 
       expect(cue.shown()).toBeTrue();
-      expect(cue.holdsFor).toBe(0);
+      expect(cue.remainingHoldMs).toBe(0);
     });
   });
 
-  describe("scrolling by hand", () => {
-    it("titles Room II once on the walk from the skills through its door", () => {
-      standAt(2);
+  describe("user scrolling", () => {
+    it("shows the Room II title once when scrolling from the skills stop into Room II", () => {
+      startAt(2);
       scroll(2, 3, 40);
 
       expect(cue.room()?.name).toBe("The Works");
-      rest();
-      expect(titled).toEqual(["", "II", ""]);
+      wait();
+      expect(titleHistory).toEqual(["", "II", ""]);
     });
 
-    it("comes up only once the label left behind has scrolled away, holds for the rest of the walk and fades as it ends", () => {
-      standAt(2);
+    it("appears after the previous label has scrolled away and hides on arrival", () => {
+      startAt(2);
 
       scroll(2, 2.4, 40);
       expect(cue.shown()).toBeFalse();
@@ -120,14 +126,14 @@ describe("RoomTitleCue", () => {
       expect(cue.shown()).toBeFalse();
     });
 
-    it("shows nothing for a room the visitor is suddenly standing in, as when the scroll bar is dragged there", () => {
-      standAt(2);
-      cue.follow(6);
-      note();
-      rest();
+    it("shows no title after a jump straight into a room, e.g. a scrollbar drag", () => {
+      startAt(2);
+      cue.setProgress(6);
+      recordTitle();
+      wait();
 
-      expect(titled).toEqual([""]);
-      expect(cue.holdsLabels()).toBeFalse();
+      expect(titleHistory).toEqual([""]);
+      expect(cue.shouldHideLabels()).toBeFalse();
     });
 
     for (const [from, to, numeral] of [
@@ -136,83 +142,83 @@ describe("RoomTitleCue", () => {
       [5, 6, "III"],
       [6, 7, "IV"],
     ] as const) {
-      it(`titles Room ${numeral} through its door`, () => {
-        standAt(from);
+      it(`shows the Room ${numeral} title when scrolling into it`, () => {
+        startAt(from);
         scroll(from, to, 40);
-        rest();
+        wait();
 
-        expect(titled).toEqual(["", numeral, ""]);
+        expect(titleHistory).toEqual(["", numeral, ""]);
       });
     }
 
-    it("titles the room walked back into", () => {
-      standAt(3);
+    it("shows the title of the room scrolled back into", () => {
+      startAt(3);
       scroll(3, 2, 40);
 
       expect(cue.room()?.name).toBe("The Developer");
-      rest();
-      expect(titled).toEqual(["", "I", ""]);
+      wait();
+      expect(titleHistory).toEqual(["", "I", ""]);
     });
 
-    it("titles each room once on the way back through all of them", () => {
-      standAt(7);
+    it("shows each room's title once when scrolling back through all rooms", () => {
+      startAt(7);
       scroll(7, 0, 40);
-      rest();
+      wait();
 
-      expect(titled).toEqual(["", "III", "", "II", "", "I", ""]);
+      expect(titleHistory).toEqual(["", "III", "", "II", "", "I", ""]);
     });
 
-    it("shows nothing on the way into the hall", () => {
-      standAt(1);
+    it("shows no title when scrolling back to the entrance", () => {
+      startAt(1);
       scroll(1, 0, 40);
-      rest();
+      wait();
 
-      expect(titled).toEqual([""]);
+      expect(titleHistory).toEqual([""]);
     });
 
-    it("shows nothing between stops of one room", () => {
-      standAt(1);
+    it("shows no title between stops of the same room", () => {
+      startAt(1);
       scroll(1, 2, 40);
       scroll(2, 1, 40);
-      standAt(3);
+      startAt(3);
       scroll(3, 5, 40);
-      rest();
+      wait();
 
-      expect(titled).toEqual([""]);
-      expect(cue.holdsLabels()).toBeFalse();
+      expect(titleHistory).toEqual([""]);
+      expect(cue.shouldHideLabels()).toBeFalse();
     });
 
-    it("stays for as long as the visitor lingers in the doorway", () => {
-      standAt(2);
+    it("stays shown while scrolling stops between two rooms", () => {
+      startAt(2);
       scroll(2, 2.6, 40);
-      rest(60_000);
+      wait(60_000);
 
       expect(cue.shown()).toBeTrue();
     });
 
-    it("goes when the visitor turns back for the room they came from", () => {
-      standAt(2);
+    it("hides when the user scrolls back towards the previous room", () => {
+      startAt(2);
       scroll(2, 2.6, 100);
       scroll(2.6, 2.5, 100);
-      rest();
+      wait();
 
       expect(cue.shown()).toBeFalse();
     });
 
-    it("titles the room just left when the visitor walks back into it", () => {
-      standAt(2);
+    it("shows the previous room's title again when scrolling back into it", () => {
+      startAt(2);
       scroll(2, 3, 40);
-      rest();
+      wait();
       scroll(3, 2, 40);
-      rest();
+      wait();
 
-      expect(titled).toEqual(["", "II", "", "I", ""]);
+      expect(titleHistory).toEqual(["", "II", "", "I", ""]);
     });
   });
 
-  describe("its time on screen", () => {
-    /** Milliseconds from the title's coming up to the start of its fade, stepping the clock one at a time. */
-    function shownFor(): number {
+  describe("display duration", () => {
+    /** Advances the clock 1 ms at a time until the title starts fading; returns the time taken. */
+    function measureShownMs(): number {
       let ms = 0;
       while (cue.shown() && ms < 10_000) {
         jasmine.clock().tick(1);
@@ -221,88 +227,90 @@ describe("RoomTitleCue", () => {
       return ms;
     }
 
-    it("is a second and a half at full strength after its fade in, however fast the doorway is crossed", () => {
+    it("lasts the fade-in plus 1.5 s regardless of scroll speed", () => {
       expect(TITLE_FADE_IN_MS).toBe(300);
       expect(TITLE_HOLD_MS - TITLE_FADE_IN_MS).toBe(1500);
 
       for (const ms of [0, 1, 4, 16]) {
-        standAt(2);
-        let cameUp: number | undefined;
+        startAt(2);
+        let shownAt: number | undefined;
         for (let progress = 2 + STEP; progress < 3; progress += STEP) {
           jasmine.clock().tick(ms);
-          cue.follow(progress);
-          if (cue.shown()) cameUp ??= Date.now();
+          cue.setProgress(progress);
+          if (cue.shown()) shownAt ??= Date.now();
         }
-        cue.follow(3);
-        shownFor();
+        cue.setProgress(3);
+        measureShownMs();
 
-        expect(Date.now() - cameUp!).withContext(`${ms} ms a step`).toBe(TITLE_HOLD_MS);
+        expect(Date.now() - shownAt!)
+          .withContext(`${ms} ms a step`)
+          .toBe(TITLE_HOLD_MS);
       }
     });
 
-    it("is as long as the walk when the walk is longer, and ends with it", () => {
-      standAt(2);
+    it("lasts until arrival when the scroll takes longer than the hold", () => {
+      startAt(2);
       scroll(2, 2.98, 200);
 
       expect(cue.shown()).toBeTrue();
-      cue.follow(3);
+      cue.setProgress(3);
       expect(cue.shown()).toBeFalse();
     });
 
-    it("keeps every label back until its fade begins, and no longer", () => {
-      standAt(2);
+    it("hides labels until the fade-out begins", () => {
+      startAt(2);
       scroll(2, 3, 2);
 
-      rest(TITLE_HOLD_MS - 200);
-      expect(cue.holdsLabels()).toBeTrue();
-      rest(200);
-      expect(cue.holdsLabels()).toBeFalse();
+      wait(TITLE_HOLD_MS - 200);
+      expect(cue.shouldHideLabels()).toBeTrue();
+      wait(200);
+      expect(cue.shouldHideLabels()).toBeFalse();
     });
 
-    it("keeps its lettering through its fade out, and is empty after it", () => {
-      standAt(2);
+    it("keeps the room during the fade-out and clears it afterwards", () => {
+      startAt(2);
       scroll(2, 3, 2);
-      shownFor();
+      measureShownMs();
 
       expect(cue.shown()).toBeFalse();
       expect(cue.room()?.numeral).toBe("II");
-      rest(TITLE_FADE_OUT_MS - 1);
+      wait(TITLE_FADE_OUT_MS - 1);
       expect(cue.room()?.numeral).toBe("II");
-      rest(1);
+      wait(1);
       expect(cue.room()).toBeNull();
     });
 
-    it("gives way at once to the title of the next room, which then has its own full time", () => {
-      standAt(5);
+    it("replaces a shown title at once with the next room's, which gets its full hold", () => {
+      startAt(5);
       scroll(5, 6, 2);
       expect(cue.room()?.numeral).toBe("III");
 
-      rest(400);
+      wait(400);
       scroll(6, 6.5, 2);
       expect(cue.shown()).toBeTrue();
       expect(cue.room()?.numeral).toBe("IV");
 
       scroll(6.5, 7, 2);
-      rest(TITLE_HOLD_MS - 100);
+      wait(TITLE_HOLD_MS - 100);
       expect(cue.shown()).toBeTrue();
-      rest(100);
+      wait(100);
       expect(cue.shown()).toBeFalse();
-      expect(titled).toEqual(["", "III", "IV", ""]);
+      expect(titleHistory).toEqual(["", "III", "IV", ""]);
     });
 
-    it("never queues: a run through every room ends on the last one's title alone", () => {
-      standAt(0);
+    it("does not queue titles when scrolling quickly through every room", () => {
+      startAt(0);
       scroll(0, 7, 1);
 
       expect(cue.room()?.numeral).toBe("IV");
-      rest();
-      expect(titled).toEqual(["", "I", "II", "III", "IV", ""]);
+      wait();
+      expect(titleHistory).toEqual(["", "I", "II", "III", "IV", ""]);
     });
 
-    it("is not shown again for the room the visitor already stands in", () => {
-      standAt(2);
+    it("is not shown again for the current room", () => {
+      startAt(2);
       scroll(2, 3, 2);
-      rest(TITLE_HOLD_MS + 100);
+      wait(TITLE_HOLD_MS + 100);
       scroll(3, 2.9, 2);
       scroll(2.9, 3, 2);
 
@@ -311,206 +319,206 @@ describe("RoomTitleCue", () => {
     });
   });
 
-  describe("at rest", () => {
-    it("shows nothing where the visitor first stands, at a stop or between two", () => {
+  describe("at a stop", () => {
+    it("shows no title at the starting position, at or between stops", () => {
       for (const first of [0, 3, 6, 7, 2.5, 5.6]) {
-        standAt(first);
-        rest();
+        startAt(first);
+        wait();
 
         expect(cue.shown()).withContext(`${first}`).toBeFalse();
-        expect(cue.holdsLabels()).withContext(`${first}`).toBeFalse();
+        expect(cue.shouldHideLabels()).withContext(`${first}`).toBeFalse();
       }
     });
 
-    it("is hidden at every stop once the walk there is over, and holds no label back", () => {
+    it("hides the title and releases the labels at every stop after scrolling there", () => {
       for (let stop = 1; stop < ROOMS.length; stop++) {
-        standAt(stop - 1);
+        startAt(stop - 1);
         scroll(stop - 1, stop, 40);
-        rest();
+        wait();
 
         expect(cue.shown()).withContext(`stop ${stop}`).toBeFalse();
-        expect(cue.holdsLabels()).withContext(`stop ${stop}`).toBeFalse();
+        expect(cue.shouldHideLabels()).withContext(`stop ${stop}`).toBeFalse();
       }
     });
   });
 
-  describe("a walk the page makes itself", () => {
-    it("titles only the room it ends in, near the end, however many it passes", () => {
-      standAt(0);
-      cue.walkTo(7);
+  describe("glides", () => {
+    it("shows only the target room's title, near the end of the glide", () => {
+      startAt(0);
+      cue.setGlideTarget(7);
       scroll(0, 6.4, 2);
 
-      expect(titled).toEqual([""]);
+      expect(titleHistory).toEqual([""]);
       scroll(6.4, 7, 2);
-      rest();
-      expect(titled).toEqual(["", "IV", ""]);
+      wait();
+      expect(titleHistory).toEqual(["", "IV", ""]);
     });
 
-    it("holds every label back from the moment it sets off until the title has gone", () => {
-      standAt(0);
-      cue.walkTo(7);
+    it("hides labels from the start of the glide until the title has gone", () => {
+      startAt(0);
+      cue.setGlideTarget(7);
 
-      expect(cue.holdsLabels()).toBeTrue();
+      expect(cue.shouldHideLabels()).toBeTrue();
       scroll(0, 7, 2);
-      expect(cue.holdsLabels()).toBeTrue();
-      rest(TITLE_HOLD_MS);
-      expect(cue.holdsLabels()).toBeFalse();
+      expect(cue.shouldHideLabels()).toBeTrue();
+      wait(TITLE_HOLD_MS);
+      expect(cue.shouldHideLabels()).toBeFalse();
     });
 
-    it("titles the room of a work walked to from the hall, on the last stride and not at the door passed on the way", () => {
-      standAt(0);
-      cue.walkTo(5);
+    it("shows the title on the last stretch, not at the room's first stop on the way", () => {
+      startAt(0);
+      cue.setGlideTarget(5);
       scroll(0, 4.4, 2);
 
-      expect(titled).toEqual([""]);
+      expect(titleHistory).toEqual([""]);
       scroll(4.4, 5, 2);
-      expect(titled).toEqual(["", "II"]);
+      expect(titleHistory).toEqual(["", "II"]);
     });
 
-    it("shows nothing on the way back to the entrance, and holds no label", () => {
-      standAt(7);
-      cue.walkTo(0);
+    it("shows no title and hides no labels when gliding to the entrance", () => {
+      startAt(7);
+      cue.setGlideTarget(0);
 
-      expect(cue.holdsLabels()).toBeFalse();
+      expect(cue.shouldHideLabels()).toBeFalse();
       scroll(7, 0, 2);
-      rest();
-      expect(titled).toEqual([""]);
+      wait();
+      expect(titleHistory).toEqual([""]);
     });
 
-    it("shows nothing for a walk within the room", () => {
-      standAt(3);
-      cue.walkTo(5);
+    it("shows no title for a glide within one room", () => {
+      startAt(3);
+      cue.setGlideTarget(5);
       scroll(3, 5, 2);
-      rest();
+      wait();
 
-      expect(titled).toEqual([""]);
+      expect(titleHistory).toEqual([""]);
     });
 
-    it("titles the room walked back to", () => {
-      standAt(7);
-      cue.walkTo(1);
+    it("shows the title of the room glided back to", () => {
+      startAt(7);
+      cue.setGlideTarget(1);
       scroll(7, 1, 2);
-      rest();
+      wait();
 
-      expect(titled).toEqual(["", "I", ""]);
+      expect(titleHistory).toEqual(["", "I", ""]);
     });
 
-    it("shows the title on arrival when the last stride was crossed between two frames", () => {
-      standAt(0);
-      cue.walkTo(7);
-      cue.follow(3.1);
-      cue.follow(7);
-      note();
+    it("shows the title on arrival when the last stretch falls between two frames", () => {
+      startAt(0);
+      cue.setGlideTarget(7);
+      cue.setProgress(3.1);
+      cue.setProgress(7);
+      recordTitle();
 
-      expect(titled).toEqual(["", "IV"]);
-      rest(TITLE_HOLD_MS - 1);
-      expect(cue.holdsLabels()).toBeTrue();
-      rest(1);
-      expect(titled).toEqual(["", "IV", ""]);
-      expect(cue.holdsLabels()).toBeFalse();
+      expect(titleHistory).toEqual(["", "IV"]);
+      wait(TITLE_HOLD_MS - 1);
+      expect(cue.shouldHideLabels()).toBeTrue();
+      wait(1);
+      expect(titleHistory).toEqual(["", "IV", ""]);
+      expect(cue.shouldHideLabels()).toBeFalse();
     });
 
-    it("lets the labels go again when the walk is broken off short of where it led", () => {
-      standAt(0);
-      cue.walkTo(7);
+    it("releases the labels when the glide ends before reaching its target", () => {
+      startAt(0);
+      cue.setGlideTarget(7);
       scroll(0, 4, 2);
 
-      expect(cue.holdsLabels()).toBeTrue();
-      cue.settle();
-      expect(cue.holdsLabels()).toBeFalse();
-      expect(titled).toEqual([""]);
+      expect(cue.shouldHideLabels()).toBeTrue();
+      cue.onScrollEnd();
+      expect(cue.shouldHideLabels()).toBeFalse();
+      expect(titleHistory).toEqual([""]);
     });
 
-    it("gives a broken-off walk up by itself where the browser never says that scrolling ended", () => {
-      standAt(0);
-      cue.walkTo(7);
+    it("ends an unfinished glide after GLIDE_IDLE_MS without scrollend", () => {
+      startAt(0);
+      cue.setGlideTarget(7);
       scroll(0, 4, 2);
 
-      rest(WALK_IDLE_MS - 1);
-      expect(cue.holdsLabels()).toBeTrue();
-      rest(1);
-      expect(cue.holdsLabels()).toBeFalse();
+      wait(GLIDE_IDLE_MS - 1);
+      expect(cue.shouldHideLabels()).toBeTrue();
+      wait(1);
+      expect(cue.shouldHideLabels()).toBeFalse();
     });
 
-    it("is unmoved by a slow frame in the middle of the walk", () => {
-      standAt(0);
-      cue.walkTo(7);
+    it("is unaffected by a slow frame during the glide", () => {
+      startAt(0);
+      cue.setGlideTarget(7);
       scroll(0, 3, 2);
-      rest(900);
+      wait(900);
       scroll(3, 7, 2);
-      rest();
+      wait();
 
-      expect(titled).toEqual(["", "IV", ""]);
+      expect(titleHistory).toEqual(["", "IV", ""]);
     });
 
-    it("is the visitor's again once they scroll the other way", () => {
-      standAt(3);
-      cue.walkTo(7);
+    it("treats scrolling in the opposite direction as the user taking over", () => {
+      startAt(3);
+      cue.setGlideTarget(7);
       scroll(3, 3.2, 2);
       scroll(3.2, 2.5, 40);
 
-      expect(titled).toEqual(["", "I"]);
+      expect(titleHistory).toEqual(["", "I"]);
     });
 
-    it("is not taken for the visitor's own while the page still scrolls within the label it leaves, whichever way they last walked", () => {
-      standAt(3);
+    it("keeps the glide target while progress is unchanged, whatever the last direction", () => {
+      startAt(3);
       scroll(3, 2, 40);
-      rest();
-      titled = [""];
-      cue.walkTo(3);
-      cue.follow(2);
-      cue.follow(2);
+      wait();
+      titleHistory = [""];
+      cue.setGlideTarget(3);
+      cue.setProgress(2);
+      cue.setProgress(2);
 
-      expect(cue.holdsLabels()).toBeTrue();
+      expect(cue.shouldHideLabels()).toBeTrue();
       scroll(2, 3, 2);
-      expect(titled).toEqual(["", "II"]);
+      expect(titleHistory).toEqual(["", "II"]);
     });
 
-    it("ignores a stop the route does not have, and a walk asked for before the visitor stands anywhere", () => {
+    it("ignores an unknown target stop and a glide before the first progress update", () => {
       cue = new RoomTitleCue(ROOMS);
-      cue.walkTo(7);
-      expect(cue.holdsLabels()).toBeFalse();
+      cue.setGlideTarget(7);
+      expect(cue.shouldHideLabels()).toBeFalse();
 
-      standAt(0);
-      cue.walkTo(40);
-      expect(cue.holdsLabels()).toBeFalse();
+      startAt(0);
+      cue.setGlideTarget(40);
+      expect(cue.shouldHideLabels()).toBeFalse();
     });
   });
 
-  describe("where a walk is bound for", () => {
-    it("is nowhere while the visitor stands or scrolls by hand", () => {
-      standAt(2);
+  describe("glideTarget", () => {
+    it("is undefined at rest and during user scrolling", () => {
+      startAt(2);
 
-      expect(cue.bound).toBeUndefined();
+      expect(cue.glideTarget).toBeUndefined();
       scroll(2, 3, 40);
-      expect(cue.bound).toBeUndefined();
+      expect(cue.glideTarget).toBeUndefined();
     });
 
-    it("is the stop the page set off for, all the way there, and nowhere once it has arrived", () => {
-      standAt(0);
-      cue.walkTo(7);
+    it("is the target stop during the glide and undefined on arrival", () => {
+      startAt(0);
+      cue.setGlideTarget(7);
 
-      expect(cue.bound).toBe(7);
+      expect(cue.glideTarget).toBe(7);
       scroll(0, 6.98, 2);
-      expect(cue.bound).toBe(7);
+      expect(cue.glideTarget).toBe(7);
       scroll(6.98, 7, 2);
-      expect(cue.bound).toBeUndefined();
+      expect(cue.glideTarget).toBeUndefined();
     });
 
-    it("is nowhere once the visitor scrolls the other way, or the walk is broken off", () => {
-      standAt(3);
-      cue.walkTo(7);
+    it("is undefined after the user reverses, onScrollEnd and the idle timeout", () => {
+      startAt(3);
+      cue.setGlideTarget(7);
       scroll(3, 3.2, 2);
       scroll(3.2, 3.1, 40);
-      expect(cue.bound).toBeUndefined();
+      expect(cue.glideTarget).toBeUndefined();
 
-      cue.walkTo(7);
-      cue.settle();
-      expect(cue.bound).toBeUndefined();
+      cue.setGlideTarget(7);
+      cue.onScrollEnd();
+      expect(cue.glideTarget).toBeUndefined();
 
-      cue.walkTo(7);
-      rest(WALK_IDLE_MS);
-      expect(cue.bound).toBeUndefined();
+      cue.setGlideTarget(7);
+      wait(GLIDE_IDLE_MS);
+      expect(cue.glideTarget).toBeUndefined();
     });
   });
 });

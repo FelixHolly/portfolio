@@ -5,7 +5,7 @@ button {
   gap: 0.4rem;
   min-width: 1.5rem;
   min-height: 2rem;
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
   font-size: 0.75rem;
   letter-spacing: 0.15em;
   text-transform: uppercase;
@@ -26,7 +26,8 @@ svg {
   flex: none;
 }
 
-/* The narrowest phones: the 24px target reaches into the gaps beside it, and keeps its focus ring off its neighbours */
+/* On the narrowest phones the 24px target extends into the gaps beside it, and the focus ring
+   is drawn inside so it does not overlap neighbouring controls. */
 @media (max-width: 359.98px) {
   button {
     margin-inline: -0.25rem;
@@ -34,7 +35,7 @@ svg {
   }
 }
 
-/* The header has room for the word only where it also spells out its other links */
+/* The text label shows only at widths where the header's other links show text as well. */
 .word {
   display: none;
 

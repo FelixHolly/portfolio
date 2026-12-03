@@ -39,7 +39,7 @@
 <!-- Placed right after the header so that it follows the switch that opens it in tab order. -->
 @if (isConstructionView()) {
   <app-behind-panel
-    [readout]="meter.shown()"
+    [readout]="meter.readout()"
     [room]="currentRoom()"
     [raised]="isSlow()"
     (closed)="closeConstructionView()"
@@ -54,15 +54,15 @@
       [class.stop--left]="stop.kind === 'entrance' && hasLeftEntrance()"
       [class.stop--hop]="stop.kind === 'work'"
       [class.stop--exit]="stop.kind === 'exit'"
-      [class.stop--active]="activeIndex() === index && !roomTitle.holdsLabels()"
+      [class.stop--active]="activeIndex() === index && !roomTitle.shouldHideLabels()"
       [attr.data-stop]="index"
     >
       <!-- :focus-within shows a label, so hiding it behind the room title needs !important. -->
       <div
         class="label"
         [class.label--letter]="stop.kind === 'correspondence'"
-        [class.!opacity-0]="roomTitle.holdsLabels()"
-        [class.!pointer-events-none]="roomTitle.holdsLabels()"
+        [class.!opacity-0]="roomTitle.shouldHideLabels()"
+        [class.!pointer-events-none]="roomTitle.shouldHideLabels()"
         data-label
       >
         @switch (stop.kind) {
@@ -314,7 +314,7 @@
   <app-tour-control
     [raised]="isSlow()"
     [paused]="tour.paused()"
-    [at]="activeIndex()"
+    [currentStop]="activeIndex()"
     [total]="lastIndex"
     (toggled)="toggleTour()"
     (stopped)="tour.stop()"

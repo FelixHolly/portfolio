@@ -185,8 +185,8 @@ export class GalleryComponent {
   readonly tour = new GalleryTour(
     this.lastIndex,
     {
-      walkTo: (stop, done) => this.glideForTour(stop, done),
-      labelWait: () => this.roomTitle.holdsFor,
+      glideTo: (stop, done) => this.glideForTour(stop, done),
+      labelDelayMs: () => this.roomTitle.remainingHoldMs,
     },
     (ending) => this.onTourEnded(ending)
   );
@@ -236,7 +236,7 @@ export class GalleryComponent {
     const title = inject(Title);
     const workTitles = Object.fromEntries(this.works.map((work) => [work.slug, work.title]));
     effect(() => title.setTitle(titleFor(this.place.current(), workTitles)));
-    effect(() => this.sound.enter(this.currentRoom().id));
+    effect(() => this.sound.setRoom(this.currentRoom().id));
     // The privacy page does not set a title of its own.
     destroyRef.onDestroy(() => title.setTitle(BASE_TITLE));
     afterNextRender(() => this.initialise(destroyRef));
@@ -244,7 +244,7 @@ export class GalleryComponent {
 
   /** Scrolls to a stop. With `focus`, the stop's heading also receives keyboard focus. */
   goTo(index: number, focus = false): void {
-    this.tour.handBack();
+    this.tour.interrupt();
     this.initialStop = undefined;
     if (focus) this.pushHistoryEntry(index);
     this.scrollToStop(index, "smooth");
@@ -263,21 +263,21 @@ export class GalleryComponent {
 
   onLetterSent(): void {
     this.scene?.post();
-    this.sound.posted(this.reducedMotion ? 0 : ENVELOPE_FLIGHT_S);
+    this.sound.playLetter(this.reducedMotion ? 0 : ENVELOPE_FLIGHT_S);
   }
 
   openLightbox(work: Work): void {
     this.lightbox().open(work);
     this.scene?.pointAway();
     this.updateFilmHold();
-    this.sound.hush(true);
-    this.tour.hold("lightbox", true);
+    this.sound.setMuted(true);
+    this.tour.setHold("lightbox", true);
   }
 
   onLightboxClosed(): void {
     this.updateFilmHold();
-    this.sound.hush(false);
-    this.tour.hold("lightbox", false);
+    this.sound.setMuted(false);
+    this.tour.setHold("lightbox", false);
   }
 
   startTour(): void {
@@ -463,14 +463,14 @@ export class GalleryComponent {
       mouseOnScene: () => this.isMouseOverScene(),
       onPointed: (stop) => this.hoveredStop.set(stop),
       onChosen: (stop) => this.selectStop(stop),
-      onLampsLit: (lamps, stagger) => this.sound.lampsLit(lamps, stagger),
+      onLampsLit: (lamps, stagger) => this.sound.playLampSwitches(lamps, stagger),
     });
   }
 
   private applyConstructionView(): void {
     if (this.isConstructionView()) {
       this.meter.start();
-      this.scene?.showConstruction((reading) => this.meter.frame(reading));
+      this.scene?.showConstruction((reading) => this.meter.recordFrame(reading));
     } else {
       this.scene?.showConstruction(null);
       this.meter.stop();
@@ -497,13 +497,13 @@ export class GalleryComponent {
     if (this.tourScrollTop === undefined) {
       this.tourScrollTop = window.scrollY;
     } else if (Math.abs(window.scrollY - this.tourScrollTop) > TOUR_SCROLL_TOLERANCE_PX) {
-      this.tour.handBack();
+      this.tour.interrupt();
     }
   }
 
   private onScrollEnd(): void {
     // Chrome fires scrollend after every scripted scroll step, so it is ignored while a glide runs.
-    if (!this.glide.active) this.roomTitle.settle();
+    if (!this.glide.active) this.roomTitle.onScrollEnd();
   }
 
   private onResize(): void {
@@ -525,13 +525,13 @@ export class GalleryComponent {
 
   private onVisibilityChange(): void {
     this.scene?.setPaused(this.document.hidden);
-    this.tour.hold("hidden", this.document.hidden);
+    this.tour.setHold("hidden", this.document.hidden);
   }
 
   private onTourInterruptInput(event: Event): void {
     if (!this.tour.running() || isTourControlEvent(event) || this.isLightboxOpen()) return;
     if (event instanceof PointerEvent && !canPressScroll(event)) return;
-    this.tour.handBack();
+    this.tour.interrupt();
   }
 
   private onPointerMove(event: PointerEvent, window: Window): void {
@@ -675,9 +675,9 @@ export class GalleryComponent {
     if (this.reducedMotion) {
       this.crossFadeTo(index);
     } else {
-      this.roomTitle.follow(this.progress);
-      this.scene?.setProgress(this.progress, this.roomTitle.bound);
-      this.sound.walked(this.progress);
+      this.roomTitle.setProgress(this.progress);
+      this.scene?.setProgress(this.progress, this.roomTitle.glideTarget);
+      this.sound.updateProgress(this.progress);
     }
     if (index !== this.activeIndex()) this.setActiveStop(index);
   }
@@ -726,7 +726,7 @@ export class GalleryComponent {
     const index = hasHash ? this.stops.findIndex((stop) => stop.place === place) : 0;
     // Back to the stop a glide has just left finds it still active and has to reverse the glide.
     if (index < 0 || (index === this.activeIndex() && !this.glide.active)) return;
-    this.tour.handBack();
+    this.tour.interrupt();
 
     // Only the initial URL is applied before the page has its final layout.
     this.initialStop = behavior === "instant" ? { index } : undefined;
@@ -755,7 +755,7 @@ export class GalleryComponent {
     onEnd?: (outcome: GlideOutcome) => void
   ): void {
     this.glideTarget = index;
-    this.roomTitle.walkTo(index);
+    this.roomTitle.setGlideTarget(index);
     void this.glide
       .to(
         () => this.scrollTopFor(index) ?? top,
@@ -764,7 +764,7 @@ export class GalleryComponent {
       )
       .then((outcome) => {
         // Safari does not always fire scrollend, and a short page may never reach the stop.
-        if (outcome === "arrived") this.roomTitle.settle();
+        if (outcome === "arrived") this.roomTitle.onScrollEnd();
         onEnd?.(outcome);
       });
   }
@@ -826,7 +826,7 @@ export class GalleryComponent {
     if (direction === 0) return;
     const index = this.activeIndex();
     // A navigation key is the user's own input, whether this component or the browser handles it.
-    this.tour.handBack();
+    this.tour.interrupt();
     if (this.hasMoreLabelToRead(index, direction)) {
       // The browser scrolls a tall label natively. While a glide towards it is still running, a
       // key in the same direction is swallowed, because native scrolling would cut the glide short.
@@ -884,7 +884,7 @@ export class GalleryComponent {
   /** Scrolls to the stop whose label received focus, so tabbing moves through the gallery. */
   private onFocusIn(event: FocusEvent): void {
     const target = event.target instanceof Element ? event.target : null;
-    if (target?.closest(TEXT_FIELD_SELECTOR)) this.tour.handBack();
+    if (target?.closest(TEXT_FIELD_SELECTOR)) this.tour.interrupt();
     const section = target?.closest<HTMLElement>("[data-stop]");
     const index = Number(section?.dataset["stop"]);
     if (!section || index === this.activeIndex()) return;

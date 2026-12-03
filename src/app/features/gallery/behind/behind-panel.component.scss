@@ -1,9 +1,9 @@
-/* A second row of the header on a narrow screen, folded shut; a column under the wordmark on a wide one */
+/* Below 900px a row under the header; from 900px a column below the wordmark. */
 :host {
   position: fixed;
   inset: 3.75rem 0 auto;
   z-index: 49;
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
   font-size: 0.72rem;
   line-height: 1.5;
   color: #b9b6ae;
@@ -30,7 +30,7 @@
   }
 }
 
-/* The entrance's plaques stand under the panel, and so does the tour's bar where a notice has lifted it */
+/* Shorter at the entrance, whose plaques sit below the panel, and when the tour bar is raised. */
 :host(.low) .panel,
 :host(.raised) .panel {
   max-height: calc(100vh - 17.25rem);
@@ -115,7 +115,7 @@ svg {
   }
 }
 
-/* Two lines are kept for it, so the numbers under it do not jump when the scene comes to rest */
+/* Reserves two lines so the rows below do not shift when the scene becomes idle. */
 .pace {
   min-height: 3em;
   margin-bottom: 0.25rem;
@@ -154,7 +154,7 @@ dd {
 }
 
 .notes {
-  font-family: 'General Sans', sans-serif;
+  font-family: "General Sans", sans-serif;
   font-size: 0.78rem;
   line-height: 1.4;
 
