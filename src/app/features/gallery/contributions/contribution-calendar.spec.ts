@@ -40,7 +40,6 @@ function answerFor(
   };
 }
 
-/** Returns the weeks of a response, for specs that corrupt them. */
 function weeksOf(answer: unknown): { contributionDays: Day[] }[] {
   return (
     answer as {

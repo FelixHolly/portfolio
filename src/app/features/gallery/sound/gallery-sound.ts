@@ -67,7 +67,6 @@ export class GallerySound {
     this.engine?.setAcoustics(acousticsFor(roomId));
   }
 
-  /** Silences the sound while something else plays audio, such as a film in the lightbox. */
   setMuted(muted: boolean): void {
     this.isMuted = muted;
     this.applyState();
@@ -83,7 +82,6 @@ export class GallerySound {
     if (this.isAudible) this.engine?.playLampSwitches(count, staggerS);
   }
 
-  /** Plays the letter dropping into the letterbox, starting `delayS` seconds from now. */
   playLetter(delayS: number): void {
     if (this.isAudible) this.engine?.playLetter(delayS);
   }

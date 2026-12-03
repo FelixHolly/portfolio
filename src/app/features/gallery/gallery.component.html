@@ -81,7 +81,7 @@
               </h1>
             </div>
             <div class="entrance-foot">
-              <!-- Below 360px the tour button drops its icon so the buttons fit on two rows above the statue. -->
+              <!-- Below 360px the tour button drops its icon so the buttons fit on two rows. -->
               <div class="plaques max-[359.98px]:gap-x-3">
                 <button type="button" class="plaque" (click)="goTo(1, true)">
                   Enter the gallery
@@ -102,7 +102,7 @@
                     Take the tour
                   </button>
                 }
-                <!-- Shown below the view switch on wide viewports only; phones have no room for another row. -->
+                <!-- Wide viewports only; phones have no room for a row below the view switch. -->
                 <app-behind-switch
                   class="behind-entrance mt-1.5 bg-graphite/95 !col-start-3 !row-start-2 !justify-self-start"
                   [pressed]="isConstructionView()"
@@ -192,7 +192,7 @@
           @case ("correspondence") {
             <app-letter (posted)="onLetterSent()" />
             @if (contributions.year(); as glazed) {
-              <!-- The scene shows behind this text, so it gets the same dark backing as the form. -->
+              <!-- The scene shows behind this text, so it gets the form's dark backing. -->
               <p
                 class="window-note flex items-baseline gap-3 mt-3 pt-2 border-t border-gold/30 bg-graphite/[0.88] shadow-[0_0_2rem_1rem_rgb(20_20_23/0.88)] font-generalsans text-[0.8125rem] leading-normal text-stone-light"
               >
@@ -253,7 +253,7 @@
               <button type="button" class="view-switch" (click)="openLightbox(work)">
                 Closer look
               </button>
-              @if (work.slug === filmControlFor()) {
+              @if (work.slug === filmControlSlug()) {
                 <button
                   type="button"
                   class="film-toggle inline-flex items-center gap-1.5 min-h-6 -my-1 font-mono text-[0.7rem] text-stone transition-colors hover:text-bone"
@@ -277,7 +277,7 @@
               }
             }
             @if (nextStopLabels[index]; as next) {
-              <!-- The negative margin keeps the 24px target size without making the row taller than its text. -->
+              <!-- The negative margin keeps a 24px target without making the row taller. -->
               <button
                 type="button"
                 class="onward inline-flex items-center gap-1.5 min-h-6 -my-1 ml-auto font-mono text-[0.7rem] text-right text-gold transition-colors hover:text-bone"

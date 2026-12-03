@@ -1,7 +1,6 @@
 import { NgOptimizedImage } from "@angular/common";
 import { ChangeDetectionStrategy, Component, input } from "@angular/core";
 
-/** Decorative envelope shown after a message is sent, addressed to the given name and room. */
 @Component({
   selector: "app-letter-envelope",
   changeDetection: ChangeDetectionStrategy.OnPush,

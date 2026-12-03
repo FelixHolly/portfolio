@@ -68,7 +68,6 @@ export class QualityController {
     this.displayIntervals.sort((a, b) => a - b);
   }
 
-  /** Skips the next few frames, e.g. after a pause, a resize or a texture upload. */
   skipNextFrames(): void {
     this.framesToSkip = SETTLE_FRAMES;
   }

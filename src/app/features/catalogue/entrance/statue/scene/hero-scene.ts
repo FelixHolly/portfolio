@@ -40,7 +40,6 @@ const QUALITY_TIERS: readonly QualityTier[] = [2, 1.5, 1.25, 1].map((pixelRatio)
 }));
 /** Empty frames timed at startup to measure the display's refresh rate, the limit for any tier. */
 const REFRESH_SAMPLE_FRAMES = 20;
-/** Upper bound on the time step of a single frame, however long the tab stalled. */
 const MAX_FRAME_STEP_S = 0.25;
 
 /** Statue and pedestal dimensions in metres (yaw in radians), matching the gallery hall. */
@@ -150,11 +149,9 @@ export class HeroScene implements HeroView {
   private scroll = 0;
   private orbit = 0;
   private lift = 0;
-  /** Seconds rendered since the statue first appeared. */
   private secondsShown = 0;
   private hasRendered = false;
   private isReady = false;
-  /** Pending while the scene's shaders compile. */
   private compiling?: Promise<void>;
   private rafId = 0;
   private lastFrameTime = 0;
@@ -380,7 +377,6 @@ export class HeroScene implements HeroView {
     this.options.onLost();
   };
 
-  /** Times `frames` empty animation frames so the quality controller knows the refresh rate. */
   private measureRefreshRate(frames: number, previousTime?: number): void {
     requestAnimationFrame((now) => {
       if (this.isDisposed) return;

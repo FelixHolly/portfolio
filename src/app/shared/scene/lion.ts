@@ -47,7 +47,6 @@ export function loadLion(
   };
 }
 
-/** Centres the model on its base, applies the stone material settings and wraps it in a group. */
 function placeLion(model: Object3D, placement: LionPlacement): Group {
   const bounds = new Box3().setFromObject(model);
   const size = bounds.getSize(new Vector3());

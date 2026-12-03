@@ -29,7 +29,7 @@ body {
   font-family: "General Sans", sans-serif;
 }
 
-/* Fixed SVG noise overlay at 3% opacity that gives the whole page a subtle texture. */
+/* Faint noise texture over the whole page. */
 body::before {
   content: "";
   position: fixed;
@@ -108,7 +108,6 @@ select:focus-visible,
     @apply h-px w-full bg-gradient-to-r from-transparent via-gold/70 to-transparent;
   }
 
-  /* Section heading: room numeral, display title and a short gold rule. */
   .room-label {
     @apply flex flex-col items-center text-center gap-3 mb-14;
   }
@@ -239,7 +238,6 @@ select:focus-visible,
 }
 
 html.gallery-active {
-  /* Scrolling settles on each stop's label. */
   scroll-snap-type: y proximity;
   /* Keeps focused elements clear of the fixed header when tabbing backwards. */
   scroll-padding-top: 5.25rem;

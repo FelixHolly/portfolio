@@ -10,7 +10,6 @@ export type TourEnding = "finished" | "stopped" | "interrupted";
 /** Conditions that keep a running tour at its current stop without pausing it. */
 export type TourHoldReason = "hidden" | "lightbox";
 
-/** Operations the tour needs from the component that hosts it. */
 export interface TourNavigator {
   glideTo(stop: number, done: (outcome: GlideOutcome) => void): void;
   /** Time until the room title stops hiding the label of the stop just reached. */

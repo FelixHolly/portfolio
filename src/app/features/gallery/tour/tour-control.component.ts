@@ -9,7 +9,6 @@ import {
   viewChild,
 } from "@angular/core";
 
-/** Floating bar with the tour's progress and its pause/resume and stop buttons. */
 @Component({
   selector: "app-tour-control",
   changeDetection: ChangeDetectionStrategy.OnPush,

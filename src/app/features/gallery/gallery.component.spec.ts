@@ -52,7 +52,6 @@ describe("GalleryComponent", () => {
   let scene: jasmine.SpyObj<GalleryView>;
   let factory: jasmine.Spy<GallerySceneFactory>;
   let options: GalleryViewOptions | undefined;
-  /** Replaces the real works for specs that need other content; reset before each spec. */
   let worksOverride: Work[] | undefined;
   let scrollTo: jasmine.Spy;
   let scrollY: jasmine.Spy | undefined;
@@ -60,7 +59,6 @@ describe("GalleryComponent", () => {
   /** Spy on glide requests; instant jumps go through the `scrollTo` spy instead. */
   let glideTo: jasmine.Spy<FakeScrollGlide["to"]>;
   let previousPlace: string | undefined;
-  /** Contribution year for the Room IV window; null unless a spec sets one. */
   let year: ContributionYear | null;
 
   function mount(): void {
@@ -151,7 +149,6 @@ describe("GalleryComponent", () => {
     fixture.detectChanges();
   }
 
-  /** Scroll position that centres a stop's label in the viewport. */
   function centredScrollTop(index: number): number {
     const label = labelBox(index);
     return (label.top + label.bottom) / 2 - window.innerHeight / 2;
@@ -1270,7 +1267,6 @@ describe("GalleryComponent", () => {
         root.style.removeProperty("overflow-anchor");
       });
 
-      /** Opens the gallery at a hash and returns the resulting scroll position. */
       async function openAt(hash: string): Promise<number> {
         history.replaceState(null, "", hash);
         await open();
@@ -2226,7 +2222,6 @@ describe("GalleryComponent", () => {
   });
 
   describe("the guided tour", () => {
-    /** Longest time the tour stays at a stop: its rest plus a room title shown on arrival. */
     const MAX_STOP_MS = TOUR_REST_MS + TITLE_HOLD_MS;
     const bar = () => element.querySelector<HTMLElement>("app-tour-control");
     const barButton = (name: string) =>
@@ -2250,7 +2245,6 @@ describe("GalleryComponent", () => {
       fixture.detectChanges();
     }
 
-    /** Scroll position at which the last tour glide ended. */
     let restScrollTop = 0;
 
     /** Completes the running glide, reporting its target as the final scroll position. */
@@ -2262,7 +2256,6 @@ describe("GalleryComponent", () => {
       fixture.detectChanges();
     }
 
-    /** Starts the tour and runs it until it rests at `stop`. */
     async function runTourTo(stop: number): Promise<void> {
       clickStartTour();
       for (let at = 1; at <= stop; at++) {
@@ -3547,7 +3540,6 @@ describe("GalleryComponent", () => {
     const panel = () => element.querySelector<HTMLElement>("app-behind-panel");
     const pressedStates = () => switches().map((button) => button.getAttribute("aria-pressed"));
     const isOn = () => fixture.componentInstance.isConstructionView();
-    /** Last argument of showConstruction: the frame callback, or null. */
     const frameCallback = () => showConstruction.calls.mostRecent().args[0];
     let showConstruction: jasmine.Spy<GalleryView["showConstruction"]>;
 

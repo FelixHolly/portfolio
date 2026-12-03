@@ -5,7 +5,6 @@ import { labelShareOf } from "./scroll-progress";
 const STATUE_MARGIN_PX = { above: 22, below: 8 } as const;
 /** Half the statue's width, as a share of the viewport height. */
 const STATUE_HALF_WIDTH = 0.2;
-/** Horizontal gap between an exhibit and the label next to it. */
 const LABEL_GUTTER_PX = 24;
 /** Limits of the exit vista's vanishing line, as shares of the viewport height. */
 const VISTA_LINE_LIMITS = { min: 0.06, max: 0.6 } as const;

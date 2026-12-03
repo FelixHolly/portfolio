@@ -21,7 +21,6 @@ export const LEVEL = { master: 0.8, ceiling: 0.5 } as const;
 const FADE_S = { in: 0.25, out: 0.04, room: 0.45 } as const;
 /** Time after the start of a fade-out at which the output is more than 60 dB down. */
 export const SILENT_AFTER_S = 0.3;
-/** Peak gain of each sound before the master gain. */
 const PEAK_GAIN = { tone: 0.06, air: 0.5, step: 0.2, lamp: 0.16, letter: 0.14 } as const;
 const REVERB_S = 2.4;
 const NOISE_LOOP_S = 4;
@@ -29,7 +28,6 @@ const NOISE_LOOP_S = 4;
 const SCHEDULE_AHEAD_S = 0.02;
 const LIMITER_CURVE_POINTS = 2049;
 
-/** A noise burst through one filter whose frequency moves from `fromHz` to `toHz`. */
 interface NoiseBurst {
   peak: number;
   attackS?: number;
@@ -101,7 +99,6 @@ export class SoundEngine {
     this.startRoomTone();
   }
 
-  /** Fades the output in or out without clicks. */
   setAudible(audible: boolean): void {
     // setTargetAtTime starts from the current value, so a reversed fade has no jump.
     const target = audible ? LEVEL.master : 0;

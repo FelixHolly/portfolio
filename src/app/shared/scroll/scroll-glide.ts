@@ -12,7 +12,6 @@ const MAX_DURATION_MS = 1500;
 /** Chrome's smooth-scroll easing as cubic-bezier control points, fitted to within 2%. */
 const EASING = [0.4, 0, 0, 1] as const;
 const EASING_BISECTION_STEPS = 24;
-/** User input that interrupts a glide; a mouse press on a link or button is exempt. */
 const INTERRUPT_EVENTS = ["wheel", "touchstart", "touchmove", "pointerdown"] as const;
 
 /** Glide duration in milliseconds for a scroll distance in pixels, in either direction. */

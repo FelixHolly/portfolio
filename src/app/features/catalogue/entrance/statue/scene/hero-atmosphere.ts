@@ -57,9 +57,7 @@ export const MOTES = {
 } as const;
 /** Seconds without user input after which the dust fades out. */
 export const MOTE_IDLE_AFTER_S = 60;
-/** Duration of the dust fade-out, in seconds. */
 export const MOTE_FADE_OUT_S = 4;
-/** Duration of the dust fade-in, in seconds. */
 const MOTE_FADE_IN_S = 1.5;
 /** Fall speed as a fraction of the column length per second. */
 const MOTE_FALL_RATE =

@@ -30,7 +30,6 @@ const UNEXPECTED_ERROR: ErrorNotice = {
   message: "Something went wrong. Please try again or refresh the page.",
 };
 
-/** Logs unhandled errors and shows a toast with a user-facing message for the error category. */
 @Injectable()
 export class GlobalErrorHandler implements ErrorHandler {
   private readonly notifications = inject(NotificationService);
@@ -45,7 +44,6 @@ export class GlobalErrorHandler implements ErrorHandler {
   }
 }
 
-/** Name and message of a thrown value, which may be an Error, a string or any other value. */
 function errorText(error: unknown): string {
   if (typeof error === "string") return error;
   if (typeof error !== "object" || error === null) return "";

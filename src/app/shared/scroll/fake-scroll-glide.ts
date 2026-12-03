@@ -35,7 +35,6 @@ export class FakeScrollGlide implements Pick<ScrollGlide, "active" | "to" | "can
     this.finish("interrupted");
   }
 
-  /** Runs one frame of the running glide at scroll position `top`. */
   step(top: number): void {
     this.runningGlide().onStep?.(top);
   }

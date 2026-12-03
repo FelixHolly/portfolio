@@ -12,6 +12,5 @@ import { RoomLabelComponent } from "../../../shared/room-label/room-label.compon
 })
 export class VisitorsBookComponent {
   readonly entries = VISITOR_ENTRIES;
-  /** Distinct company names in entry order, for the board above the entries. */
   readonly companies = [...new Set(VISITOR_ENTRIES.map((entry) => entry.company))];
 }

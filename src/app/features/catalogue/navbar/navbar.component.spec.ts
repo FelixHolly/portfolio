@@ -88,7 +88,6 @@ describe("NavbarComponent", () => {
     )!;
   const pageOverflow = () => getComputedStyle(document.documentElement).overflowY;
 
-  /** Polls until `condition` holds, for asynchronous browser work such as a dialog closing. */
   async function waitFor(condition: () => boolean): Promise<void> {
     for (let tries = 0; tries < 100 && !condition(); tries++) {
       await new Promise((resolve) => setTimeout(resolve, 10));
