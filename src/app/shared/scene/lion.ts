@@ -2,7 +2,7 @@ import { Box3, Group, Mesh, MeshStandardMaterial, Object3D, Vector3 } from "thre
 import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 
-/** Multiplied into the scanned texture colours to warm the stone and leave headroom for light. */
+/** Multiplied into the texture colours: warms the stone and leaves headroom for the key light. */
 const STONE_TINT = 0xcbb893;
 const TEXTURE_ANISOTROPY = 8;
 
