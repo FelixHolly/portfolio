@@ -1,4 +1,12 @@
-import { BufferAttribute, BufferGeometry, Mesh, MeshBasicMaterial, Raycaster, Triangle, Vector3 } from "three";
+import {
+  BufferAttribute,
+  BufferGeometry,
+  Mesh,
+  MeshBasicMaterial,
+  Raycaster,
+  Triangle,
+  Vector3,
+} from "three";
 import { luminance } from "./corners";
 import { BEAMS, beams, buildCeilings, wells } from "./ceilings";
 import { STONE } from "./fabric";
@@ -12,7 +20,7 @@ describe("wells", () => {
   const spans = roomSpans();
   const beamed = spans.find((span) => span.feature === "beams") as RoomSpan;
 
-  it("gives a room one long laylight, stopping short of both its ends", () => {
+  it("gives a room without beams one laylight inset from both ends", () => {
     for (const span of spans.filter((room) => room.feature !== "beams")) {
       const [well, ...more] = wells(span);
 
@@ -23,12 +31,12 @@ describe("wells", () => {
     }
   });
 
-  it("is narrower than the room, so the glass lights the middle and leaves the walls to the lamps", () => {
+  it("keeps the laylight narrower than half the room depth", () => {
     expect(LAYLIGHT.halfWidth).toBeLessThan(HALF_DEPTH / 2);
     expect(LAYLIGHT.well).toBeGreaterThan(0.2);
   });
 
-  it("gives the room with beams one to each bay, with a beam between every two", () => {
+  it("gives the beamed room one laylight per bay with a beam between each pair", () => {
     const glazed = wells(beamed);
     const across = beams(beamed);
 
@@ -49,21 +57,31 @@ describe("wells", () => {
     for (const bay of bays) expect(bay).toBeCloseTo((beamed.to - beamed.from) / BEAMS.bays, 6);
   });
 
-  it("crosses no other room with a beam", () => {
-    for (const span of spans.filter((room) => room.feature !== "beams")) expect(beams(span)).toEqual([]);
+  it("returns no beams for rooms without the beams feature", () => {
+    for (const span of spans.filter((room) => room.feature !== "beams"))
+      expect(beams(span)).toEqual([]);
   });
 });
 
 describe("buildCeilings", () => {
   let overhead: Mesh<BufferGeometry>;
 
-  /** What is seen looking straight up from the floor at `x` and `z`: how high it is, and how bright. */
+  /** Height and luminance of the first surface hit by a ray cast straight up from (x, 0, z). */
   function above(x: number, z: number): { y: number; light: number } | undefined {
-    const [hit] = new Raycaster(new Vector3(x, 0, z), new Vector3(0, 1, 0)).intersectObject(overhead);
+    const [hit] = new Raycaster(new Vector3(x, 0, z), new Vector3(0, 1, 0)).intersectObject(
+      overhead
+    );
     if (!hit?.face || !hit.barycoord) return undefined;
     const color = overhead.geometry.getAttribute("color");
     const { a, b, c } = hit.face;
-    const tone = Triangle.getInterpolatedAttribute(color as BufferAttribute, a, b, c, hit.barycoord, new Vector3());
+    const tone = Triangle.getInterpolatedAttribute(
+      color as BufferAttribute,
+      a,
+      b,
+      c,
+      hit.barycoord,
+      new Vector3()
+    );
     return { y: hit.point.y, light: luminance([tone.x, tone.y, tone.z]) };
   }
 
@@ -73,13 +91,15 @@ describe("buildCeilings", () => {
     overhead = new Mesh(plaster.geometry(), new MeshBasicMaterial());
   });
 
-  it("closes every room overhead, from wall to wall and end to end", () => {
+  it("covers every room completely between the beam underside and the glass", () => {
     for (const span of roomSpans()) {
       for (const along of [0.01, 0.2, 0.5, 0.77, 0.99]) {
         for (const across of [-0.98, -0.5, 0.03, 0.4, 0.98]) {
           const seen = above(span.from + (span.to - span.from) * along, across * HALF_DEPTH);
 
-          expect(seen).withContext(`room from ${span.from}, ${along} along, ${across} across`).toBeDefined();
+          expect(seen)
+            .withContext(`room from ${span.from}, ${along} along, ${across} across`)
+            .toBeDefined();
           expect(seen?.y).toBeGreaterThanOrEqual(WALL_HEIGHT - BEAMS.drop - 1e-6);
           expect(seen?.y).toBeLessThanOrEqual(GLASS + 1e-6);
         }
@@ -87,19 +107,21 @@ describe("buildCeilings", () => {
     }
   });
 
-  it("sets the glass above the ceiling, at the head of its well", () => {
+  it("places the glass at the top of its well, above the ceiling plane", () => {
     for (const span of roomSpans()) {
       for (const well of wells(span)) {
         const pane = above(middleOf(well) + 0.3, 0.6);
         const beside = above(middleOf(well), LAYLIGHT.halfWidth + 0.5);
 
-        expect(pane?.y).withContext(`well from ${well.from}`).toBeGreaterThan(WALL_HEIGHT + LAYLIGHT.well - 0.05);
+        expect(pane?.y)
+          .withContext(`well from ${well.from}`)
+          .toBeGreaterThan(WALL_HEIGHT + LAYLIGHT.well - 0.05);
         expect(beside?.y).withContext(`well from ${well.from}`).toBeCloseTo(WALL_HEIGHT, 5);
       }
     }
   });
 
-  it("makes the glass the palest thing overhead, and its bars the darkest", () => {
+  it("makes the glass lighter than the ceiling and the bars darker", () => {
     const [span] = roomSpans();
     const [well] = wells(span);
     const pane = above(middleOf(well) + 0.3, 0.6);
@@ -111,34 +133,42 @@ describe("buildCeilings", () => {
     expect(bar?.light).toBeCloseTo(luminance(STONE.bar), 6);
   });
 
-  it("keeps the glass pale and not bright: under a third of white", () => {
+  it("keeps the brightest vertex luminance between 0.1 and 0.3", () => {
     const color = overhead.geometry.getAttribute("color");
     let brightest = 0;
-    for (let index = 0; index < color.count; index++) brightest = Math.max(brightest, luminance([color.getX(index), color.getY(index), color.getZ(index)]));
+    for (let index = 0; index < color.count; index++)
+      brightest = Math.max(
+        brightest,
+        luminance([color.getX(index), color.getY(index), color.getZ(index)])
+      );
 
     expect(brightest).toBeLessThan(0.3);
     expect(brightest).toBeGreaterThan(0.1);
   });
 
-  it("paints the ceiling darker towards the walls than beside the glass", () => {
+  it("paints the ceiling darker near the walls than beside the glass", () => {
     const [span] = roomSpans();
     const x = middleOf(span);
 
-    expect(above(x, HALF_DEPTH - 0.6)?.light).toBeLessThan(above(x, LAYLIGHT.halfWidth + 0.1)?.light ?? 0);
+    expect(above(x, HALF_DEPTH - 0.6)?.light).toBeLessThan(
+      above(x, LAYLIGHT.halfWidth + 0.1)?.light ?? 0
+    );
   });
 
-  it("hangs Room II's beams under its ceiling from wall to wall, and no beam anywhere else", () => {
+  it("hangs wall-to-wall beams in the beamed room only", () => {
     for (const span of roomSpans()) {
       const across = beams(span);
       for (const x of across) {
-        for (const z of [2.6, HALF_DEPTH - 0.02, -(HALF_DEPTH - 0.02)]) expect(above(x, z)?.y).toBeCloseTo(WALL_HEIGHT - BEAMS.drop, 5);
+        for (const z of [2.6, HALF_DEPTH - 0.02, -(HALF_DEPTH - 0.02)])
+          expect(above(x, z)?.y).toBeCloseTo(WALL_HEIGHT - BEAMS.drop, 5);
       }
       if (!across.length) expect(above(middleOf(span), 2.6)?.y).toBeCloseTo(WALL_HEIGHT, 5);
     }
   });
 
-  it("faces everything level downwards, to be seen from the floor", () => {
+  it("has no upward-facing normals", () => {
     const normal = overhead.geometry.getAttribute("normal");
-    for (let index = 0; index < normal.count; index++) expect(normal.getY(index)).toBeLessThanOrEqual(0);
+    for (let index = 0; index < normal.count; index++)
+      expect(normal.getY(index)).toBeLessThanOrEqual(0);
   });
 });
